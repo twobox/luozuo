@@ -59,7 +59,7 @@ export async function createApp({
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use(express.static(dist, { index: false }));
   app.get(['/', '/room/:code', '/admin'], (_req, res) => {
-    res.set('Cache-Control', 'no-store').sendFile(dist + 'index.html');
+    res.set('Cache-Control', 'no-store').sendFile('index.html', { root: dist });
   });
   return { server, io };
 }

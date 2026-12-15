@@ -54,9 +54,9 @@ export function Guide({ onClose }) {
   return (
     <Dialog title="怎么玩？" icon={CircleHelp} onClose={onClose}>
       <ol className="guide-list">
-        <li><strong>创建房间</strong><span>从大厅选择五子棋，填写昵称。</span></li>
+        <li><strong>创建房间</strong><span>在大厅选择游戏，填写昵称。</span></li>
         <li><strong>邀请好友</strong><span>复制邀请链接发给朋友，也可以用房间号加入。</span></li>
-        <li><strong>入座开局</strong><span>两人入座后，房主可以开局。五子棋黑棋先走，横、竖或斜线先连成五颗或更多同色棋子的一方获胜。</span></li>
+        <li><strong>入座开局</strong><span>两人入座后，由房主开局。五子棋黑棋先手，先连成五子获胜。中国象棋红方先手，下一步无棋可走的一方判负。</span></li>
         <li><strong>观战和重连</strong><span>其他朋友可以观战、聊天。对局中断线会保留座位，用原标签页重连即可继续。</span></li>
       </ol>
       <button className="button button-primary form-button" onClick={onClose}>明白了 <ArrowRight size={17} /></button>

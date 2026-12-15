@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
 import { describeResult } from './result.js';
 import { size } from './rules.js';
-import { useGomokuSound } from './useGomokuSound.js';
+import { useGameSound } from '../../src/useGameSound.js';
+import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
 import './gomoku.css';
 
 const blank = Array(size * size).fill(null);
@@ -53,30 +54,6 @@ function Board({ state, enabled, side, onPlay, movePending }) {
   );
 }
 
-function MatchPlayers({ seats, members, selfId, turn }) {
-  return (
-    <ul className="match-players" aria-label="对局双方">
-      {seats.map(seat => {
-        const player = members.find(member => member.id === seat.playerId);
-        const isTurn = turn === seat.id;
-        return (
-          <li key={seat.id} className={'match-player' + (isTurn ? ' taking-turn' : '')} aria-current={isTurn || undefined}>
-            <span className={'seat-marker ' + seat.id} aria-hidden="true" />
-            <div className="match-player-info">
-              <div className="match-player-name">
-                <strong title={player?.name}>{player?.name ?? '空座位'}</strong>
-                {player?.id === selfId && <span className="match-self">你</span>}
-              </div>
-              <span className="match-side">{seat.label}{player && !player.online ? ' · 已离线' : ''}</span>
-            </div>
-            {isTurn && <span className="match-turn">行棋</span>}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 export function GomokuView({ room, connected, send, confirm, invite }) {
   const { match } = room;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
@@ -89,7 +66,7 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
   const enabled = connected && myTurn && !match.paused;
   const turn = connected && active && !match.paused ? match.state.turn : null;
   const result = match?.result;
-  const sound = useGomokuSound({ match, connected, myTurn: turn === ownSeat?.id, selfId: room.selfId });
+  const sound = useGameSound({ match, connected, myTurn: turn === ownSeat?.id, selfId: room.selfId });
 
   let status = '等待玩家入座';
   let detail = '邀请一位朋友，或者等观战者入座。';
