@@ -1,0 +1,32 @@
+export const categories = [
+  ['board', '棋类'], ['cards', '牌类'], ['mahjong', '麻将'],
+  ['party', '聚会'], ['casual', '休闲'],
+];
+
+const entries = [
+  ['gomoku', '五子棋', 'board', '2 人', '黑白交锋，先连成五子就获胜。', 'gomoku', true],
+  ['doudizhu', '斗地主', 'cards', '3 人', '一位地主，两位农民，谁能先出完手牌？', 'cards'],
+  ['xiangqi', '中国象棋', 'board', '2 人', '楚河汉界，排兵布阵见高下。', 'xiangqi'],
+  ['sichuan-mahjong', '四川麻将', 'mahjong', '4 人', '缺一门，血战到底。', 'mahjong'],
+  ['draw-guess', '你画我猜', 'party', '3–8 人', '用画笔出题，看看谁能猜中。', 'draw'],
+  ['ludo', '飞行棋', 'casual', '2–4 人', '掷骰起飞，率先抵达终点。', 'ludo'],
+  ['go', '围棋', 'board', '2 人', '黑白落子，在方寸之间围出天地。', 'gomoku'],
+  ['checkers', '跳棋', 'board', '2–6 人', '借棋跳跃，把棋子送到对面。', 'ludo'],
+  ['paodekuai', '跑得快', 'cards', '3 人', '抢先出牌，争取第一个跑完。', 'cards'],
+  ['guandan', '掼蛋', 'cards', '4 人', '两两组队，配合出牌与升级。', 'cards'],
+  ['guangdong-mahjong', '广东麻将', 'mahjong', '4 人', '碰杠胡，四人围桌比牌技。', 'mahjong'],
+  ['undercover', '谁是卧底', 'party', '4–10 人', '轮流描述词语，投票找出卧底。', 'party'],
+  ['werewolf', '狼人杀', 'party', '6–12 人', '白天发言，夜晚行动，找出隐藏的狼人。', 'party'],
+  ['minesweeper', '扫雷对战', 'casual', '2 人', '根据数字排雷，比一比判断和速度。', 'ludo'],
+  ['guess-number', '猜数字', 'casual', '2–8 人', '根据每轮提示缩小范围，猜中目标数字。', 'draw'],
+];
+
+export const games = entries.map(([id, name, category, players, description, art, available = false]) => ({
+  id, name, category, categoryName: categories.find(([key]) => key === category)[1],
+  players, description, art, available,
+}));
+export const gameById = new Map(games.map(game => [game.id, game]));
+export const defaultGame = games[0];
+export const reactions = ['👏', '👍', '😂', '🔥', '❤️', '🎉'];
+export const normalizeCode = value => String(value ?? '').trim().toUpperCase();
+export const validCode = value => /^[23456789A-HJ-NP-Z]{6}$/.test(value);

@@ -1,0 +1,329 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
+import { rulesByGame } from './games.js';
+
+const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const reconnectWindow = 3 * 60_000;
+const emptyRoomLifetime = 15 * 60_000;
+const roomCapacity = 16;
+const voiceCapacity = 8;
+
+function nickname(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name || [...name].length > 16 || /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name)) {
+    throw new Error('请填写 1–16 个字符的昵称');
+  }
+  return name;
+}
+
+function makeSeats(game) {
+  return (rulesByGame.get(game)?.seats ?? []).map(seat => ({ ...seat, playerId: null }));
+}
+
+export function installRooms(io, iceServers) {
+  const rooms = new Map();
+
+  function view(room, member) {
+    const match = room.match;
+    const rules = rulesByGame.get(room.game);
+    const seat = room.seats.find(item => item.playerId === member.id);
+    return {
+      code: room.code, game: room.game, hostId: room.hostId, seats: room.seats,
+      members: [...room.members.values()].map(({ id, name, socketId, voice }) => ({
+        id, name, online: Boolean(socketId), voice,
+      })),
+      selfId: member.id, messages: room.messages,
+      match: match && {
+        result: match.result,
+        state: rules.view ? rules.view(match.state, seat?.id) : match.state,
+        paused: !match.result && !allSeatedOnline(room),
+      },
+    };
+  }
+
+  function publish(room) {
+    for (const member of room.members.values()) {
+      if (member.socketId) io.to(member.socketId).emit('room:update', view(room, member));
+    }
+  }
+
+  function addMessage(room, message) {
+    room.messages.push({ id: randomUUID(), at: Date.now(), ...message });
+    if (room.messages.length > 80) room.messages.shift();
+  }
+
+  function allSeatedOnline(room) {
+    return room.seats.length > 0 && room.seats.every(seat => room.members.get(seat.playerId)?.socketId);
+  }
+
+  const active = room => room.match && !room.match.result;
+
+  function finish(room, result) {
+    const player = room.members.get(room.seats.find(seat => seat.id === result.winner)?.playerId);
+    room.match.result = { ...result, winnerId: player?.id, winnerName: player?.name };
+  }
+
+  function removeMember(room, member) {
+    const seat = room.seats.find(item => item.playerId === member.id);
+    if (seat) {
+      if (active(room)) finish(room, rulesByGame.get(room.game).forfeit(room.match.state, seat.id));
+      seat.playerId = null;
+    }
+    room.members.delete(member.id);
+    if (room.members.size === 0) {
+      rooms.delete(room.code);
+      return;
+    }
+    if (room.hostId === member.id) {
+      const members = [...room.members.values()];
+      room.hostId = (members.find(player => player.socketId) ?? members[0]).id;
+    }
+    addMessage(room, { kind: 'system', text: member.name + ' 离开了房间' });
+    publish(room);
+  }
+
+  function associate(socket, room, member) {
+    if (member.socketId && member.socketId !== socket.id) {
+      const previous = io.sockets.sockets.get(member.socketId);
+      if (previous) {
+        previous.data.membership = null;
+        previous.emit('room:replaced');
+      }
+      member.voice = false;
+    }
+    socket.data.membership = { code: room.code, id: member.id };
+    member.socketId = socket.id;
+    member.disconnectedAt = null;
+    room.emptySince = null;
+    publish(room);
+    return { room: view(room, member), token: member.token, iceServers };
+  }
+
+  function addMember(socket, room, name, observe) {
+    if (room.members.size >= roomCapacity) throw new Error('房间已满');
+    const member = {
+      id: randomUUID(), token: randomUUID(), name: nickname(name),
+      socketId: null, disconnectedAt: null, voice: false,
+    };
+    room.members.set(member.id, member);
+    room.hostId ??= member.id;
+    const seat = !observe && !active(room) && room.seats.find(item => !item.playerId);
+    if (seat) seat.playerId = member.id;
+    addMessage(room, { kind: 'system', text: member.name + ' 加入了房间' });
+    return associate(socket, room, member);
+  }
+
+  function roomFrom(code) {
+    const normalized = normalizeCode(code);
+    if (!validCode(normalized)) throw new Error('请输入 6 位房间号');
+    const room = rooms.get(normalized);
+    if (!room) throw new Error('房间不存在或已关闭');
+    return room;
+  }
+
+  function membership(socket) {
+    const current = socket.data.membership;
+    const room = rooms.get(current?.code);
+    const member = room?.members.get(current?.id);
+    if (!member || member.socketId !== socket.id) throw new Error('请先加入房间');
+    return { room, member };
+  }
+
+  function requireHost(room, member) {
+    if (room.hostId !== member.id) throw new Error('只有房主可以执行此操作');
+  }
+
+  io.on('connection', socket => {
+    let windowStart = Date.now();
+    let requestCount = 0;
+    function listen(event, handler) {
+      socket.on(event, (payload, reply) => {
+        if (typeof reply !== 'function') return;
+        const now = Date.now();
+        if (now - windowStart >= 10_000) {
+          windowStart = now;
+          requestCount = 0;
+        }
+        if (++requestCount > 120) return reply({ error: '操作太快，请稍后再试' });
+        try {
+          reply({ ok: true, ...handler(payload ?? {}) });
+        } catch (error) {
+          reply({ error: error.message });
+        }
+      });
+    }
+
+    function inRoom(event, handler) {
+      listen(event, payload => {
+        const { room, member } = membership(socket);
+        return handler(room, member, payload);
+      });
+    }
+
+    listen('room:create', ({ name, game = defaultGame.id }) => {
+      if (socket.data.membership) throw new Error('请先退出当前房间');
+      if (!rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
+      if (rooms.size >= 500) throw new Error('房间数量已达上限，请稍后再试');
+      const validName = nickname(name);
+      let code;
+      do {
+        code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
+      } while (rooms.has(code));
+      const room = {
+        code, game, hostId: null, members: new Map(), seats: makeSeats(game),
+        match: null, messages: [], emptySince: null, savedSeats: new Map(),
+      };
+      rooms.set(code, room);
+      return addMember(socket, room, validName, false);
+    });
+
+    listen('room:join', ({ code, name, observe, token }) => {
+      const room = roomFrom(code);
+      const current = socket.data.membership;
+      if (current && current.code !== room.code) throw new Error('请先退出当前房间');
+      const existing = room.members.get(current?.id) ||
+        (typeof token === 'string' && [...room.members.values()].find(member => member.token === token));
+      if (existing) return associate(socket, room, existing);
+      if (token) throw new Error('座位保留时间已结束，请重新加入');
+      return addMember(socket, room, name, observe === true);
+    });
+
+    inRoom('room:leave', (room, member) => {
+      socket.data.membership = null;
+      removeMember(room, member);
+    });
+
+    inRoom('room:game', (room, member, { game }) => {
+      requireHost(room, member);
+      if (!gameById.has(game)) throw new Error('未找到这个游戏');
+      if (active(room)) throw new Error('这局结束后才能切换游戏');
+      if (game === room.game) return;
+      const seated = room.seats.map(seat => seat.playerId).filter(Boolean);
+      if (room.seats.length) room.savedSeats.set(room.game, room.seats);
+      room.game = game;
+      room.match = null;
+      room.seats = makeSeats(game);
+      const previousSeats = room.savedSeats.get(game);
+      if (previousSeats) {
+        for (const seat of room.seats) {
+          const playerId = previousSeats.find(previous => previous.id === seat.id)?.playerId;
+          if (room.members.has(playerId)) seat.playerId = playerId;
+        }
+      } else {
+        const candidates = [...new Set([...seated, room.hostId])];
+        room.seats.forEach((seat, index) => { seat.playerId = candidates[index] ?? null; });
+      }
+      addMessage(room, { kind: 'system', text: '房主选择了' + gameById.get(game).name });
+      publish(room);
+    });
+
+    inRoom('room:seat', (room, member, { seatId }) => {
+      if (active(room)) throw new Error('这局结束后才能换座');
+      const seat = room.seats.find(item => item.id === seatId);
+      const current = room.seats.find(item => item.playerId === member.id);
+      if (seatId !== null && (!seat || (seat.playerId && seat.playerId !== member.id))) {
+        throw new Error('这个座位暂不可用');
+      }
+      if (current) current.playerId = null;
+      if (seat) seat.playerId = member.id;
+      publish(room);
+    });
+
+    inRoom('match:start', (room, member) => {
+      requireHost(room, member);
+      const rules = rulesByGame.get(room.game);
+      if (!rules) throw new Error('这个游戏还在筹备中');
+      if (active(room)) throw new Error('对局正在进行');
+      if (!allSeatedOnline(room)) throw new Error('等玩家入座并上线后再开局');
+      const currentPlayers = room.seats.map(seat => seat.playerId);
+      const players = rules.rematchPlayers?.(room.match?.players, currentPlayers) ?? currentPlayers;
+      room.match = { state: rules.createState(), result: null, players };
+      room.seats.forEach((seat, index) => { seat.playerId = players[index]; });
+      publish(room);
+    });
+
+    inRoom('match:play', (room, member, action) => {
+      if (!active(room)) throw new Error('当前没有进行中的对局');
+      const seat = room.seats.find(item => item.playerId === member.id);
+      if (!seat) throw new Error('观战时不能操作棋盘');
+      if (!allSeatedOnline(room)) throw new Error('正在等待玩家重连');
+      const { state, result } = rulesByGame.get(room.game).play(room.match.state, seat.id, action);
+      room.match.state = state;
+      if (result) finish(room, result);
+      publish(room);
+    });
+
+    inRoom('match:forfeit', (room, member) => {
+      const seat = room.seats.find(item => item.playerId === member.id);
+      if (!active(room) || !seat) throw new Error('当前不能认输');
+      finish(room, rulesByGame.get(room.game).forfeit(room.match.state, seat.id));
+      publish(room);
+    });
+
+    inRoom('chat:send', (room, member, { text, reaction }) => {
+      const now = Date.now();
+      if (now - (member.lastChat ?? 0) < 450) throw new Error('发送太快，请稍等');
+      if (reaction !== undefined) {
+        if (!reactions.includes(reaction)) throw new Error('请从面板选择表情');
+        text = reaction;
+      } else {
+        text = typeof text === 'string' ? text.trim() : '';
+        if (!text || [...text].length > 200) throw new Error('请输入 1–200 个字符');
+      }
+      member.lastChat = now;
+      addMessage(room, {
+        kind: reaction ? 'reaction' : 'chat', from: member.id, name: member.name, text,
+      });
+      publish(room);
+    });
+
+    inRoom('voice:join', (room, member) => {
+      if (!member.voice && [...room.members.values()].filter(player => player.voice).length >= voiceCapacity) {
+        throw new Error('语音频道已满');
+      }
+      member.voice = true;
+      publish(room);
+    });
+
+    inRoom('voice:leave', (room, member) => {
+      member.voice = false;
+      publish(room);
+    });
+
+    inRoom('voice:signal', (room, member, { to, description, candidate }) => {
+      const peer = room.members.get(to);
+      if (!member.voice || !peer?.voice || !peer.socketId) return;
+      if (description && ['offer', 'answer'].includes(description.type) &&
+          typeof description.sdp === 'string' && description.sdp.length <= 30_000) {
+        io.to(peer.socketId).emit('voice:signal', { from: member.id, description });
+      } else if (candidate && typeof candidate.candidate === 'string' && candidate.candidate.length <= 2000) {
+        io.to(peer.socketId).emit('voice:signal', { from: member.id, candidate });
+      }
+    });
+
+    socket.on('disconnect', () => {
+      if (!socket.data.membership) return;
+      const { room, member } = membership(socket);
+      member.socketId = null;
+      member.voice = false;
+      member.disconnectedAt = Date.now();
+      if (![...room.members.values()].some(player => player.socketId)) room.emptySince = Date.now();
+      publish(room);
+    });
+  });
+
+  const timer = setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      if (room.emptySince !== null) {
+        if (now - room.emptySince >= emptyRoomLifetime) rooms.delete(room.code);
+        continue;
+      }
+      for (const member of room.members.values()) {
+        if (member.disconnectedAt && now - member.disconnectedAt >= reconnectWindow) removeMember(room, member);
+      }
+    }
+  }, 5_000);
+  timer.unref();
+  return () => clearInterval(timer);
+}

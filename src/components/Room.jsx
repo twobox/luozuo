@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Check, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle,
+  Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
+} from 'lucide-react';
+import { categories, defaultGame, gameById, games, reactions } from '../../shared/games.js';
+import { gameViews } from '../gameViews.js';
+import { useVoice } from '../useVoice.js';
+import { Avatar, Dialog, InviteDialog } from './Common.jsx';
+import { GameArt } from './Lobby.jsx';
+
+function Players({ room, connected, send }) {
+  const active = Boolean(room.match && !room.match.result);
+  const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
+  return (
+    <section className="side-panel" aria-label="玩家">
+      <div className="side-heading"><h2><Users size={18} /> 房间成员</h2><span>{room.members.filter(member => member.online).length} 人在线</span></div>
+      <div className="seats">
+        {room.seats.map(seat => {
+          const member = room.members.find(item => item.id === seat.playerId);
+          const self = member?.id === room.selfId;
+          return (
+            <div className="seat-row" key={seat.id}>
+              <span className={'seat-marker ' + seat.id} />
+              <div className="seat-name">
+                <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
+                <span>{seat.label} · {seat.detail}{self ? ' · 你' : ''}{member && !member.online ? ' · 已离线' : ''}</span>
+              </div>
+              {!member && !active && <button className="button button-small" disabled={!connected}
+                onClick={() => send('room:seat', { seatId: seat.id })}><UserRoundPlus size={14} /> 入座</button>}
+              {self && !active && <button className="icon-button" title="离座观战" aria-label="离座观战" disabled={!connected}
+                onClick={() => send('room:seat', { seatId: null })}><Eye size={17} /></button>}
+              {member && (!self || active) && <i title={member.online ? '在线' : '离线'} className={'presence' + (member.online ? ' online' : '')} />}
+            </div>
+          );
+        })}
+        {observers.length > 0 && (
+          <div className="observers">
+            {room.seats.length > 0 && <span><Eye size={15} /> 观战 {observers.length}</span>}
+            <div>{observers.map(member => <span key={member.id} title={member.online ? '在线' : '离线'}
+              className={'observer' + (member.online ? '' : ' offline')}><Avatar name={member.name} />
+              <span>{member.name}{member.id === room.selfId ? ' · 你' : ''}</span>
+              {member.id === room.hostId && <Crown size={13} className="crown" aria-label="房主" />}</span>)}</div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RoomChat({ room, connected, send }) {
+  const [text, setText] = useState('');
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [pending, setPending] = useState(false);
+  const messages = useRef(null);
+  const lastId = room.messages.at(-1)?.id;
+  useEffect(() => { messages.current.scrollTop = messages.current.scrollHeight; }, [lastId]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const value = text.trim();
+    if (!value || pending) return;
+    setPending(true);
+    if (await send('chat:send', { text: value })) setText(current => current.trim() === value ? '' : current);
+    setPending(false);
+  }
+
+  return (
+    <section className="side-panel chat-panel" aria-label="房间聊天">
+      <div className="side-heading"><h2><MessageCircle size={17} /> 房间聊天</h2></div>
+      <div className="messages" ref={messages} role="log" aria-label="聊天记录">
+        {room.messages.map(message => message.kind === 'system'
+          ? <p key={message.id} className="system-message">{message.text}</p>
+          : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
+            <Avatar name={message.name} />
+            <div><span className="message-name">{message.name}</span>
+              <p className={'message-text' + (message.kind === 'reaction' ? ' reaction' : '')}>{message.text}</p></div>
+          </div>)}
+      </div>
+      <form className="chat-form" onSubmit={submit}>
+        {showEmoji && <div className="emoji-picker" aria-label="选择表情">
+          {reactions.map(emoji => <button type="button" key={emoji} onClick={() => {
+            setShowEmoji(false);
+            void send('chat:send', { reaction: emoji });
+          }}>{emoji}</button>)}
+        </div>}
+        <button type="button" className="icon-button" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
+          onClick={() => setShowEmoji(current => !current)}><Smile size={19} /></button>
+        <input aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text} onChange={event => setText(event.target.value)} />
+        <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
+      </form>
+    </section>
+  );
+}
+
+function VoicePanel({ room, connected, iceServers, notify }) {
+  const voice = useVoice({ ...room, connected, iceServers, notify });
+  return (
+    <section className="side-panel voice-panel" aria-label="房间语音">
+      <span className="voice-icon"><Volume2 size={20} /></span>
+      <div><h2>房间语音</h2><span>{voice.voiceMembers.length ? voice.voiceMembers.length + ' 人已加入' : '加入后可和好友语音'}</span></div>
+      {voice.enabled && <button className="icon-button" aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}
+        title={voice.muted ? '开启麦克风' : '静音麦克风'} onClick={voice.toggleMute}>{voice.muted ? <MicOff size={17} /> : <Mic size={17} />}</button>}
+      <button className="button button-small" onClick={voice.toggle} disabled={!connected || voice.busy}>
+        {voice.busy ? '连接中…' : voice.enabled ? '退出' : '加入语音'}
+      </button>
+    </section>
+  );
+}
+
+export function Room({ room, connected, iceServers, send, notify, leave, confirm }) {
+  const game = gameById.get(room.game);
+  const GameView = gameViews.get(room.game);
+  const [choose, setChoose] = useState(false);
+  const [manualCopy, setManualCopy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const host = room.hostId === room.selfId;
+  const active = Boolean(room.match && !room.match.result);
+
+  async function invite() {
+    const url = new URL('/room/' + room.code, window.location.origin).href;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(url);
+      else {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.append(input);
+        input.select();
+        const success = document.execCommand('copy');
+        input.remove();
+        if (!success) throw new Error('Copy not available');
+      }
+      setCopied(true);
+      notify('已复制邀请链接');
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setManualCopy(true);
+    }
+  }
+
+  return (
+    <main className="container room-page">
+      <div className="room-title-row">
+        <div className="room-title">
+          <h1>{game.name}</h1>
+          <div className="room-label">房间 <b>{room.code}</b></div>
+        </div>
+        <div className="room-actions">
+          {host && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
+            title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
+            <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
+          </button>}
+          <button className="button button-primary" onClick={invite}>{copied ? <Check size={18} /> : <Link2 size={18} />}{copied ? '已复制' : '邀请好友'}</button>
+        </div>
+      </div>
+      {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
+      <div className="room-grid">
+        {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite }} />
+          : <section className="play-panel placeholder-panel">
+            <div className="placeholder-art"><GameArt game={game} /></div>
+            <h2>{game.name}还在筹备中</h2>
+            <p>{game.description}</p>
+            {host ? <button className="button button-primary" disabled={!connected}
+              onClick={() => send('room:game', { game: defaultGame.id })}>切换到{defaultGame.name}</button>
+              : <p>等待房主切换游戏。</p>}
+          </section>}
+        <aside className="room-side">
+          <Players {...{ room, connected, send }} />
+          <RoomChat {...{ room, connected, send }} />
+          <VoicePanel {...{ room, connected, iceServers, notify }} />
+          <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
+        </aside>
+      </div>
+      {choose && <Dialog title="切换游戏" icon={Gamepad2} onClose={() => setChoose(false)}>
+        <p className="dialog-description">房间号和邀请链接可以继续使用。</p>
+        <div className="game-picker">
+          {categories.map(([id, name]) => <div key={id}>
+            <h3>{name}</h3>
+            {games.filter(item => item.category === id).map(item => <button key={item.id} disabled={item.id === room.game}
+              onClick={async () => { if (await send('room:game', { game: item.id })) setChoose(false); }}>
+              <strong>{item.name}</strong><span>{item.id === room.game ? '当前游戏' : item.available ? '可开玩' : '筹备中'}</span>
+            </button>)}
+          </div>)}
+        </div>
+      </Dialog>}
+      {manualCopy && <InviteDialog code={room.code} onClose={() => setManualCopy(false)} />}
+    </main>
+  );
+}

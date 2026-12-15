@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { ArrowRight, Eye, Gamepad2, KeyRound, Plus } from 'lucide-react';
+import { normalizeCode, validCode } from '../../shared/games.js';
+import { Dialog } from './Common.jsx';
+import { GameArt } from './Lobby.jsx';
+
+export function Entry({ mode, game, code: fixedCode, initialName, submit, pending, connected, error, onClose }) {
+  const [name, setName] = useState(initialName ?? '');
+  const [code, setCode] = useState(fixedCode ?? '');
+  const [observe, setObserve] = useState(false);
+  const [localError, setLocalError] = useState('');
+  const create = mode === 'create';
+  const description = create ? '创建后就能复制邀请链接给朋友。' : '填写昵称即可加入，还可以选择只观战。';
+
+  function onSubmit(event) {
+    event.preventDefault();
+    if (!connected || pending) return;
+    if (!name.trim() || [...name.trim()].length > 16) {
+      setLocalError('请填写 1–16 个字符的昵称');
+      return;
+    }
+    const normalized = normalizeCode(code);
+    if (!create && !validCode(normalized)) {
+      setLocalError('请输入 6 位房间号');
+      return;
+    }
+    setLocalError('');
+    submit({ name: name.trim(), code: normalized, observe, game: game?.id });
+  }
+
+  return (
+    <Dialog title={create ? '创建' + game.name + '房间' : '加入房间'} icon={create ? Plus : KeyRound} onClose={onClose}>
+      <p className="dialog-description">{description}</p>
+      <form onSubmit={onSubmit}>
+        {!create && <label className="field">房间号
+          <input name="code" placeholder="例如 BX8K2P" value={code} readOnly={Boolean(fixedCode)} maxLength={6}
+            autoComplete="off" autoCapitalize="characters" spellCheck="false"
+            autoFocus={!fixedCode} onChange={event => { setCode(event.target.value.toUpperCase()); setLocalError(''); }} />
+        </label>}
+        <label className="field">你的昵称
+          <input name="name" placeholder="输入你的昵称" value={name} maxLength={32} autoComplete="nickname"
+            autoFocus={create || Boolean(fixedCode)} onChange={event => { setName(event.target.value); setLocalError(''); }} />
+        </label>
+        {!create && <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
+        {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
+        <button className="button button-primary form-button" disabled={pending || !connected}>
+          {pending || !connected ? '正在连接…' : create ? '创建房间' : '加入房间'} <ArrowRight size={17} />
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+
+export function ComingSoon({ game, onClose }) {
+  return (
+    <Dialog title={game.name} onClose={onClose}>
+      <div className="preview-cover"><GameArt game={game} /></div>
+      <p className="dialog-description">{game.description}</p>
+      <p className="coming-soon"><Gamepad2 size={17} /> {game.categoryName} · {game.players} · 筹备中</p>
+      <button className="button button-primary form-button" onClick={onClose}>回到大厅 <ArrowRight size={17} /></button>
+    </Dialog>
+  );
+}

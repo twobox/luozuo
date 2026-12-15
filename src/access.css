@@ -1,0 +1,31 @@
+.access-page {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 55%, #e9eee2 0%, #f8f7f2 73%);
+}
+.access-home { margin-left: auto; text-decoration: none; }
+.access-main {
+  padding: 27px 16px 54px;
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - 69px);
+}
+.access-card {
+  width: min(100%, 440px);
+  padding: clamp(22px, 5vw, 32px);
+  border: 1px solid #dce3d7;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: 0 14px 36px #293e2c13;
+}
+.access-card h1 { font-size: clamp(26px, 5vw, 32px); font-weight: 800; letter-spacing: -.045em; }
+.access-description { margin: 8px 0 20px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+.access-card .form-button { margin-top: 9px; }
+.access-loading, .access-success { display: flex; align-items: center; gap: 8px; color: var(--pine-dark); font-size: 14px; }
+.access-success { padding: 8px 10px; background: var(--subtle); border-radius: 8px; }
+.admin-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.password-input { position: relative; display: block; }
+.password-input input { padding-right: 48px; }
+.password-input button { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); }
+@media (max-width: 740px) {
+  .access-main { min-height: calc(100dvh - 59px); }
+}
