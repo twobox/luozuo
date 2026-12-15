@@ -8,6 +8,7 @@ import { gameViews } from '../gameViews.js';
 import { useVoice } from '../useVoice.js';
 import { Avatar, Dialog, InviteDialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
+import { SeatMarker } from './MatchPlayers.jsx';
 
 function Players({ room, connected, send }) {
   const active = Boolean(room.match && !room.match.result);
@@ -21,7 +22,7 @@ function Players({ room, connected, send }) {
           const self = member?.id === room.selfId;
           return (
             <div className="seat-row" key={seat.id}>
-              <span className={'seat-marker ' + seat.id} />
+              <SeatMarker seat={seat} />
               <div className="seat-name">
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
                 <span>{seat.label} · {seat.detail}{self ? ' · 你' : ''}{member && !member.online ? ' · 已离线' : ''}</span>

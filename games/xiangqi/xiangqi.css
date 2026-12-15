@@ -1,0 +1,228 @@
+@font-face {
+  font-family: "Xiangqi Serif";
+  src: url("./board-serif.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.xiangqi-stage {
+  display: grid;
+  place-items: center;
+  padding: 14px 12px 17px;
+  background: radial-gradient(ellipse at 50% 24%, #42604c, #294438 78%);
+}
+.xiangqi-frame {
+  width: min(100%, 475px, max(370px, calc(90svh - 239px)));
+  padding: 3px 7px;
+  border: 1px solid #e9bc83;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(3deg, #71451d00 0 9px, #824c1911 10px, #fff0cc25 13px, #71451d00 19px),
+    linear-gradient(147deg, #f3d6a3, #eac184 60%, #dca86c);
+  box-shadow: inset 0 0 0 2px #ffefd040, 0 4px #a56e41, 0 8px 20px #152820a8;
+}
+.xiangqi-coordinates {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  align-items: center;
+  min-height: 23px;
+  text-align: center;
+  font-family: Inter, "Xiangqi Serif", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #614027;
+}
+.xiangqi-surface {
+  aspect-ratio: 9 / 10;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.xiangqi-lines {
+  position: absolute;
+  inset: 5% calc(100% / 18);
+  color: #764c2b;
+  pointer-events: none;
+}
+.xiangqi-line { position: absolute; display: block; background: currentColor; }
+.xiangqi-line.rank { left: 0; right: 0; height: 1px; top: var(--position); transform: translateY(-50%); }
+.xiangqi-line.file {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  left: var(--position);
+  transform: translateX(-50%);
+}
+.xiangqi-line.crosses-river {
+  background: linear-gradient(to bottom, currentColor calc(400% / 9), transparent calc(400% / 9) calc(500% / 9), currentColor calc(500% / 9));
+}
+.xiangqi-palace {
+  position: absolute;
+  left: 37.5%;
+  width: 25%;
+  height: calc(200% / 9);
+  background:
+    linear-gradient(45deg, transparent calc(50% - .5px), currentColor calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(-45deg, transparent calc(50% - .5px), currentColor calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px));
+}
+.xiangqi-palace.top { top: 0; }
+.xiangqi-palace.bottom { bottom: 0; }
+.xiangqi-river {
+  position: absolute;
+  inset: calc(400% / 9) 5% calc(400% / 9);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: center;
+  color: #694428;
+  font: 700 clamp(15px, 5.6cqi, 26px) "Xiangqi Serif", serif;
+  letter-spacing: .4em;
+  text-indent: .4em;
+}
+.xiangqi-grid {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+}
+.xiangqi-point {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 21%;
+  touch-action: manipulation;
+  color: #795131;
+}
+.xiangqi-point[aria-disabled="true"] { cursor: default; }
+.xiangqi-point:focus-visible { z-index: 4; outline: 2px solid #244f3c; outline-offset: -1px; }
+.xiangqi-point.recent::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border: 1px dashed #7d5624;
+  border-radius: 23%;
+  background: #fff9c06b;
+}
+.xiangqi-cross-mark {
+  display: block;
+  width: 45%;
+  aspect-ratio: 1;
+  position: absolute;
+  border: 1px solid currentColor;
+  mask-image: conic-gradient(from -22.5deg, #0000 45deg, #000 0 90deg, #0000 0 135deg, #000 0 180deg, #0000 0 225deg, #000 0 270deg, #0000 0 315deg, #000 0);
+}
+.xiangqi-cross-mark.left { clip-path: inset(0 0 0 50%); }
+.xiangqi-cross-mark.right { clip-path: inset(0 50% 0 0); }
+.xiangqi-piece, .seat-marker.inscribed {
+  --piece-ink: #28271e;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid #9b6b38;
+  border-radius: 50%;
+  color: var(--piece-ink);
+  background: radial-gradient(circle at 35% 22%, #fff7db, #f8daaa 74%, #eed099);
+  font-family: "Xiangqi Serif", serif;
+  font-weight: 700;
+  line-height: 1;
+}
+.xiangqi-piece.red, .seat-marker.inscribed.red { --piece-ink: #9d2c21; }
+.xiangqi-piece {
+  position: relative;
+  width: 86%;
+  padding-bottom: .5px;
+  font-size: 6.2cqi;
+  box-shadow: inset 0 0 0 1px #ffedbf, 0 1px #885930, 0 2px 3px #5e3a2b59;
+  pointer-events: none;
+}
+.xiangqi-piece::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border: 1px solid currentColor;
+  border-radius: inherit;
+  opacity: .54;
+}
+.seat-marker.inscribed {
+  font-size: 13px;
+  box-shadow: inset 0 0 0 2px #ffedcf;
+}
+.xiangqi-point.checked .xiangqi-piece {
+  color: #971d19;
+  background: #fde2c2;
+  outline: 2px solid #9d2720;
+  outline-offset: 1px;
+}
+.xiangqi-point.selected .xiangqi-piece, .xiangqi-target.capture {
+  outline: 2px solid #285c45;
+  outline-offset: 1px;
+}
+.xiangqi-target {
+  position: absolute;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #2d6348;
+  pointer-events: none;
+}
+.xiangqi-target.capture { width: 88%; background: transparent; }
+.xiangqi-toolbar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 7px 12px;
+  border-top: 1px solid #243f34;
+}
+.xiangqi-toolbar .icon-button { min-height: 42px; min-width: 0; font-size: 13px; }
+.xiangqi-invite { display: flex; margin: 0 auto 7px; color: var(--pine-dark); }
+.xiangqi-panel .xiangqi-offer-actions { display: flex; flex: none; align-items: center; gap: 5px; }
+.xiangqi-help { display: grid; gap: 8px; margin-block: 14px; }
+.xiangqi-help > div { display: grid; grid-template-columns: minmax(80px, max-content) 1fr; align-items: start; gap: 12px; }
+.xiangqi-help dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.xiangqi-help dt span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f3e5cf;
+  color: #8d3828;
+  font: 700 14px "Xiangqi Serif", serif;
+}
+.xiangqi-help dd, .xiangqi-help-footer { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.xiangqi-help-footer + .xiangqi-help-footer { margin-top: 8px; }
+.xiangqi-record { width: 100%; margin-top: 14px; border-collapse: collapse; text-align: left; font-size: 13px; }
+.xiangqi-record :is(th, td) { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+.xiangqi-record :is(th, small) { color: var(--muted); }
+.xiangqi-status > span, .xiangqi-record strong, .xiangqi-record small {
+  font-family: Inter, "Noto Sans SC", "Xiangqi Serif", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.xiangqi-record strong.red { color: #9d2c21; }
+.xiangqi-record small { display: block; margin-top: 2px; }
+
+@media (max-width: 740px) {
+  .xiangqi-stage { padding: 7px 4px 10px; }
+  .xiangqi-frame { width: min(100%, 440px); padding: 1px 3px; border-radius: 6px; }
+  .xiangqi-coordinates { min-height: 17px; font-size: 10px; }
+  .xiangqi-toolbar { gap: 2px; padding: 5px 4px; }
+  .xiangqi-toolbar .icon-button {
+    min-height: 46px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  .xiangqi-toolbar .icon-button svg { width: 17px; height: 17px; }
+}
