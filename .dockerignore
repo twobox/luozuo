@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!games/
+!games/**
+!public/
+!public/**
+!server/
+!server/**
+!shared/
+!shared/**
+!src/
+!src/**

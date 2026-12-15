@@ -1,0 +1,34 @@
+name: luozuo
+services:
+  app:
+    build: .
+    image: luozuo:${LUOZUO_IMAGE_TAG:-local}
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${LUOZUO_BIND_IP:-127.0.0.1}:${LUOZUO_PORT:-4186}:4186"
+    environment:
+      LUOZUO_AUTH_FILE: /data/auth.json
+      LUOZUO_SECURE_COOKIES: "${LUOZUO_SECURE_COOKIES:-0}"
+      LUOZUO_TRUST_PROXY: "${LUOZUO_TRUST_PROXY:-}"
+      ICE_SERVERS_JSON: "${ICE_SERVERS_JSON:-}"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4186/api/health').then(r => { if (!r.ok) process.exitCode = 1 })"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+    logging:
+      driver: local

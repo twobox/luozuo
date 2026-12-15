@@ -18,6 +18,22 @@ npm start
 
 启动后可访问 [本机大厅](http://localhost:4186) 和 [管理后台](http://localhost:4186/admin)。也可用 `npm run dev` 在本机启动 Vite 和房间服务。Vite 的开发代理使用 4186 端口，房间服务的生产监听地址可通过 `HOST` 和 `PORT` 设置。
 
+## Docker 部署
+
+在项目目录创建 `data/`，让容器内的 Node 用户（UID/GID 均为 1000）有权读写。迁移已有服务时，将现有的 `auth.json` 放入该目录并保持权限为 `600`。新部署可通过以下方式初始化认证。
+
+```bash
+install -d -m 700 data
+docker compose build
+read -rsp '初始访问口令: ' luozuo_password
+printf '\n'
+printf '%s' "$luozuo_password" | docker compose run --rm -T app node server/init-auth.js
+unset luozuo_password
+docker compose up -d --wait
+```
+
+默认监听 `127.0.0.1:4186`。公网部署可在私有的 `.env` 中通过 `LUOZUO_BIND_IP` 和 `LUOZUO_PORT` 设置反向代理可访问的地址，启用 `LUOZUO_SECURE_COOKIES=1`，并把 `LUOZUO_TRUST_PROXY` 设为可信代理的来源 IP。更新源码后运行 `docker compose up -d --build --wait`，认证数据保存在 `data/`。
+
 ## 访问与管理
 
 - 好友打开大厅或邀请链接时需要输入共享口令。通过验证后继续访问原页面，凭据有效期为 7 天。
