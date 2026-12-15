@@ -258,6 +258,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .dialog-close { position: absolute; top: 12px; right: 12px; }
 .dialog-icon { display: inline-grid; place-items: center; width: 45px; height: 45px; background: var(--subtle); border-radius: 12px; color: var(--pine-dark); margin-bottom: 12px; }
 .dialog-description { margin: 8px 0 16px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+.entry-form { margin-top: 16px; }
+.entry-nickname { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 13px; }
+.entry-nickname span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 14px; }
+.entry-nickname strong { display: block; overflow-wrap: anywhere; }
 .field { font-size: 14px; font-weight: 700; display: grid; gap: 6px; margin-bottom: 13px; }
 .field input, .chat-form input { min-width: 0; width: 100%; border: 1px solid #dce0d6; background: #fbfaf5; border-radius: 9px; color: var(--ink); font-size: 16px; font-weight: 500; }
 .field input { min-height: 45px; padding: 0 10px; }

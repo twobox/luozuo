@@ -54,7 +54,7 @@ export function Guide({ onClose }) {
   return (
     <Dialog title="怎么玩？" icon={CircleHelp} onClose={onClose}>
       <ol className="guide-list">
-        <li><strong>创建房间</strong><span>在大厅选择游戏，填写昵称。</span></li>
+        <li><strong>创建房间</strong><span>在大厅选择游戏。首次开房或入房时填写昵称，之后此浏览器会沿用。</span></li>
         <li><strong>邀请好友</strong><span>复制邀请链接发给朋友，也可以用房间号加入。</span></li>
         <li><strong>入座开局</strong><span>五子棋和中国象棋需要两人，斗地主需要三人。座位坐满后，由房主开局。五子棋黑棋先手，先连成五子获胜。中国象棋红方先手，下一步无棋可走的一方判负。斗地主可在房间内查看牌型和叫分规则。</span></li>
         <li><strong>观战和重连</strong><span>其他朋友可以观战、聊天。对局中断线会保留座位，用原标签页重连即可继续。</span></li>

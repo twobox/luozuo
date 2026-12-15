@@ -6,11 +6,13 @@ import { GameArt } from './Lobby.jsx';
 
 export function Entry({ mode, game, code: fixedCode, initialName, submit, pending, connected, error, onClose }) {
   const [name, setName] = useState(initialName ?? '');
+  const [changingName, setChangingName] = useState(false);
   const [code, setCode] = useState(fixedCode ?? '');
   const [observe, setObserve] = useState(false);
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
-  const description = create ? '创建后就能复制邀请链接给朋友。' : '填写昵称即可加入，还可以选择只观战。';
+  const showNameInput = !initialName || changingName;
+  const description = create ? '创建后就能复制邀请链接给朋友。' : !initialName && '首次填写昵称，此浏览器会记住它。';
 
   function onSubmit(event) {
     event.preventDefault();
@@ -30,17 +32,25 @@ export function Entry({ mode, game, code: fixedCode, initialName, submit, pendin
 
   return (
     <Dialog title={create ? '创建' + game.name + '房间' : '加入房间'} icon={create ? Plus : KeyRound} onClose={onClose}>
-      <p className="dialog-description">{description}</p>
-      <form onSubmit={onSubmit}>
+      {description && <p className="dialog-description">{description}</p>}
+      <form className="entry-form" onSubmit={onSubmit}>
         {!create && <label className="field">房间号
           <input name="code" placeholder="例如 BX8K2P" value={code} readOnly={Boolean(fixedCode)} maxLength={6}
             autoComplete="off" autoCapitalize="characters" spellCheck="false"
             autoFocus={!fixedCode} onChange={event => { setCode(event.target.value.toUpperCase()); setLocalError(''); }} />
         </label>}
-        <label className="field">你的昵称
-          <input name="name" placeholder="输入你的昵称" value={name} maxLength={32} autoComplete="nickname"
-            autoFocus={create || Boolean(fixedCode)} onChange={event => { setName(event.target.value); setLocalError(''); }} />
-        </label>
+        {showNameInput ? (
+          <label className="field">你的昵称
+            <input name="name" placeholder="输入你的昵称" value={name} maxLength={32} autoComplete="nickname"
+              autoFocus={changingName || create || Boolean(fixedCode)} onChange={event => { setName(event.target.value); setLocalError(''); }} />
+          </label>
+        ) : (
+          <div className="entry-nickname">
+            <div><span>你的昵称</span><strong dir="auto">{name}</strong></div>
+            <button type="button" className="button button-outline" aria-label="更改昵称" disabled={pending}
+              onClick={() => setChangingName(true)}>更改</button>
+          </div>
+        )}
         {!create && <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
         {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
         <button className="button button-primary form-button" disabled={pending || !connected}>
