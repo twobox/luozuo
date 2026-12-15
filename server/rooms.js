@@ -26,7 +26,8 @@ export function installRooms(io, iceServers) {
   function view(room, member) {
     const match = room.match;
     const rules = rulesByGame.get(room.game);
-    const seat = room.seats.find(item => item.playerId === member.id);
+    const seat = rules?.seats[match?.players.indexOf(member.id)];
+    const clock = match?.clock;
     return {
       code: room.code, game: room.game, hostId: room.hostId, seats: room.seats,
       members: [...room.members.values()].map(({ id, name, socketId, voice }) => ({
@@ -36,13 +37,15 @@ export function installRooms(io, iceServers) {
       match: match && {
         players: match.players,
         result: match.result,
-        state: rules.view ? rules.view(match.state, seat?.id) : match.state,
+        state: rules.view ? rules.view(match.state, seat?.id, match.result) : match.state,
         paused: !match.result && !allSeatedOnline(room),
+        ...(clock && { clock: { id: clock.id, remaining: clockRemaining(clock) } }),
       },
     };
   }
 
   function publish(room) {
+    syncClock(room);
     for (const member of room.members.values()) {
       if (member.socketId) io.to(member.socketId).emit('room:update', view(room, member));
     }
@@ -59,7 +62,46 @@ export function installRooms(io, iceServers) {
 
   const active = room => room.match && !room.match.result;
 
+  function clockRemaining(clock) {
+    return clock.deadline === null ? clock.remaining : Math.max(0, clock.deadline - Date.now());
+  }
+
+  function stopClock(match) {
+    if (!match?.clock) return;
+    clearTimeout(match.clock.timer);
+    match.clock = null;
+  }
+
+  function advanceMatch(room, { state, result }) {
+    stopClock(room.match);
+    room.match.state = state;
+    if (result) finish(room, result);
+    publish(room);
+  }
+
+  function syncClock(room) {
+    const rules = rulesByGame.get(room.game);
+    if (!active(room) || !rules.turnLimit) return;
+    const match = room.match;
+    const clock = match.clock ??= { id: randomUUID(), remaining: rules.turnLimit(match.state), deadline: null };
+    if (!allSeatedOnline(room)) {
+      clock.remaining = clockRemaining(clock);
+      clock.deadline = null;
+      clearTimeout(clock.timer);
+      return;
+    }
+    if (clock.deadline !== null) return;
+    clock.deadline = Date.now() + clock.remaining;
+    clock.timer = setTimeout(() => {
+      if (active(room) && room.match === match && match.clock === clock && allSeatedOnline(room)) {
+        advanceMatch(room, rules.onTimeout(match.state));
+      }
+    }, clock.remaining);
+    clock.timer.unref();
+  }
+
   function finish(room, result) {
+    stopClock(room.match);
     const player = room.members.get(room.seats.find(seat => seat.id === result.winner)?.playerId);
     room.match.result = { ...result, winnerId: player?.id, winnerName: player?.name };
   }
@@ -254,12 +296,18 @@ export function installRooms(io, iceServers) {
     inRoom('match:play', (room, member, action) => {
       if (!active(room)) throw new Error('当前没有进行中的对局');
       const seat = room.seats.find(item => item.playerId === member.id);
-      if (!seat) throw new Error('观战时不能操作棋盘');
+      if (!seat) throw new Error('观战时不能参与对局操作');
       if (!allSeatedOnline(room)) throw new Error('正在等待玩家重连');
-      const { state, result } = rulesByGame.get(room.game).play(room.match.state, seat.id, action);
-      room.match.state = state;
-      if (result) finish(room, result);
-      publish(room);
+      const rules = rulesByGame.get(room.game);
+      const clock = room.match.clock;
+      if (clock) {
+        if (action.turnId !== clock.id) throw new Error('当前回合已更新，请重新操作');
+        if (!clockRemaining(clock)) {
+          advanceMatch(room, rules.onTimeout(room.match.state));
+          throw new Error('本回合时间已到');
+        }
+      }
+      advanceMatch(room, rules.play(room.match.state, seat.id, action));
     });
 
     inRoom('match:forfeit', (room, member) => {
@@ -336,5 +384,8 @@ export function installRooms(io, iceServers) {
     }
   }, 5_000);
   timer.unref();
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    for (const room of rooms.values()) stopClock(room.match);
+  };
 }

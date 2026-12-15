@@ -1,0 +1,273 @@
+import { useEffect, useState } from 'react';
+import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, X } from 'lucide-react';
+import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
+import './doudizhu.css';
+
+const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
+const sideName = side => side === 'landlord' ? '地主' : '农民';
+
+function Card({ card, selected, onSelect, disabled }) {
+  if (card === undefined) return <span className="dd-card dd-back" aria-hidden="true" />;
+  const { face, suit, label, red } = cardFace(card);
+  const classes = 'dd-card' + (red ? ' dd-red' : '') + (card >= 52 ? ' dd-joker' : '');
+  const content = <span className="dd-card-corner" aria-hidden="true">
+    <strong>{face}</strong><span>{suit}</span>
+  </span>;
+  if (!onSelect) return <span className={classes} role="img" aria-label={label}>{content}</span>;
+  return (
+    <button type="button" className={classes + (selected ? ' dd-selected' : '')}
+      aria-label={label} aria-pressed={selected} disabled={disabled} onClick={() => onSelect(card)}>{content}</button>
+  );
+}
+
+function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, disabled }) {
+  const split = cards.length > 10 ? Math.ceil(cards.length / 2) : cards.length;
+  const rows = [cards.slice(0, split), cards.slice(split)].filter(row => row.length);
+  return (
+    <div className={className} role="group" aria-label={label} style={{ '--cards': cards.length }}>
+      {rows.map((row, index) => <div className="dd-card-row" key={index} style={{ '--cards': row.length }}>
+        {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card}
+          selected={chosen?.includes(card)} {...{ onSelect, disabled }} />)}
+      </div>)}
+    </div>
+  );
+}
+
+function Seat({ seat, state, turn, self }) {
+  const { id, label, member } = seat;
+  const name = member?.name;
+  const acting = turn === id;
+  const landlord = state?.landlord === id;
+  const bid = state?.bids[id];
+  let action = bid === undefined ? null : bid ? '叫 ' + bid + ' 分' : '不叫';
+  if (state?.phase === 'play') action = state.actions[id]?.type === 'pass' ? '不出' : null;
+
+  return (
+    <div className={'dd-seat' + (acting ? ' dd-acting' : '') + (!name ? ' dd-vacant' : '') + (self ? ' dd-self' : '')}
+      aria-current={acting || undefined}>
+      <div className="dd-seat-id">
+        {name ? <Avatar name={name} /> : <span className="dd-empty-avatar" aria-hidden="true"><Spade size={16} /></span>}
+        <div className="dd-seat-info">
+          <strong title={name}>{name ?? '空座位'}{self && <small>你</small>}</strong>
+          <span className="dd-seat-role">
+            {landlord && <Crown size={12} aria-hidden="true" />}
+            {state?.landlord ? roleName(state, id) : label}
+            {member && !member.online ? ' · 离线' : ''}
+          </span>
+        </div>
+        {state && <span className={'dd-count' + (state.counts[id] === 1 ? ' dd-last-card' : '')}
+          aria-label={'剩 ' + state.counts[id] + ' 张牌'}>{state.counts[id]}<small>张</small></span>}
+      </div>
+      {action && <span className="dd-seat-action">{action}</span>}
+    </div>
+  );
+}
+
+function TurnClock({ remaining, running }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil(remaining / 1000));
+  useEffect(() => {
+    const end = performance.now() + remaining;
+    function tick() {
+      setSeconds(Math.ceil(Math.max(0, running ? end - performance.now() : remaining) / 1000));
+    }
+    tick();
+    if (!running) return;
+    const timer = setInterval(tick, 150);
+    return () => clearInterval(timer);
+  }, [remaining, running]);
+  return <span className={'dd-timer' + (running && seconds <= 5 ? ' dd-timer-low' : '')} role="timer"
+    aria-label={'剩余 ' + seconds + ' 秒'}><Clock3 size={16} aria-hidden="true" />{seconds} 秒</span>;
+}
+
+function Rules({ onClose }) {
+  return (
+    <Dialog title="斗地主玩法" icon={Spade} onClose={onClose}>
+      <ol className="guide-list">
+        <li><strong>叫分定地主</strong><span>每人发 17 张。轮到你时可以不叫，或报出高于当前叫分的 1–3 分。叫 3 分即成为地主，否则一轮后分数最高者拿底牌并先出。都不叫就重新发牌。</span></li>
+        <li><strong>出牌与跟牌</strong><span>领出可以打任意有效牌型。跟牌须用同牌型、同张数且点数更大的牌，或用炸弹、王炸。连续两人不出后，由最后出牌的人重新领出。</span></li>
+        <li><strong>牌型</strong><span>单张、对子、三张、三带一、三带二、顺子（至少五张）、连对（至少三对）、飞机（至少两组连续三张，可带等量单牌或不同点数的对子）、四带两单、四带两对。单牌作配牌时可以拆对子，2 和大小王不参加连牌。四张同点是炸弹，两张王是王炸。</span></li>
+        <li><strong>获胜与记分</strong><span>地主出完地主赢，任一农民出完则两位农民同赢。叫分为底分，炸弹和王炸每打一次翻倍。地主赢且农民一次没出牌是春天，农民赢且地主只出过一次是反春，都再翻倍。地主得失两份，每名农民得失一份。</span></li>
+        <li><strong>超时与离开</strong><span>叫分限时 15 秒，出牌限时 30 秒。超时自动不叫、不出，或在领出时打一张最小牌。定地主后认输或离房，所在一方判负。</span></li>
+      </ol>
+    </Dialog>
+  );
+}
+
+function Settlement({ result, state, seats, ownSeat, match, room }) {
+  const { winningSide, forfeit, scores, multiplier, spring } = result;
+  const ownRole = ownSeat && (state.landlord === ownSeat.id ? 'landlord' : 'farmers');
+  const ending = { left: '离开房间', timedOut: '重连超时', resigned: '认输' };
+  return (
+    <div className="dd-settlement">
+      <div className="dd-result-title">
+        <Trophy size={24} aria-hidden="true" />
+        <h2>{winningSide ? sideName(winningSide) + '获胜' : '本局结束'}</h2>
+        {ownRole && winningSide && <span>{ownRole === winningSide ? '胜利' : '落败'}</span>}
+      </div>
+      {forfeit && <p>{forfeit.playerName} · {ending[forfeit.cause]}{!winningSide && ' · 本局不计分'}</p>}
+      {scores && <>
+        <p>底分 {state.highest.points} · {multiplier} 倍{state.bombs > 0 && ' · 炸弹 ' + state.bombs + ' 次'}
+          {spring && (spring === 'spring' ? ' · 春天' : ' · 反春')}</p>
+        <ul className="dd-scores" aria-label="本局得分">
+          {seats.map((seat, index) => {
+            const id = match.players[index];
+            const name = room.members.find(member => member.id === id)?.name ?? (forfeit?.playerId === id ? forfeit.playerName : '已离房');
+            const score = scores[seat.id];
+            return <li key={seat.id}><span title={name}>{name}</span><small>{roleName(state, seat.id)}</small>
+              <strong className={score > 0 ? 'dd-positive' : ''}>{score > 0 ? '+' : ''}{score}</strong></li>;
+          })}
+        </ul>
+      </>}
+    </div>
+  );
+}
+
+export function DoudizhuView({ room, connected, send, confirm, invite }) {
+  const { match } = room;
+  const state = match?.state;
+  const memberFor = id => room.members.find(member => member.id === id);
+  const seats = room.seats.map((seat, index) => ({ ...seat, member: memberFor(match ? match.players[index] : seat.playerId) }));
+  const ownIndex = match ? match.players.indexOf(room.selfId) : seats.findIndex(seat => seat.playerId === room.selfId);
+  const ownSeat = seats[ownIndex];
+  const otherSeats = ownSeat ? [seats[(ownIndex + 2) % 3], seats[(ownIndex + 1) % 3]] : seats;
+  const active = Boolean(match && !match.result);
+  const host = room.hostId === room.selfId;
+  const canStart = room.seats.every(seat => memberFor(seat.playerId)?.online);
+  const turn = active ? state.turn : null;
+  const myTurn = Boolean(ownSeat && turn === ownSeat.id);
+  const bidding = state?.phase === 'bid';
+  const available = active && connected && !match.paused;
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [selection, setSelection] = useState({ turnId: null, cards: [] });
+  const [hint, setHint] = useState({ turnId: null, index: -1 });
+  const turnId = match?.clock?.id;
+  const hand = state?.hand ?? [];
+  const chosen = turnId === selection.turnId ? selection.cards : [];
+  const target = state?.trick?.combo;
+  const multiplier = match?.result?.multiplier ?? 2 ** (state?.bombs ?? 0);
+  const { combo, allowed } = classify(chosen, target);
+  const suggestions = available && myTurn && !bidding ? suggestPlays(hand, target) : [];
+  const turnName = seats.find(seat => seat.id === turn)?.member?.name ?? '';
+  const enabled = available && myTurn && !pending;
+
+  let status = canStart ? (host ? '三位玩家已就绪' : '等待房主开局') : '等待玩家入座';
+  if (active) {
+    if (match.paused || !connected) status = '等待玩家重连';
+    else if (bidding) status = myTurn ? '轮到你叫分' : '等待 ' + turnName + ' 叫分';
+    else if (myTurn) status = target ? '轮到你出牌' : '由你领出';
+    else status = target ? '等待 ' + turnName + ' 出牌' : '由 ' + turnName + ' 领出';
+  }
+  let selectionLabel = '';
+  if (chosen.length) {
+    if (!combo) selectionLabel = '所选牌型不成立';
+    else selectionLabel = combinationNames[combo.kind] + (allowed ? '' : ' · 压不过桌面牌');
+  } else if (myTurn && target && !suggestions.length && available) selectionLabel = '没有能压过的牌';
+
+  async function submit(event, payload) {
+    if (pending) return;
+    setPending(true);
+    try { await send(event, payload); } finally { setPending(false); }
+  }
+
+  function act(type, payload) {
+    return submit('match:play', { type, turnId, ...payload });
+  }
+
+  function toggleCard(card) {
+    setHint({ turnId, index: -1 });
+    setSelection({ turnId, cards: chosen.includes(card) ? chosen.filter(item => item !== card) : [...chosen, card] });
+  }
+
+  function showHint() {
+    const index = hint.turnId !== turnId ? 0 : (hint.index + 1) % suggestions.length;
+    setHint({ turnId, index });
+    setSelection({ turnId, cards: suggestions[index] });
+  }
+
+  return (
+    <section className="play-panel dd-panel" aria-label="斗地主对局">
+      <div className="dd-toolbar">
+        <div className="dd-stakes">
+          <div className="dd-bottom"><span>底牌</span><CardRows cards={state?.bottom ?? Array(3).fill(undefined)}
+            label={state?.bottom ? '地主底牌' : '三张底牌未公开'} /></div>
+          {state?.highest && <span className="dd-stake">{state.highest.points} 分{state.landlord && ' · ' + multiplier + ' 倍'}</span>}
+        </div>
+        <div className="dd-tools">
+          <button className="icon-button" type="button" aria-label="斗地主玩法" title="斗地主玩法" onClick={() => setRulesOpen(true)}><CircleHelp size={19} /></button>
+          {active && ownSeat && <button className="icon-button" type="button" disabled={!connected} aria-label="认输" title="认输"
+            onClick={() => confirm({ title: '确定认输？', text: state.landlord ? '认输后，你所在的一方判负。' : '本局结束，不计分。',
+              label: '认输', action: () => send('match:forfeit') })}><Flag size={17} /></button>}
+        </div>
+      </div>
+
+      <div className="dd-table">
+        <div className="dd-opponents">{otherSeats.map(seat => <Seat key={seat.id} {...{ seat, state, turn }} />)}</div>
+        <div className="dd-center">
+          {match?.result ? <Settlement result={match.result} {...{ state, seats, ownSeat, match, room }} /> : active ? <>
+            <div className="dd-trick">
+              {state.trick ? <>
+                <span>{seats.find(seat => seat.id === state.trick.seat)?.member?.name} · {combinationNames[target.kind]}</span>
+                <CardRows cards={state.trick.cards} label="桌面上的牌" />
+              </> : bidding ? <>
+                <Crown size={29} aria-hidden="true" />
+                <span>{state.highest ? '最高叫分 ' + state.highest.points + ' 分' : state.deal > 1 ? '无人叫分，已重新发牌' : '叫分定地主'}</span>
+              </> : <>
+                <Spade size={29} aria-hidden="true" />
+                <span>{state.passes === 2 ? '两家不出，重新领牌' : '地主先出牌'}</span>
+              </>}
+            </div>
+            <div className="dd-turn">
+              <strong role="status">{status}</strong>
+              {match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} />}
+            </div>
+          </> : <div className="dd-waiting">
+            <span className="dd-waiting-mark"><Spade size={36} aria-hidden="true" /></span>
+            <h2 role="status">{status}</h2>
+            {!canStart && <p>三人入座后，由房主开局。</p>}
+            {!canStart && <button type="button" className="dd-invite" onClick={invite}>复制邀请链接</button>}
+          </div>}
+          {!active && host && <button type="button" className="button dd-primary dd-start" disabled={!connected || !canStart || pending}
+            onClick={() => submit('match:start')}>{match?.result ? <RotateCcw size={17} /> : <Play size={17} />}
+            {match?.result ? '再来一局' : '开始游戏'}</button>}
+        </div>
+
+        {ownSeat && !match?.result && <div className="dd-player-area">
+          {active && bidding && <div className="dd-controls" aria-label="叫分">
+            {[0, 1, 2, 3].map(points => <button key={points} type="button" className={'button ' + (points === 3 ? 'dd-primary' : 'dd-secondary')}
+              disabled={!enabled || (points > 0 && points <= (state.highest?.points ?? 0))}
+              onClick={() => act('bid', { points })}>{points ? points + ' 分' : '不叫'}</button>)}
+          </div>}
+          {active && !bidding && <>
+            <div className="dd-controls" aria-label="出牌操作">
+              <button type="button" className="button dd-secondary" disabled={!enabled || !target} onClick={() => act('pass')}>不出</button>
+              <button type="button" className="button dd-secondary" disabled={!enabled || !suggestions.length} onClick={showHint}><Lightbulb size={16} />提示</button>
+              <button type="button" className="button dd-primary" disabled={!enabled || !allowed} onClick={() => act('play', { cards: chosen })}>出牌</button>
+            </div>
+          </>}
+          <div className="dd-hand-heading">
+            <Seat seat={ownSeat} {...{ state, turn }} self />
+            {active && !bidding && <div className="dd-selection">
+              <span role="status">{selectionLabel}</span>
+              {chosen.length > 0 && <button type="button" className="icon-button" aria-label="清空选牌" title="清空选牌"
+                onClick={() => setSelection({ turnId, cards: [] })}><X size={16} /></button>}
+            </div>}
+          </div>
+          {active && <CardRows cards={hand} label="你的手牌" className="dd-hand" chosen={chosen}
+            disabled={!enabled || bidding} onSelect={toggleCard} />}
+        </div>}
+        {!ownSeat && active && <p className="dd-observing">观战中</p>}
+      </div>
+
+      {state?.remainingHands && <details className="dd-review">
+        <summary>查看剩余手牌</summary>
+        {seats.map((seat, index) => <div className="dd-review-row" key={seat.id}>
+          <span>{room.members.find(member => member.id === match.players[index])?.name ?? '已离房'} · {roleName(state, seat.id)}</span>
+          {state.remainingHands[seat.id].length ? <CardRows label="剩余手牌" cards={state.remainingHands[seat.id]} /> : <small>已出完</small>}
+        </div>)}
+      </details>}
+      {rulesOpen && <Rules onClose={() => setRulesOpen(false)} />}
+    </section>
+  );
+}
