@@ -15,6 +15,7 @@ const entries = [
   ['paodekuai', '跑得快', 'cards', '3 人', '抢先出牌，争取第一个跑完。', 'cards'],
   ['guandan', '掼蛋', 'cards', '4 人', '两两组队，配合出牌与升级。', 'cards'],
   ['guangdong-mahjong', '广东麻将', 'mahjong', '4 人', '碰杠胡，四人围桌比牌技。', 'mahjong'],
+  ['fengxin-mahjong', '奉新麻将', 'mahjong', '4 人', '江西奉新的本地麻将玩法。', 'mahjong'],
   ['undercover', '谁是卧底', 'party', '4–10 人', '轮流描述词语，投票找出卧底。', 'party'],
   ['werewolf', '狼人杀', 'party', '6–12 人', '白天发言，夜晚行动，找出隐藏的狼人。', 'party'],
   ['minesweeper', '扫雷对战', 'casual', '2 人', '根据数字排雷，比一比判断和速度。', 'ludo'],
