@@ -19,7 +19,14 @@ const finish = [
   { frequency: 466, at: 0.085, duration: 0.2, volume: 0.075 },
 ];
 
-export function useGameSound({ match, connected, myTurn, selfId }) {
+function boardActionNotes(state, before) {
+  return before && state.moves > before.moves ? stone : null;
+}
+
+export function useGameSound({
+  match, connected, myTurn, selfId,
+  actionNotes = boardActionNotes, won = match?.result?.winnerId === selfId, previewNotes = stone,
+}) {
   const [enabled, setEnabled] = useState(gameAudioEnabled);
   const previous = useRef(null);
 
@@ -31,19 +38,19 @@ export function useGameSound({ match, connected, myTurn, selfId }) {
 
     const pastMatch = before.match;
     const starting = !pastMatch || (pastMatch.result && !match.result);
-    const placed = !starting && match.state.moves > pastMatch.state.moves;
     const ended = pastMatch && !pastMatch.result && match.result;
-    const delay = placed ? 0.085 : 0;
-    if (placed) playGameNotes(stone);
-    if (ended) playGameNotes(match.result.winnerId === selfId ? win : finish, delay);
-    else if (myTurn && (starting || placed)) playGameNotes(yourTurn, delay);
-  }, [connected, match, myTurn, selfId]);
+    const notes = actionNotes(match.state, starting ? undefined : pastMatch.state);
+    const delay = notes ? Math.max(...notes.map(note => (note.at ?? 0) + note.duration)) + 0.023 : 0;
+    if (notes) playGameNotes(notes);
+    if (ended) playGameNotes(won ? win : finish, delay);
+    else if (myTurn && (starting || notes)) playGameNotes(yourTurn, delay);
+  }, [actionNotes, connected, match, myTurn, won]);
 
   function toggle() {
     const next = !enabled;
     setGameAudioEnabled(next);
     setEnabled(next);
-    if (next) void unlockGameAudio().then(() => playGameNotes(stone));
+    if (next) void unlockGameAudio().then(() => playGameNotes(previewNotes));
   }
 
   return { enabled, toggle };

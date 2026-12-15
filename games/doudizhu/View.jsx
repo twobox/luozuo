@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, X } from 'lucide-react';
+import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
+import { cardNotes, doudizhuActionNotes } from './sounds.js';
 import './doudizhu.css';
 
 const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
@@ -138,6 +140,10 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const myTurn = Boolean(ownSeat && turn === ownSeat.id);
   const bidding = state?.phase === 'bid';
   const available = active && connected && !match.paused;
+  const sound = useGameSound({
+    match, connected, myTurn: available && myTurn, actionNotes: doudizhuActionNotes,
+    won: match?.result?.scores?.[ownSeat?.id] > 0, previewNotes: cardNotes,
+  });
   const [rulesOpen, setRulesOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState({ turnId: null, cards: [] });
@@ -195,6 +201,10 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
           {state?.highest && <span className="dd-stake">{state.highest.points} 分{state.landlord && ' · ' + multiplier + ' 倍'}</span>}
         </div>
         <div className="dd-tools">
+          <button className="icon-button" type="button" aria-label="游戏音效" aria-pressed={sound.enabled}
+            title={sound.enabled ? '关闭游戏音效' : '开启游戏音效'} onClick={sound.toggle}>
+            {sound.enabled ? <Volume2 size={19} aria-hidden="true" /> : <VolumeX size={19} aria-hidden="true" />}
+          </button>
           <button className="icon-button" type="button" aria-label="斗地主玩法" title="斗地主玩法" onClick={() => setRulesOpen(true)}><CircleHelp size={19} /></button>
           {active && ownSeat && <button className="icon-button" type="button" disabled={!connected} aria-label="认输" title="认输"
             onClick={() => confirm({ title: '确定认输？', text: state.landlord ? '认输后，你所在的一方判负。' : '本局结束，不计分。',
