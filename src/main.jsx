@@ -5,6 +5,7 @@ import { Dialog, Guide, Header } from './components/Common.jsx';
 import { ComingSoon, Entry } from './components/Entry.jsx';
 import { Lobby } from './components/Lobby.jsx';
 import { Room } from './components/Room.jsx';
+import { enableGameAudioOnInteraction } from './gameAudio.js';
 import { request, socket } from './socket.js';
 
 function roomCode() {
@@ -52,6 +53,8 @@ export default function App() {
   const [confirmation, setConfirmation] = useState(null);
   const [notice, setNotice] = useState('');
   const timer = useRef(null);
+
+  useEffect(enableGameAudioOnInteraction, []);
 
   const notify = useCallback(message => {
     setNotice(message);

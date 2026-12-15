@@ -53,6 +53,9 @@
 @media (hover: hover) { .intersection:hover .ghost { opacity: .47; } }
 .board-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 14px; min-height: 41px; color: #536359; font-size: 12px; }
 .board-footer .text-button { font-size: 12px; }
+.game-sound { flex-shrink: 0; padding: 0 8px; gap: 5px; color: var(--muted); }
+.game-sound[aria-pressed="true"] { color: var(--pine-dark); background: var(--subtle); }
+.game-sound[aria-pressed="true"]:hover { background: #dfe8dc; }
 @media (max-width: 740px) {
   .play-status { padding: 5px 8px; gap: 7px; min-height: 48px; }
   .play-status-icon { width: 28px; height: 28px; }
@@ -66,5 +69,9 @@
   .match-turn { padding-inline: 4px; }
   .board-stage { padding: 9px 6px 12px; }
   .board-frame { border-radius: 6px; }
-  .board-footer { padding-block: 3px; min-height: 34px; }
+  .board-footer { padding: 0 8px; gap: 7px; }
+  .game-sound { min-height: 44px; }
+}
+@media (max-width: 340px) {
+  .board-rule { font-size: 11px; }
 }

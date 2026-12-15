@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Clock3, Flag, Play, RotateCcw, Trophy, Users } from 'lucide-react';
+import { Clock3, Flag, Play, RotateCcw, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
 import { size } from './rules.js';
+import { useGomokuSound } from './useGomokuSound.js';
 import './gomoku.css';
 
 const blank = Array(size * size).fill(null);
@@ -87,6 +88,7 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
   const enabled = connected && myTurn && !match.paused;
   const turn = connected && active && !match.paused ? match.state.turn : null;
   const result = match?.result;
+  const sound = useGomokuSound({ match, connected, myTurn: turn === ownSeat?.id, selfId: room.selfId });
 
   let status = '等待玩家入座';
   let detail = '邀请一位朋友，或者等观战者入座。';
@@ -131,8 +133,13 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
       </div>
       <div className="board-footer">
         <span>15 × 15 棋盘</span>
-        {active || canStart ? <span>五子连珠 · 黑棋先手</span>
+        {active || canStart ? <span className="board-rule">五子连珠 · 黑棋先手</span>
           : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
+        <button className="icon-button game-sound" type="button" aria-label="游戏音效" aria-pressed={sound.enabled}
+          title={sound.enabled ? '关闭游戏音效' : '开启游戏音效'} onClick={sound.toggle}>
+          {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          音效
+        </button>
       </div>
     </section>
   );
