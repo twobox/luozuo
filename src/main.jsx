@@ -197,7 +197,9 @@ export default function App() {
     }
     const playing = room.match && !room.match.result && room.seats.some(seat => seat.playerId === room.selfId);
     setConfirmation({
-      title: '退出房间？', text: playing ? '你正在对局，退出后对方获胜。' : '可以通过原邀请链接再次加入。', label: '退出房间',
+      title: '退出房间？', text: playing
+        ? room.game === 'doudizhu' && !room.match.state.landlord ? '退出后，本局结束且不计分。' : '退出后，你所在的一方判负。'
+        : '可以通过原邀请链接再次加入。', label: '退出房间',
       action: exit,
     });
   }
