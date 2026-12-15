@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Clock3, Flag, Play, RotateCcw, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
+import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
+import { describeResult } from './result.js';
 import { size } from './rules.js';
 import { useGomokuSound } from './useGomokuSound.js';
 import './gomoku.css';
@@ -94,9 +95,10 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
   let detail = '邀请一位朋友，或者等观战者入座。';
   let Icon = Users;
   if (result) {
-    Icon = Trophy;
-    status = result.reason === 'draw' ? '本局和棋' : (result.winnerId === room.selfId ? '你赢了！' : result.winnerName + ' 获胜');
-    detail = result.reason === 'forfeit' ? '对手认输或离席' : result.reason === 'draw' ? '棋盘已下满' : '已连成五子';
+    const summary = describeResult(match, room.selfId);
+    Icon = summary.outcome === 'loss' ? Flag : summary.outcome === 'draw' ? Minus : Trophy;
+    status = summary.title;
+    detail = summary.detail;
   } else if (active) {
     Icon = Clock3;
     const side = match.state.turn === 'black' ? '黑棋' : '白棋';

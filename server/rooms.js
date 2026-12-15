@@ -34,6 +34,7 @@ export function installRooms(io, iceServers) {
       })),
       selfId: member.id, messages: room.messages,
       match: match && {
+        players: match.players,
         result: match.result,
         state: rules.view ? rules.view(match.state, seat?.id) : match.state,
         paused: !match.result && !allSeatedOnline(room),
@@ -63,10 +64,18 @@ export function installRooms(io, iceServers) {
     room.match.result = { ...result, winnerId: player?.id, winnerName: player?.name };
   }
 
-  function removeMember(room, member) {
+  function forfeitMatch(room, seat, member, cause) {
+    const result = rulesByGame.get(room.game).forfeit(room.match.state, seat.id);
+    finish(room, {
+      ...result,
+      forfeit: { cause, playerId: member.id, playerName: member.name },
+    });
+  }
+
+  function removeMember(room, member, cause) {
     const seat = room.seats.find(item => item.playerId === member.id);
     if (seat) {
-      if (active(room)) finish(room, rulesByGame.get(room.game).forfeit(room.match.state, seat.id));
+      if (active(room)) forfeitMatch(room, seat, member, cause);
       seat.playerId = null;
     }
     room.members.delete(member.id);
@@ -190,7 +199,7 @@ export function installRooms(io, iceServers) {
 
     inRoom('room:leave', (room, member) => {
       socket.data.membership = null;
-      removeMember(room, member);
+      removeMember(room, member, 'left');
     });
 
     inRoom('room:game', (room, member, { game }) => {
@@ -256,7 +265,7 @@ export function installRooms(io, iceServers) {
     inRoom('match:forfeit', (room, member) => {
       const seat = room.seats.find(item => item.playerId === member.id);
       if (!active(room) || !seat) throw new Error('当前不能认输');
-      finish(room, rulesByGame.get(room.game).forfeit(room.match.state, seat.id));
+      forfeitMatch(room, seat, member, 'resigned');
       publish(room);
     });
 
@@ -320,7 +329,9 @@ export function installRooms(io, iceServers) {
         continue;
       }
       for (const member of room.members.values()) {
-        if (member.disconnectedAt && now - member.disconnectedAt >= reconnectWindow) removeMember(room, member);
+        if (member.disconnectedAt && now - member.disconnectedAt >= reconnectWindow) {
+          removeMember(room, member, 'timedOut');
+        }
       }
     }
   }, 5_000);
