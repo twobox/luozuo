@@ -6,7 +6,7 @@ export const categories = [
 const entries = [
   ['gomoku', '五子棋', 'board', '2 人', '黑白交锋，先连成五子就获胜。', 'gomoku', true],
   ['doudizhu', '斗地主', 'cards', '3 人', '一位地主，两位农民，谁能先出完手牌？', 'cards'],
-  ['xiangqi', '中国象棋', 'board', '2 人', '楚河汉界，排兵布阵见高下。', 'xiangqi'],
+  ['xiangqi', '中国象棋', 'board', '2 人', '楚河汉界，排兵布阵见高下。', 'xiangqi', true],
   ['sichuan-mahjong', '四川麻将', 'mahjong', '4 人', '缺一门，血战到底。', 'mahjong'],
   ['draw-guess', '你画我猜', 'party', '3–8 人', '用画笔出题，看看谁能猜中。', 'draw'],
   ['ludo', '飞行棋', 'casual', '2–4 人', '掷骰起飞，率先抵达终点。', 'ludo'],

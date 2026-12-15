@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameAudioEnabled, playGameNotes, setGameAudioEnabled, unlockGameAudio } from '../../src/gameAudio.js';
+import { gameAudioEnabled, playGameNotes, setGameAudioEnabled, unlockGameAudio } from './gameAudio.js';
 
 const stone = [
   { type: 'triangle', frequency: 480, endFrequency: 160, duration: 0.062, volume: 0.22 },
@@ -19,7 +19,7 @@ const finish = [
   { frequency: 466, at: 0.085, duration: 0.2, volume: 0.075 },
 ];
 
-export function useGomokuSound({ match, connected, myTurn, selfId }) {
+export function useGameSound({ match, connected, myTurn, selfId }) {
   const [enabled, setEnabled] = useState(gameAudioEnabled);
   const previous = useRef(null);
 

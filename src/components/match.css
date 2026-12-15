@@ -1,0 +1,41 @@
+.play-status { display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 10px 14px; border-bottom: 1px solid #e5e5dc; }
+.play-status.my-turn { background: #eaf1e6; }
+.play-status-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; flex: none; background: #e6ece1; color: #2e5d48; }
+.play-status > div { flex: 1; min-width: 0; }
+.play-status strong, .play-status > div > span { display: block; overflow-wrap: anywhere; }
+.play-status strong { font-size: 16px; font-weight: 800; }
+.play-status > div > span { font-size: 12px; color: #536359; line-height: 1.35; margin-top: 3px; }
+.play-status .button { min-height: 37px; padding: 0 10px; }
+.match-players {
+  list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; margin: 0; padding: 8px 12px; background: #f9f9f3;
+}
+.match-player {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 9px;
+  background: var(--white); border: 1px solid var(--line); border-radius: 9px;
+}
+.match-player.taking-turn { background: #edf3e9; border-color: #9db89e; }
+.match-player-info { flex: 1; min-width: 0; }
+.match-player .seat-marker { width: 22px; margin: 0; }
+.match-player-name { display: flex; align-items: baseline; min-width: 0; gap: 4px; line-height: 1.15; }
+.match-player-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.match-self, .match-side, .match-turn { color: var(--muted); font-size: 11px; }
+.match-self, .match-turn { flex: none; }
+.match-side { display: block; margin-top: 3px; line-height: 1.15; white-space: nowrap; }
+.match-turn { color: var(--pine-dark); font-weight: 750; background: #dceadd; padding: 3px 5px; border-radius: 5px; }
+.game-sound { flex-shrink: 0; padding: 0 8px; gap: 5px; color: var(--muted); }
+.game-sound[aria-pressed="true"] { color: var(--pine-dark); background: var(--subtle); }
+.game-sound[aria-pressed="true"]:hover { background: #dfe8dc; }
+@media (max-width: 740px) {
+  .play-status { padding: 5px 8px; gap: 7px; min-height: 48px; }
+  .play-status-icon { width: 28px; height: 28px; }
+  .play-status-icon svg { width: 16px; }
+  .play-status strong { font-size: 14px; }
+  .play-status > div > span { font-size: 11px; }
+  .play-status .button { font-size: 12px; padding: 0 7px; gap: 4px; min-height: 36px; }
+  .match-players { padding: 5px 6px; gap: 5px; }
+  .match-player { min-height: 39px; gap: 5px; padding: 4px 5px; }
+  .match-player .seat-marker { width: 18px; }
+  .match-turn { padding-inline: 4px; }
+  .game-sound { min-height: 44px; }
+}
