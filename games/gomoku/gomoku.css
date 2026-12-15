@@ -47,7 +47,8 @@
 .board-stone { position: absolute; z-index: 2; width: 83%; pointer-events: none; }
 .board-stone.last-move::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; border: 1px solid #df976a; }
 .board-stone.white.last-move::after { border-color: #9b522d; }
-.board-stone.winning { outline: 2px solid #38624b; outline-offset: 1px; }
+.board-stone.winning { outline: 2px solid #38624b; outline-offset: -2px; }
+.board-stone.black.winning { outline-color: #8bb89b; }
 .board-stone.ghost { opacity: 0; }
 .intersection:focus-visible .ghost { opacity: .45; }
 @media (hover: hover) { .intersection:hover .ghost { opacity: .47; } }

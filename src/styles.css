@@ -136,13 +136,21 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .art-star { position: absolute; border-radius: 50%; width: 1.1%; aspect-ratio: 1; transform: translate(-50%, -50%); background: #61452b; }
 .art-stone, .board-stone, .seat-marker { border-radius: 50%; aspect-ratio: 1; }
 .art-stone { position: absolute; width: 7.25%; transform: translate(-50%, -55%); }
-.art-stone.black, .board-stone.black, .seat-marker.black {
+.art-stone.black {
   background: radial-gradient(circle at 33% 25%, #565b55, #232622 51%, #101411 81%);
   box-shadow: inset 0 1px 2px #ffffff50, 0 2px 0 #11150f, 1px 4px 4px #3d28196e;
 }
-.art-stone.white, .board-stone.white, .seat-marker.white {
+.art-stone.white {
   background: radial-gradient(circle at 35% 24%, #fffcf0, #f1eddb 53%, #c4bca6 95%);
   box-shadow: inset 0 1px 2px #ffffffdb, 0 2px 0 #bbb097, 1px 4px 4px #3d28196e;
+}
+.board-stone.black, .seat-marker.black {
+  background: radial-gradient(circle at center, #505650, #272c28 70%, #181d19 100%);
+  box-shadow: inset 0 0 0 1px #0f151265;
+}
+.board-stone.white, .seat-marker.white {
+  background: radial-gradient(circle at center, #fffdf4, #f1eee0 70%, #ddd8c8 100%);
+  box-shadow: inset 0 0 0 1px #8b826448;
 }
 .art-stone.newest::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; border: 1px solid #eead78; }
 .hero-art-caption {
