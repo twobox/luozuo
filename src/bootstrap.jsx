@@ -104,7 +104,7 @@ function QuickAccess({ onAuthenticated }) {
   const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
   return <section className="quick-access" aria-labelledby="quick-access-title">
     <h2 id="quick-access-title">快捷进入</h2>
-    <p>选择当前时间的小时数加分钟数，每分钟更新。</p>
+    <p>请选择当下有效的选项。</p>
     <div className="quick-options" role="group" aria-label="快捷进入选项">
       {options?.map(value => <button key={value} type="button" className="button button-outline" disabled={busy} onClick={() => choose(value)}>{value}</button>)}
     </div>
@@ -139,7 +139,7 @@ function Login({ onAuthenticated, message }) {
       <span className="dialog-icon"><Icon size={24} /></span>
       <h1>{admin ? '管理后台' : '进入落座'}</h1>
       <p className="access-description">{admin ? '使用管理员密码登录，管理好友的访问口令。'
-        : window.location.pathname.startsWith('/room/') ? '选择当前时间的快捷选项即可免输访问口令。' : '选择当前时间的快捷选项进入游戏大厅。'}</p>
+        : window.location.pathname.startsWith('/room/') ? '选择快捷选项即可免输访问口令。' : '选择快捷选项进入游戏大厅。'}</p>
       {!admin && <QuickAccess onAuthenticated={onAuthenticated} />}
       {admin ? <form onSubmit={submit}>
         <PasswordField label="管理员密码" name="password" value={password} autoFocus
