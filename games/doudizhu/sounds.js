@@ -21,6 +21,7 @@ const bomb = [
 
 export function doudizhuActionNotes(state, before) {
   if (!before || state.deal !== before.deal) return deal;
+  if (state.notice === 'accept') return null;
   if (before.phase === 'bid') {
     const points = state.bids[before.turn];
     if (points === undefined) return null;

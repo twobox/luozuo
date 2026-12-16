@@ -18,13 +18,15 @@ export function createState(first = seatIds[randomInt(seatIds.length)], deal = 1
     deal, first, hands, bottom: sortCards(shuffled.slice(51)), phase: 'bid',
     turn: first, bids: {}, highest: null, landlord: null, trick: null, passes: 0, actions: {},
     bombs: 0, plays: Object.fromEntries(seatIds.map(seat => [seat, 0])),
+    undo: null, offer: null, notice: null,
   };
 }
 
 export function view(state, seat, result) {
-  const { deal, phase, turn, bids, highest, landlord, trick, passes, actions, bombs } = state;
+  const { deal, phase, turn, bids, highest, landlord, trick, passes, actions, bombs, undo, offer, notice } = state;
   return {
     deal, phase, turn: result ? null : turn, bids, highest, landlord, trick, passes, actions, bombs,
+    undoFrom: result ? null : undo?.from ?? null, offer: result ? null : offer, notice,
     bottom: landlord ? state.bottom : null,
     hand: state.hands[seat] ?? [],
     counts: Object.fromEntries(seatIds.map(id => [id, state.hands[id].length])),
@@ -47,6 +49,33 @@ function bid(state, seat, points) {
   return { state: { ...state, bids, highest, turn: nextSeat(seat) } };
 }
 
+function offerUndo(state, seat) {
+  if (state.offer) throw new Error('请先处理当前悔棋请求');
+  if (!state.turn || state.undo?.from !== seat) throw new Error('当前没有可悔的牌');
+  return { state: { ...state, offer: { from: seat, accepted: [] }, notice: null } };
+}
+
+function closeOffer(state, type) {
+  const next = type === 'accept' ? state.undo.before : state;
+  return { state: { ...next, undo: null, offer: null, notice: type } };
+}
+
+function respond(state, seat, type) {
+  const offer = state.offer;
+  if (!offer) throw new Error('当前没有可处理的悔棋请求');
+  if (type === 'cancel') {
+    if (offer.from !== seat) throw new Error('只有发起者可以撤回悔棋请求');
+    return closeOffer(state, type);
+  }
+  if (!seatIds.includes(seat) || offer.from === seat) throw new Error('请由其他玩家处理悔棋请求');
+  if (offer.accepted.includes(seat)) throw new Error('你已经同意了这次悔棋');
+  if (type === 'decline') return closeOffer(state, type);
+  const accepted = [...offer.accepted, seat];
+  return accepted.length === seatIds.length - 1
+    ? closeOffer(state, type)
+    : { state: { ...state, offer: { ...offer, accepted } }, keepClock: true };
+}
+
 function settle(state, winningSide, winner, reason, spring = null) {
   const multiplier = 2 ** (state.bombs + Number(Boolean(spring)));
   const stake = state.highest.points * multiplier;
@@ -58,6 +87,9 @@ function settle(state, winningSide, winner, reason, spring = null) {
 }
 
 export function play(state, seat, action) {
+  if (action.type === 'undo') return offerUndo(state, seat);
+  if (['accept', 'decline', 'cancel'].includes(action.type)) return respond(state, seat, action.type);
+  if (state.offer) throw new Error('请先处理当前悔棋请求');
   if (state.turn !== seat) throw new Error('还没轮到你');
   if (state.phase === 'bid') {
     if (action.type !== 'bid') throw new Error('请先叫分');
@@ -68,7 +100,7 @@ export function play(state, seat, action) {
     if (!state.trick) throw new Error('本轮由你领出，请选择手牌');
     const passes = state.passes + 1;
     const actions = { ...state.actions, [seat]: { type: 'pass' } };
-    return { state: { ...state, turn, actions, passes, trick: passes === 2 ? null : state.trick } };
+    return { state: { ...state, turn, actions, passes, trick: passes === 2 ? null : state.trick, undo: null, notice: null } };
   }
   const cards = action.cards;
   const hand = state.hands[seat];
@@ -81,12 +113,14 @@ export function play(state, seat, action) {
   if (!allowed) throw new Error('所选手牌压不过桌面上的牌');
   const left = hand.filter(card => !cards.includes(card));
   const trick = { seat, cards: sortCards(cards), combo };
+  const before = { ...state, undo: null, offer: null, notice: null };
   const next = {
     ...state, turn: left.length ? turn : null, trick, passes: 0,
     actions: { [seat]: { type: 'play' } },
     hands: { ...state.hands, [seat]: left },
     plays: { ...state.plays, [seat]: state.plays[seat] + 1 },
     bombs: state.bombs + Number(combo.kind === 'bomb' || combo.kind === 'rocket'),
+    undo: left.length ? { from: seat, before } : null, notice: null,
   };
   if (left.length) return { state: next };
 
@@ -104,12 +138,14 @@ export function forfeit(state, seat) {
 }
 
 export function turnLimit(state) {
-  return state.phase === 'bid' ? 15_000 : 30_000;
+  return state.phase === 'bid' || state.offer ? 15_000 : 30_000;
 }
 
 export function onTimeout(state) {
+  if (state.offer) return closeOffer(state, 'expired');
   const seat = state.turn;
   if (state.phase === 'bid') return play(state, seat, { type: 'bid', points: 0 });
   if (state.trick) return play(state, seat, { type: 'pass' });
-  return play(state, seat, { type: 'play', cards: [state.hands[seat].at(-1)] });
+  const next = play(state, seat, { type: 'play', cards: [state.hands[seat].at(-1)] });
+  return { ...next, state: { ...next.state, undo: null } };
 }

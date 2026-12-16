@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classify, deck, suggestPlays } from './cards.js';
-import { createState, forfeit, onTimeout, play, view } from './rules.js';
+import { createState, forfeit, onTimeout, play, turnLimit, view } from './rules.js';
 
 function cards(...ranks) {
   const used = {};
@@ -96,4 +96,48 @@ test('炸弹、春天和反春翻倍，两位农民共同得分', () => {
   assert.deepEqual(win.result.scores, { seat1: -24, seat2: 12, seat3: 12 });
   assert.equal(forfeit(landlord, 'seat1').winningSide, 'farmers');
   assert.equal(forfeit(landlord, 'seat2').winningSide, 'landlord');
+});
+
+test('两名玩家同意后，悔棋恢复原手牌、桌面、轮次、倍数和出牌次数', () => {
+  const landlord = play(createState('seat1'), 'seat1', { type: 'bid', points: 3 }).state;
+  const before = {
+    ...landlord,
+    hands: { seat1: cards(3, 4), seat2: cards(5, 5, 5, 5, 6), seat3: cards(7) },
+  };
+  const led = play(before, 'seat1', { type: 'play', cards: cards(3) }).state;
+  const bomb = play(led, 'seat2', { type: 'play', cards: cards(5, 5, 5, 5) }).state;
+  assert.equal(bomb.bombs, 1);
+  const offered = play(bomb, 'seat2', { type: 'undo' }).state;
+  assert.equal(turnLimit(offered), 15_000);
+  assert.deepEqual(view(offered, undefined).hand, []);
+  assert.equal(view(offered, 'seat3').undoFrom, 'seat2');
+  assert.equal(Object.hasOwn(view(offered), 'undo'), false);
+  assert.throws(() => play(offered, 'seat2', { type: 'accept' }), /其他玩家/);
+  assert.throws(() => play(offered, 'seat3', { type: 'pass' }), /先处理/);
+  const firstVote = play(offered, 'seat1', { type: 'accept' });
+  assert.equal(firstVote.keepClock, true);
+  assert.deepEqual(firstVote.state.hands, bomb.hands);
+  assert.throws(() => play(firstVote.state, 'seat1', { type: 'accept' }), /已经同意/);
+  const restored = play(firstVote.state, 'seat3', { type: 'accept' }).state;
+  assert.deepEqual(restored, { ...led, undo: null, notice: 'accept' });
+});
+
+test('悔棋拒绝、撤回或超时后，下家继续行动且同一手不能再次申请', () => {
+  const landlord = play(createState('seat1'), 'seat1', { type: 'bid', points: 3 }).state;
+  const played = play(landlord, 'seat1', { type: 'play', cards: [landlord.hands.seat1.at(-1)] }).state;
+  assert.throws(() => play(played, 'seat2', { type: 'undo' }), /没有可悔/);
+  const offer = play(played, 'seat1', { type: 'undo' }).state;
+  assert.throws(() => play(offer, 'seat2', { type: 'cancel' }), /只有发起者/);
+  for (const [notice, result] of [
+    ['decline', play(offer, 'seat3', { type: 'decline' })],
+    ['cancel', play(offer, 'seat1', { type: 'cancel' })],
+    ['expired', onTimeout(offer)],
+  ]) {
+    assert.deepEqual(result.state, { ...played, undo: null, notice });
+    assert.equal(turnLimit(result.state), 30_000);
+    assert.throws(() => play(result.state, 'seat1', { type: 'undo' }), /没有可悔/);
+  }
+  const passed = play(played, 'seat2', { type: 'pass' }).state;
+  assert.throws(() => play(passed, 'seat1', { type: 'undo' }), /没有可悔/);
+  assert.equal(onTimeout(landlord).state.undo, null);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
@@ -8,6 +8,7 @@ import './doudizhu.css';
 
 const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
 const sideName = side => side === 'landlord' ? '地主' : '农民';
+const undoNotices = { accept: '已悔棋', decline: '悔棋请求被拒绝', cancel: '悔棋请求已撤回', expired: '悔棋请求已超时' };
 
 function Card({ card, selected, onSelect, disabled }) {
   if (card === undefined) return <span className="dd-card dd-back" aria-hidden="true" />;
@@ -88,6 +89,7 @@ function Rules({ onClose }) {
       <ol className="guide-list">
         <li><strong>叫分定地主</strong><span>每人发 17 张。轮到你时可以不叫，或报出高于当前叫分的 1–3 分。叫 3 分即成为地主，否则一轮后分数最高者拿底牌并先出。都不叫就重新发牌。</span></li>
         <li><strong>出牌与跟牌</strong><span>领出可以打任意有效牌型。跟牌须用同牌型、同张数且点数更大的牌，或用炸弹、王炸。连续两人不出后，由最后出牌的人重新领出。</span></li>
+        <li><strong>悔棋</strong><span>打出牌后，下家行动前可以申请撤回。其余两位玩家须在 15 秒内同意，牌会回到你的手中，由你重新出牌。</span></li>
         <li><strong>牌型</strong><span>单张、对子、三张、三带一、三带二、顺子（至少五张）、连对（至少三对）、飞机（至少两组连续三张，可带等量单牌或不同点数的对子）、四带两单、四带两对。单牌作配牌时可以拆对子，2 和大小王不参加连牌。四张同点是炸弹，两张王是王炸。</span></li>
         <li><strong>获胜与记分</strong><span>地主出完地主赢，任一农民出完则两位农民同赢。叫分为底分，炸弹和王炸每打一次翻倍。地主赢且农民一次没出牌是春天，农民赢且地主只出过一次是反春，都再翻倍。地主得失两份，每名农民得失一份。</span></li>
         <li><strong>超时与离开</strong><span>叫分限时 15 秒，出牌限时 30 秒。超时自动不叫、不出，或在领出时打一张最小牌。定地主后认输或离房，所在一方判负。</span></li>
@@ -125,6 +127,18 @@ function Settlement({ result, state, seats, ownSeat, match, room }) {
   );
 }
 
+function UndoActions({ offer, seat, disabled, act }) {
+  if (offer.from === seat) {
+    return <button type="button" className="button dd-secondary" disabled={disabled}
+      onClick={() => act('cancel')}>撤回申请</button>;
+  }
+  if (offer.accepted.includes(seat)) return <span className="dd-undo-note" role="status">已同意，等待另一位玩家</span>;
+  return <>
+    <button type="button" className="button dd-secondary" disabled={disabled} onClick={() => act('decline')}>拒绝</button>
+    <button type="button" className="button dd-primary" disabled={disabled} onClick={() => act('accept')}>同意悔棋</button>
+  </>;
+}
+
 export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const { match } = room;
   const state = match?.state;
@@ -140,8 +154,9 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const myTurn = Boolean(ownSeat && turn === ownSeat.id);
   const bidding = state?.phase === 'bid';
   const available = active && connected && !match.paused;
+  const offer = state?.offer;
   const sound = useGameSound({
-    match, connected, myTurn: available && myTurn, actionNotes: doudizhuActionNotes,
+    match, connected, myTurn: available && myTurn && !offer, actionNotes: doudizhuActionNotes,
     won: match?.result?.scores?.[ownSeat?.id] > 0, previewNotes: cardNotes,
   });
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -154,14 +169,18 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const target = state?.trick?.combo;
   const multiplier = match?.result?.multiplier ?? 2 ** (state?.bombs ?? 0);
   const { combo, allowed } = classify(chosen, target);
-  const suggestions = available && myTurn && !bidding ? suggestPlays(hand, target) : [];
+  const suggestions = available && myTurn && !bidding && !offer ? suggestPlays(hand, target) : [];
   const turnName = seats.find(seat => seat.id === turn)?.member?.name ?? '';
-  const enabled = available && myTurn && !pending;
+  const enabled = available && myTurn && !pending && !offer;
+  const canUndo = available && !pending && !offer && Boolean(ownSeat && state.undoFrom === ownSeat.id);
 
   let status = canStart ? (host ? '三位玩家已就绪' : '等待房主开局') : '等待玩家入座';
   if (active) {
     if (match.paused || !connected) status = '等待玩家重连';
-    else if (bidding) status = myTurn ? '轮到你叫分' : '等待 ' + turnName + ' 叫分';
+    else if (offer) {
+      const from = seats.find(seat => seat.id === offer.from)?.member?.name;
+      status = offer.from === ownSeat?.id ? '等待其他玩家同意悔棋' : from + ' 申请悔棋';
+    } else if (bidding) status = myTurn ? '轮到你叫分' : '等待 ' + turnName + ' 叫分';
     else if (myTurn) status = target ? '轮到你出牌' : '由你领出';
     else status = target ? '等待 ' + turnName + ' 出牌' : '由 ' + turnName + ' 领出';
   }
@@ -169,7 +188,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   if (chosen.length) {
     if (!combo) selectionLabel = '所选牌型不成立';
     else selectionLabel = combinationNames[combo.kind] + (allowed ? '' : ' · 压不过桌面牌');
-  } else if (myTurn && target && !suggestions.length && available) selectionLabel = '没有能压过的牌';
+  } else if (myTurn && target && !suggestions.length && available && !offer) selectionLabel = '没有能压过的牌';
 
   async function submit(event, payload) {
     if (pending) return;
@@ -232,6 +251,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
               <strong role="status">{status}</strong>
               {match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} />}
             </div>
+            {state.notice && <span className="dd-undo-note" role="status">{undoNotices[state.notice]}</span>}
           </> : <div className="dd-waiting">
             <span className="dd-waiting-mark"><Spade size={36} aria-hidden="true" /></span>
             <h2 role="status">{status}</h2>
@@ -249,13 +269,17 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
               disabled={!enabled || (points > 0 && points <= (state.highest?.points ?? 0))}
               onClick={() => act('bid', { points })}>{points ? points + ' 分' : '不叫'}</button>)}
           </div>}
-          {active && !bidding && <>
-            <div className="dd-controls" aria-label="出牌操作">
-              <button type="button" className="button dd-secondary" disabled={!enabled || !target} onClick={() => act('pass')}>不出</button>
-              <button type="button" className="button dd-secondary" disabled={!enabled || !suggestions.length} onClick={showHint}><Lightbulb size={16} />提示</button>
-              <button type="button" className="button dd-primary" disabled={!enabled || !allowed} onClick={() => act('play', { cards: chosen })}>出牌</button>
+          {active && !bidding && (
+            <div className="dd-controls" role="group" aria-label={offer ? '悔棋请求' : '出牌操作'}>
+              {offer ? <UndoActions {...{ offer, act }} seat={ownSeat.id} disabled={!available || pending} /> : <>
+                <button type="button" className="button dd-secondary" disabled={!canUndo}
+                  onClick={() => act('undo')}><Undo2 size={16} />悔棋</button>
+                <button type="button" className="button dd-secondary" disabled={!enabled || !target} onClick={() => act('pass')}>不出</button>
+                <button type="button" className="button dd-secondary" disabled={!enabled || !suggestions.length} onClick={showHint}><Lightbulb size={16} />提示</button>
+                <button type="button" className="button dd-primary" disabled={!enabled || !allowed} onClick={() => act('play', { cards: chosen })}>出牌</button>
+              </>}
             </div>
-          </>}
+          )}
           <div className="dd-hand-heading">
             <Seat seat={ownSeat} {...{ state, turn }} self />
             {active && !bidding && <div className="dd-selection">
