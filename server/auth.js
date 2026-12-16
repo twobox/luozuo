@@ -118,6 +118,10 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess, rede
       return local.getUTCHours() + local.getUTCMinutes();
     }
 
+    function quickAnswers(now = new Date(), offset = 0) {
+      return [quickAnswer(now, offset), quickAnswer(new Date(now.getTime() - 60_000), offset)];
+    }
+
     if (role === 'access') {
       router.get('/quick-options', (req, res) => {
         const answer = quickAnswer(new Date(), req.query.offset);
@@ -131,7 +135,7 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess, rede
 
       router.post('/quick-login', limit, (req, res) => {
         const value = Number(req.body?.value);
-        if (!Number.isInteger(value) || value !== quickAnswer(new Date(), req.body?.offset)) return res.status(401).json({ error: '选项已过期，请重新选择。' });
+        if (!Number.isInteger(value) || !quickAnswers(new Date(), req.body?.offset).includes(value)) return res.status(401).json({ error: '选项已过期，请重新选择。' });
         issueAccessSession(req, res);
         res.json({ authenticated: true });
       });

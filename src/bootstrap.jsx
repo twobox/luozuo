@@ -89,6 +89,7 @@ function QuickAccess({ onAuthenticated }) {
 
   async function choose(value) {
     if (busy) return;
+    if (seconds <= 0) { await refresh(); return; }
     setBusy(true);
     setError('');
     try {
