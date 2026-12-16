@@ -43,6 +43,7 @@ function repeatedResult(positions, history) {
 }
 
 function move(state, side, { from, to }) {
+  if (state.offer?.kind === 'undo') throw new Error('请先处理悔棋请求');
   if (state.turn !== side) throw new Error('还没轮到你走棋');
   if (!isSquare(from) || !isSquare(to) || sideOf(state.board[from]) !== side) {
     throw new Error('请选择自己的棋子和目标交叉点');

@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
-import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
+import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Undo2, Users, Volume2, VolumeX } from 'lucide-react';
 import { describeResult } from './result.js';
-import { size } from './rules.js';
+import { canUndo, size } from './rules.js';
 import { useGameSound } from '../../src/useGameSound.js';
+import { BoardOfferActions } from '../../src/components/BoardOfferActions.jsx';
 import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
 import './gomoku.css';
 
 const blank = Array(size * size).fill(null);
 const stars = [3, 7, 11].flatMap(y => [3, 7, 11].map(x => y * size + x));
+const undoNotices = { accept: '已悔棋', decline: '悔棋申请被拒绝', cancel: '悔棋申请已撤回' };
 
-function Board({ state, enabled, side, onPlay, movePending }) {
+function Board({ state, enabled, side, onPlay }) {
   const boardRef = useRef(null);
   const [focused, setFocused] = useState(7 * size + 7);
   const board = state?.board ?? blank;
@@ -27,7 +29,7 @@ function Board({ state, enabled, side, onPlay, movePending }) {
     <div className="board-frame">
       <div className="board-intersections" aria-label="十五路五子棋棋盘，方向键移动选点" ref={boardRef}>
         {board.map((stone, index) => {
-          const blocked = !enabled || Boolean(stone) || movePending;
+          const blocked = !enabled || Boolean(stone);
           const column = index % size;
           const row = Math.floor(index / size);
           const line = state?.line.includes(index);
@@ -56,17 +58,28 @@ function Board({ state, enabled, side, onPlay, movePending }) {
 
 export function GomokuView({ room, connected, send, confirm, invite }) {
   const { match } = room;
+  const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
   const host = room.hostId === room.selfId;
   const canStart = room.seats.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
   const active = Boolean(match && !match.result);
-  const [movePending, setMovePending] = useState(false);
-  const [startPending, setStartPending] = useState(false);
-  const myTurn = active && ownSeat?.id === match.state.turn;
-  const enabled = connected && myTurn && !match.paused;
-  const turn = connected && active && !match.paused ? match.state.turn : null;
+  const [pending, setPending] = useState(false);
+  const available = connected && active && !match.paused;
+  const offer = state?.offer;
+  const myTurn = active && ownSeat?.id === state.turn;
+  const turn = available && !offer ? state.turn : null;
+  const enabled = available && myTurn && !offer && !pending;
   const result = match?.result;
-  const sound = useGameSound({ match, connected, myTurn: turn === ownSeat?.id, selfId: room.selfId });
+  const sound = useGameSound({ match, connected, myTurn: Boolean(turn && turn === ownSeat?.id), selfId: room.selfId });
+
+  async function submit(event, payload) {
+    setPending(true);
+    try { await send(event, payload); } finally { setPending(false); }
+  }
+
+  function act(type, fields) {
+    return submit('match:play', { ...fields, type, id: state.id, version: state.version });
+  }
 
   let status = '等待玩家入座';
   let detail = '邀请一位朋友，或者等观战者入座。';
@@ -78,9 +91,14 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
     detail = summary.detail;
   } else if (active) {
     Icon = Clock3;
-    const side = match.state.turn === 'black' ? '黑棋' : '白棋';
+    const side = state.turn === 'black' ? '黑棋' : '白棋';
     status = match.paused ? '等待玩家重连' : myTurn ? '轮到你了' : '等待' + side + '落子';
-    detail = match.paused ? '棋局已暂停，玩家回来后继续。' : '已下 ' + match.state.moves + ' 手';
+    detail = match.paused ? '棋局已暂停，玩家回来后继续。' : undoNotices[state.notice] ?? ('已下 ' + state.moves + ' 手');
+    if (offer && !match.paused) {
+      Icon = Undo2;
+      status = offer.from === ownSeat?.id ? '等待对方同意悔棋' : ownSeat ? '对方申请悔棋' : '等待确认悔棋';
+      detail = '同意后回到申请者上一次落子之前。';
+    }
   } else if (canStart) {
     status = host ? '玩家已就绪' : '等待房主开局';
     detail = '黑棋先手，率先连成五子获胜。';
@@ -92,33 +110,33 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
         <span className="play-status-icon"><Icon size={20} /></span>
         <div role="status"><strong>{status}</strong><span>{detail}</span></div>
         {!active && host && <button className="button button-primary start-button"
-          disabled={!connected || !canStart || startPending} onClick={async () => {
-            setStartPending(true);
-            try { await send('match:start'); } finally { setStartPending(false); }
-          }}>
+          disabled={!connected || !canStart || pending} onClick={() => submit('match:start')}>
           {result ? <RotateCcw size={17} /> : <Play size={17} />}{result ? '再来一局' : '开始游戏'}
         </button>}
-        {active && ownSeat && <button className="button button-outline resign-button" disabled={!connected} onClick={() => confirm({
+        {active && ownSeat && (offer
+          ? <BoardOfferActions requesting={offer.from === ownSeat.id} label="悔棋" disabled={!available || pending} act={act} />
+          : <button className="button button-outline resign-button" disabled={!connected} onClick={() => confirm({
           title: '确定认输？', text: '这局将结束，对方获胜。', label: '认输', action: () => send('match:forfeit'),
-        })}><Flag size={16} />认输</button>}
+        })}><Flag size={16} />认输</button>)}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={turn} />
       <div className="board-stage">
-        <Board state={match?.state} enabled={enabled} side={ownSeat?.id} movePending={movePending}
-          onPlay={async index => {
-            setMovePending(true);
-            try { await send('match:play', { index }); } finally { setMovePending(false); }
-          }} />
+        <Board state={state} enabled={enabled} side={ownSeat?.id} onPlay={index => act('move', { index })} />
       </div>
       <div className="board-footer">
-        <span>15 × 15 棋盘</span>
+        {!active && <span>15 × 15 棋盘</span>}
         {active || canStart ? <span className="board-rule">五子连珠 · 黑棋先手</span>
           : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
-        <button className="icon-button game-sound" type="button" aria-label="游戏音效" aria-pressed={sound.enabled}
-          title={sound.enabled ? '关闭游戏音效' : '开启游戏音效'} onClick={sound.toggle}>
-          {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
-          音效
-        </button>
+        <div className="board-footer-actions">
+          {active && ownSeat && <button className="icon-button" type="button"
+            disabled={!available || pending || offer || !canUndo(state, ownSeat.id)}
+            onClick={() => act('undo')}><Undo2 size={18} aria-hidden="true" />悔棋</button>}
+          <button className="icon-button game-sound" type="button" aria-label="游戏音效" aria-pressed={sound.enabled}
+            title={sound.enabled ? '关闭游戏音效' : '开启游戏音效'} onClick={sound.toggle}>
+            {sound.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+            音效
+          </button>
+        </div>
       </div>
     </section>
   );

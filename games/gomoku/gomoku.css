@@ -29,10 +29,13 @@
 @media (hover: hover) { .intersection:hover .ghost { opacity: .47; } }
 .board-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 14px; min-height: 41px; color: #536359; font-size: 12px; }
 .board-footer .text-button { font-size: 12px; }
+.board-footer-actions { display: flex; align-items: center; gap: 4px; }
+.board-footer-actions .icon-button { padding-inline: 7px; white-space: nowrap; }
 @media (max-width: 740px) {
   .board-stage { padding: 9px 6px 12px; }
   .board-frame { border-radius: 6px; }
   .board-footer { padding: 0 8px; gap: 7px; }
+  .board-footer-actions .icon-button { min-height: 44px; }
 }
 @media (max-width: 340px) {
   .board-rule { font-size: 11px; }
