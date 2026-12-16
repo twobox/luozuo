@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleHelp, DoorOpen, Link2, X } from 'lucide-react';
 
 export function Logo({ onClick }) {
@@ -54,8 +54,8 @@ export function Guide({ onClose }) {
   return (
     <Dialog title="怎么玩？" icon={CircleHelp} onClose={onClose}>
       <ol className="guide-list">
-        <li><strong>创建房间</strong><span>在大厅选择游戏。首次开房或入房时填写昵称，之后此浏览器会沿用。</span></li>
-        <li><strong>邀请好友</strong><span>复制邀请链接发给朋友，也可以用房间号加入。</span></li>
+        <li><strong>找到房间</strong><span>在大厅选择游戏，可以加入、观战或创建房间。首次开房或入房时填写昵称，之后此浏览器会沿用。</span></li>
+        <li><strong>邀请好友</strong><span>分享限时邀请链接，好友打开即可进房。也可以从首页返回上次房间。</span></li>
         <li><strong>入座开局</strong><span>五子棋和中国象棋需要两人，斗地主需要三人。座位坐满后，由房主开局。五子棋黑棋先手，先连成五子获胜。中国象棋红方先手，下一步无棋可走的一方判负。斗地主可在房间内查看牌型和叫分规则。</span></li>
         <li><strong>观战和重连</strong><span>其他朋友可以观战、聊天。对局中断线会保留座位，用原标签页重连即可继续。</span></li>
       </ol>
@@ -64,15 +64,34 @@ export function Guide({ onClose }) {
   );
 }
 
-export function InviteDialog({ code, onClose }) {
-  const url = new URL('/room/' + code, window.location.origin).href;
+export function InviteDialog({ code, url, expiresAt, onClose }) {
   const ref = useRef(null);
+  const [message, setMessage] = useState('');
+  const deadline = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(expiresAt);
+
+  async function copy() {
+    if (Date.now() >= expiresAt) { setMessage('邀请链接已过期，请关闭后重新邀请。'); return; }
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(url);
+      else {
+        ref.current.select();
+        if (!document.execCommand('copy')) throw new Error('Copy failed');
+      }
+      setMessage('已复制邀请链接');
+    } catch {
+      ref.current.focus();
+      ref.current.select();
+      setMessage('已选中链接，可以长按复制。');
+    }
+  }
+
   return (
     <Dialog title="邀请好友入房" icon={Link2} onClose={onClose}>
-      <p className="dialog-description">发出邀请链接，或者让朋友在大厅输入房间号。</p>
+      <p className="dialog-description">好友可在 {deadline} 前通过链接免输访问口令进入本房间。</p>
       <label className="field">房间号<input readOnly value={code} onFocus={event => event.target.select()} /></label>
       <label className="field">邀请链接<input ref={ref} inputMode="url" readOnly value={url} onFocus={event => event.target.select()} /></label>
-      <button className="button button-primary form-button" onClick={() => { ref.current.focus(); ref.current.select(); }}>选中链接</button>
+      {message && <p className="dialog-description" role="status">{message}</p>}
+      <button className="button button-primary form-button" onClick={copy}>复制邀请链接</button>
     </Dialog>
   );
 }

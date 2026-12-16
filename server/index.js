@@ -17,24 +17,29 @@ export async function createApp({
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
   const server = createServer(app);
+  let rooms;
+  const socketSession = req => accessSession(req, new URL(req.url, 'http://localhost').searchParams.get('room'));
   const io = new Server(server, {
     maxHttpBufferSize: 48_000,
     allowRequest(req, callback) {
       const originAllowed = !req.headers.origin || sameOrigin(req);
-      callback(null, originAllowed && Boolean(accessSession(req)));
+      callback(null, originAllowed && Boolean(socketSession(req)));
     },
   });
-  const sessionRoom = token => 'access:' + token;
-  const { accessSession, close } = installAuth(app, {
+  const accessChannel = 'access-sessions';
+  const { accessSession, roomGrant, close } = installAuth(app, {
     auth, file, secureCookies,
-    revokeAccess(token, message) {
-      io.to(sessionRoom(token)).emit('auth:required', { message });
-      io.in(sessionRoom(token)).disconnectSockets(true);
+    redeemInvite: (code, token) => rooms.redeemInvite(code, token),
+    roomExists: (code, id) => rooms.roomExists(code, id),
+    revokeAccess(message) {
+      rooms.clearInvites();
+      io.to(accessChannel).emit('auth:required', { message });
+      io.in(accessChannel).disconnectSockets(true);
     },
   });
 
   io.use((socket, next) => {
-    const session = accessSession(socket.request);
+    const session = socketSession(socket.request);
     if (!session) return next(new Error('需要验证访问口令'));
     socket.data.accessSession = session;
     next();
@@ -45,20 +50,20 @@ export async function createApp({
       socket.emit('auth:required', { message: '访问会话已过期，请重新输入口令。' });
       socket.disconnect(true);
     }
-    if (accessSession(socket.request) !== session) return expire();
-    socket.join(sessionRoom(session.token));
+    if (socketSession(socket.request)?.token !== session.token) return expire();
+    socket.join(accessChannel);
     const timer = setTimeout(expire, session.expiresAt - Date.now());
     timer.unref();
     socket.on('disconnect', () => clearTimeout(timer));
   });
 
-  const clearRooms = installRooms(io, iceServers);
-  server.on('close', clearRooms);
+  rooms = installRooms(io, iceServers, roomGrant);
+  server.on('close', rooms.close);
   server.on('close', close);
   const dist = fileURLToPath(new URL('../dist/', import.meta.url));
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use(express.static(dist, { index: false }));
-  app.get(['/', '/room/:code', '/admin'], (_req, res) => {
+  app.get(['/', '/game/:game', '/room/:code', '/admin'], (_req, res) => {
     res.set('Cache-Control', 'no-store').sendFile('index.html', { root: dist });
   });
   return { server, io };

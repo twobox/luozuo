@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
   ArrowDown, ArrowRight, Brush, Circle, Dice5, DoorOpen, Gamepad2, Grid2X2, Layers2,
-  CircleHelp, Plus, Spade, Users,
+  CircleHelp, History, Spade, Users,
 } from 'lucide-react';
-import { categories, games, defaultGame } from '../../shared/games.js';
+import { categories, games } from '../../shared/games.js';
 
 const filters = [
   ['all', '全部游戏', Grid2X2], ['board', '棋类', Circle], ['cards', '牌类', Spade],
@@ -48,8 +48,11 @@ export function GameArt({ game }) {
   );
 }
 
-export function Lobby({ onCreate, onJoin, onGame, onGuide }) {
+const availableGames = games.filter(game => game.available);
+
+export function Lobby({ onJoin, onGame, onGuide, recent, onRecent }) {
   const [filter, setFilter] = useState('all');
+  const [featured] = useState(() => availableGames[Math.floor(Math.random() * availableGames.length)]);
   const categoryName = categories.find(([id]) => id === filter)?.[1];
   const shown = filter === 'all' ? games : games.filter(game => game.category === filter);
   return (
@@ -58,17 +61,17 @@ export function Lobby({ onCreate, onJoin, onGame, onGuide }) {
         <div className="hero-copy">
           <span className="hero-badge"><i /> 好友联机 · 网页即玩</span>
           <h1 id="hero-title">落座，<br />来一局<span>。</span></h1>
-          <p>发个链接，和朋友一起在线下棋。<br />手机、电脑打开就能一起玩。</p>
+          <p>发个链接，和朋友一起玩。<br />手机、电脑打开就能加入。</p>
           <div className="hero-actions">
-            <button className="button button-primary" onClick={() => onCreate(defaultGame)}><Plus size={19} /> 创建房间</button>
+            <button className="button button-primary" onClick={() => onGame(featured)}>查看{featured.name}房间</button>
             <button className="button button-outline" onClick={onJoin}><DoorOpen size={18} /> 加入房间</button>
           </div>
+          {recent && <button className="text-button recent-room" onClick={() => onRecent(recent.code)}><History size={17} /> 返回上次房间</button>}
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="hero-art-rings" />
-          <WoodBoard hero />
-          <div className="hero-art-caption"><i /> 黑先白后 · 五子连珠</div>
-        </div>
+        <button className="hero-art" type="button" aria-label={'打开' + featured.name + '房间列表'} onClick={() => onGame(featured)}>
+          {featured.art === 'gomoku' ? <><span className="hero-art-rings" /><WoodBoard hero /></> : <GameArt game={featured} />}
+          <span className="hero-art-caption">{featured.name} <ArrowRight size={15} aria-hidden="true" /></span>
+        </button>
       </section>
       <section className="catalog" aria-labelledby="catalog-title">
         <div className="catalog-heading">
@@ -83,7 +86,7 @@ export function Lobby({ onCreate, onJoin, onGame, onGuide }) {
         </div>
         <div className="game-grid" id="game-grid" aria-label={categoryName ?? '全部游戏'}>
           {shown.map(game => (
-            <button className="game-card" key={game.id} onClick={() => game.available ? onCreate(game) : onGame(game)}>
+            <button className="game-card" key={game.id} onClick={() => onGame(game)}>
               <div className="card-cover">
                 <GameArt game={game} />
                 <span className={'game-status ' + (game.available ? 'available' : '')}>
@@ -94,7 +97,7 @@ export function Lobby({ onCreate, onJoin, onGame, onGuide }) {
                 <span className="card-category">{game.categoryName}</span>
                 <div className="card-title"><h3>{game.name}</h3><span><Users size={15} />{game.players}</span></div>
                 <p>{game.description}</p>
-                <div className="card-action">{game.available ? '创建房间' : '查看游戏'} <ArrowRight size={17} /></div>
+                <div className="card-action">{game.available ? '查看房间' : '查看游戏'} <ArrowRight size={17} /></div>
               </div>
             </button>
           ))}

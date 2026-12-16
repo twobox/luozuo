@@ -1,7 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router, json } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { hashPassword, validPassword, verifyPassword, writeAuthFile } from './auth-store.js';
+import { validCode } from '../shared/games.js';
 
 const sessionsByRole = {
   access: { cookie: 'luozuo_access', lifetime: 7 * 24 * 60 * 60_000, endpoint: '/api/auth', path: '/' },
@@ -18,18 +19,50 @@ export function sameOrigin(req) {
   }
 }
 
-export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
+export function installAuth(app, { auth, file, secureCookies, revokeAccess, redeemInvite, roomExists }) {
   let passwords = auth;
   let pendingLogins = 0;
   let rotating = false;
   const sessions = new Map();
 
-  function readSession(req, role) {
-    const name = sessionsByRole[role].cookie + '=';
-    const cookie = req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(name));
-    const token = cookie?.slice(name.length);
+  function cookieToken(req, name) {
+    const prefix = name + '=';
+    return req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith(prefix))?.slice(prefix.length);
+  }
+
+  function signature(scope, payload) {
+    return createHmac('sha256', Buffer.from(passwords.access.key, 'hex')).update(scope + ':' + payload).digest();
+  }
+
+  function signedSession(scope, subject = randomBytes(24).toString('base64url')) {
+    const expiresAt = Date.now() + sessionsByRole.access.lifetime;
+    const payload = expiresAt + '.' + subject;
+    return { token: payload + '.' + signature(scope, payload).toString('hex'), expiresAt };
+  }
+
+  function readSigned(req, name) {
+    const token = cookieToken(req, name);
+    const parts = token?.match(/^(\d{13})\.([a-zA-Z0-9_-]{32})\.([a-f0-9]{64})$/);
+    if (!parts) return null;
+    const [, deadline, subject, mac] = parts;
+    const expiresAt = Number(deadline);
+    if (expiresAt <= Date.now() || !timingSafeEqual(signature(name, deadline + '.' + subject), Buffer.from(mac, 'hex'))) return null;
+    return { token, expiresAt, subject };
+  }
+
+  const roomCookie = code => 'luozuo_room_' + code;
+  function roomGrant(req, code) {
+    if (typeof code !== 'string' || !validCode(code)) return null;
+    const session = readSigned(req, roomCookie(code));
+    if (!session || !roomExists(code, session.subject)) return null;
+    return { ...session, room: code, roomId: session.subject };
+  }
+
+  function readSession(req, role, code) {
+    if (role === 'access') return readSigned(req, sessionsByRole.access.cookie) ?? roomGrant(req, code);
+    const token = cookieToken(req, sessionsByRole.admin.cookie);
     const session = sessions.get(token);
-    if (session?.role === role && session.expiresAt > Date.now()) return session;
+    if (session && session.expiresAt > Date.now()) return session;
     return null;
   }
 
@@ -38,11 +71,6 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
       httpOnly: true, sameSite: 'lax', path: sessionsByRole[role].path,
       secure: secureCookies || req.secure || req.headers.origin?.startsWith('https://') || false,
     };
-  }
-
-  function revoke(session, reason) {
-    sessions.delete(session.token);
-    if (session.role === 'access') revokeAccess(session.token, reason);
   }
 
   for (const [role, settings] of Object.entries(sessionsByRole)) {
@@ -59,7 +87,10 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
     });
     router.use(json({ limit: '2kb' }));
 
-    router.get('/session', (req, res) => res.json({ authenticated: Boolean(readSession(req, role)) }));
+    router.get('/session', (req, res) => {
+      const session = readSession(req, role, req.query.room);
+      res.json({ authenticated: Boolean(session), ...(session?.room && { room: session.room }) });
+    });
     const limit = rateLimit({
       windowMs: 5 * 60_000,
       limit: 12,
@@ -69,6 +100,42 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
       validate: { xForwardedForHeader: false },
       message: { error: '尝试次数过多，请稍后再试。' },
     });
+
+    function issueAccessSession(req, res) {
+      const previous = readSession(req, 'access');
+      const session = previous ?? signedSession(settings.cookie);
+      res.cookie(settings.cookie, session.token, { ...cookieOptions(req, 'access'), maxAge: session.expiresAt - Date.now() });
+      return session;
+    }
+
+    function timezoneOffset(value) {
+      const offset = Number(value);
+      return Number.isInteger(offset) && offset >= -840 && offset <= 840 ? offset : 0;
+    }
+
+    function quickAnswer(now = new Date(), offset = 0) {
+      const local = new Date(now.getTime() + timezoneOffset(offset) * 60_000);
+      return local.getUTCHours() + local.getUTCMinutes();
+    }
+
+    if (role === 'access') {
+      router.get('/quick-options', (req, res) => {
+        const answer = quickAnswer(new Date(), req.query.offset);
+        const options = new Set([answer]);
+        for (const distance of [7, -7, 13, -13, 21, -21, 29]) {
+          if (options.size === 4) break;
+          options.add(Math.max(0, Math.min(82, answer + distance)));
+        }
+        res.json({ options: [...options].sort(() => Math.random() - 0.5), expiresAt: (Math.floor(Date.now() / 60_000) + 1) * 60_000 });
+      });
+
+      router.post('/quick-login', limit, (req, res) => {
+        const value = Number(req.body?.value);
+        if (!Number.isInteger(value) || value !== quickAnswer(new Date(), req.body?.offset)) return res.status(401).json({ error: '选项已过期，请重新选择。' });
+        issueAccessSession(req, res);
+        res.json({ authenticated: true });
+      });
+    }
 
     router.post('/login', limit, async (req, res) => {
       const password = req.body?.password;
@@ -85,21 +152,29 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
       }
       if (!verified || credential !== passwords[role]) return res.status(401).json({ error });
 
-      const previous = readSession(req, role);
-      if (previous) {
-        res.cookie(settings.cookie, previous.token, { ...cookieOptions(req, role), maxAge: previous.expiresAt - Date.now() });
-      } else {
-        const token = randomBytes(32).toString('base64url');
-        sessions.set(token, { token, role, expiresAt: Date.now() + settings.lifetime });
-        res.cookie(settings.cookie, token, { ...cookieOptions(req, role), maxAge: settings.lifetime });
+      if (role === 'access') issueAccessSession(req, res);
+      else {
+        const session = { token: randomBytes(32).toString('base64url'), expiresAt: Date.now() + settings.lifetime };
+        sessions.set(session.token, session);
+        res.cookie(settings.cookie, session.token, { ...cookieOptions(req, role), maxAge: settings.lifetime });
       }
+      res.json({ authenticated: true });
+    });
+
+    if (role === 'access') router.post('/invite', limit, (req, res) => {
+      const { code, token } = req.body ?? {};
+      const roomId = redeemInvite(code, token);
+      if (!roomId) return res.status(403).json({ error: '邀请链接已失效，请好友重新发送。' });
+      const name = roomCookie(code);
+      const session = signedSession(name, roomId);
+      res.cookie(name, session.token, { ...cookieOptions(req, role), maxAge: settings.lifetime });
       res.json({ authenticated: true });
     });
 
     if (role === 'admin') {
       router.post('/logout', (req, res) => {
         const session = readSession(req, role);
-        if (session) revoke(session);
+        if (session) sessions.delete(session.token);
         res.clearCookie(settings.cookie, cookieOptions(req, role)).json({ authenticated: false });
       });
 
@@ -120,9 +195,7 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
           }
           await writeAuthFile(file, next);
           passwords = next;
-          for (const entry of sessions.values()) {
-            if (entry.role === 'access') revoke(entry, '访问口令已更新，请重新输入。');
-          }
+          revokeAccess('访问口令已更新，请重新验证。');
           res.json({ ok: true });
         } finally {
           rotating = false;
@@ -142,13 +215,14 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess }) {
   const cleanup = setInterval(() => {
     const now = Date.now();
     for (const session of sessions.values()) {
-      if (session.expiresAt <= now) revoke(session, '访问会话已过期，请重新输入口令。');
+      if (session.expiresAt <= now) sessions.delete(session.token);
     }
   }, 15_000);
   cleanup.unref();
 
   return {
-    accessSession: req => readSession(req, 'access'),
+    accessSession: (req, code) => readSession(req, 'access', code),
+    roomGrant,
     close: () => clearInterval(cleanup),
   };
 }

@@ -1,10 +1,11 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
 import { rulesByGame } from './games.js';
 
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const reconnectWindow = 3 * 60_000;
-const emptyRoomLifetime = 15 * 60_000;
+const emptyRoomLifetime = 30 * 60_000;
+const inviteLifetime = 15 * 60_000;
 const roomCapacity = 16;
 const voiceCapacity = 8;
 
@@ -20,7 +21,7 @@ function makeSeats(game) {
   return (rulesByGame.get(game)?.seats ?? []).map(seat => ({ ...seat, playerId: null }));
 }
 
-export function installRooms(io, iceServers) {
+export function installRooms(io, iceServers, roomGrant) {
   const rooms = new Map();
 
   function view(room, member) {
@@ -29,7 +30,7 @@ export function installRooms(io, iceServers) {
     const seat = rules?.seats[match?.players.indexOf(member.id)];
     const clock = match?.clock;
     return {
-      code: room.code, game: room.game, hostId: room.hostId, seats: room.seats,
+      code: room.code, title: room.title, game: room.game, hostId: room.hostId, seats: room.seats,
       members: [...room.members.values()].map(({ id, name, socketId, voice }) => ({
         id, name, online: Boolean(socketId), voice,
       })),
@@ -121,8 +122,12 @@ export function installRooms(io, iceServers) {
       seat.playerId = null;
     }
     room.members.delete(member.id);
+    if (![...room.members.values()].some(player => player.socketId)) room.emptySince ??= Date.now();
     if (room.members.size === 0) {
-      rooms.delete(room.code);
+      room.hostId = null;
+      room.match = null;
+      room.messages = [];
+      room.savedSeats.clear();
       return;
     }
     if (room.hostId === member.id) {
@@ -168,8 +173,39 @@ export function installRooms(io, iceServers) {
     const normalized = normalizeCode(code);
     if (!validCode(normalized)) throw new Error('请输入 6 位房间号');
     const room = rooms.get(normalized);
-    if (!room) throw new Error('房间不存在或已关闭');
+    if (!room || !keepRoom(room, Date.now())) throw new Error('房间不存在或已关闭');
     return room;
+  }
+
+  function keepRoom(room, now) {
+    if (room.emptySince !== null && now - room.emptySince >= emptyRoomLifetime) {
+      rooms.delete(room.code);
+      return false;
+    }
+    for (const member of room.members.values()) {
+      if (member.disconnectedAt !== null && now - member.disconnectedAt >= reconnectWindow) {
+        removeMember(room, member, 'timedOut');
+      }
+    }
+    return true;
+  }
+
+  function listRooms(game) {
+    const now = Date.now();
+    const list = [];
+    for (const room of rooms.values()) {
+      if (room.game !== game || room.inviteOnly || !keepRoom(room, now)) continue;
+      const seated = room.seats.filter(seat => seat.playerId);
+      const onlineSeated = seated.filter(seat => room.members.get(seat.playerId)?.socketId).length;
+      const online = [...room.members.values()].filter(member => member.socketId).length;
+      const empty = online === 0;
+      const playing = Boolean(active(room));
+      const full = room.members.size >= roomCapacity;
+      list.push({ code: room.code, title: room.title, seats: room.seats.length, occupied: seated.length,
+        reconnecting: seated.length - onlineSeated, spectators: online - onlineSeated, empty, playing, full });
+    }
+    const rank = room => room.empty ? 2 : room.playing || room.full || room.occupied === room.seats ? 1 : 0;
+    return list.sort((a, b) => rank(a) - rank(b) || b.occupied - a.occupied);
   }
 
   function membership(socket) {
@@ -185,6 +221,7 @@ export function installRooms(io, iceServers) {
   }
 
   io.on('connection', socket => {
+    const access = socket.data.accessSession;
     let windowStart = Date.now();
     let requestCount = 0;
     function listen(event, handler) {
@@ -211,7 +248,13 @@ export function installRooms(io, iceServers) {
       });
     }
 
-    listen('room:create', ({ name, game = defaultGame.id }) => {
+    listen('room:list', ({ game }) => {
+      if (access.room) throw new Error('请验证访问口令后查看房间列表');
+      return { rooms: listRooms(game) };
+    });
+
+    listen('room:create', ({ name, game = defaultGame.id, inviteOnly }) => {
+      if (access.room) throw new Error('请验证访问口令后创建房间');
       if (socket.data.membership) throw new Error('请先退出当前房间');
       if (!rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
       if (rooms.size >= 500) throw new Error('房间数量已达上限，请稍后再试');
@@ -221,7 +264,8 @@ export function installRooms(io, iceServers) {
         code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
       } while (rooms.has(code));
       const room = {
-        code, game, hostId: null, members: new Map(), seats: makeSeats(game),
+        code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
+        inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(), seats: makeSeats(game),
         match: null, messages: [], emptySince: null, savedSeats: new Map(),
       };
       rooms.set(code, room);
@@ -229,14 +273,27 @@ export function installRooms(io, iceServers) {
     });
 
     listen('room:join', ({ code, name, observe, token }) => {
+      if (access.room && normalizeCode(code) !== access.room) throw new Error('该邀请仅适用于原房间');
       const room = roomFrom(code);
+      if (access.room && access.roomId !== room.id) throw new Error('邀请链接已失效');
       const current = socket.data.membership;
       if (current && current.code !== room.code) throw new Error('请先退出当前房间');
       const existing = room.members.get(current?.id) ||
         (typeof token === 'string' && [...room.members.values()].find(member => member.token === token));
       if (existing) return associate(socket, room, existing);
       if (token) throw new Error('座位保留时间已结束，请重新加入');
+      if (room.inviteOnly && !access.room && access.subject !== room.creator && !roomGrant(socket.request, room.code)) {
+        throw new Error('这是仅邀请房间，请使用好友发送的邀请链接');
+      }
       return addMember(socket, room, name, observe === true);
+    });
+
+    inRoom('room:invite', room => {
+      const now = Date.now();
+      if (!room.invite || room.invite.expiresAt <= now) {
+        room.invite = { token: randomBytes(24).toString('base64url'), expiresAt: now + inviteLifetime };
+      }
+      return { invite: room.invite };
     });
 
     inRoom('room:leave', (room, member) => {
@@ -371,21 +428,27 @@ export function installRooms(io, iceServers) {
 
   const timer = setInterval(() => {
     const now = Date.now();
-    for (const room of rooms.values()) {
-      if (room.emptySince !== null) {
-        if (now - room.emptySince >= emptyRoomLifetime) rooms.delete(room.code);
-        continue;
-      }
-      for (const member of room.members.values()) {
-        if (member.disconnectedAt && now - member.disconnectedAt >= reconnectWindow) {
-          removeMember(room, member, 'timedOut');
-        }
-      }
-    }
+    for (const room of rooms.values()) keepRoom(room, now);
   }, 5_000);
   timer.unref();
-  return () => {
-    clearInterval(timer);
-    for (const room of rooms.values()) stopClock(room.match);
+  return {
+    roomExists(code, id) {
+      const room = rooms.get(code);
+      return room?.id === id && keepRoom(room, Date.now());
+    },
+    redeemInvite(code, token) {
+      if (typeof code !== 'string' || typeof token !== 'string') return null;
+      const room = rooms.get(code);
+      const now = Date.now();
+      if (room?.invite?.token !== token || room.invite.expiresAt <= now || !keepRoom(room, now)) return null;
+      return room.id;
+    },
+    clearInvites() {
+      for (const room of rooms.values()) room.invite = null;
+    },
+    close() {
+      clearInterval(timer);
+      for (const room of rooms.values()) stopClock(room.match);
+    },
   };
 }

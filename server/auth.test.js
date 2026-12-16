@@ -40,6 +40,25 @@ test('好友与管理员授权分开，改密会拒绝旧口令并关闭已有�
       return send('/api/' + role + '/login', { method: 'POST', password, ...args });
     }
 
+    let quickOptions = await send('/api/auth/quick-options?offset=0');
+    assert.equal(quickOptions.status, 200);
+    let current = new Date();
+    let answer = current.getHours() + current.getMinutes();
+    let listed = (await quickOptions.json()).options;
+    if (!listed.includes(answer)) {
+      quickOptions = await send('/api/auth/quick-options?offset=0');
+      current = new Date();
+      answer = current.getHours() + current.getMinutes();
+      listed = (await quickOptions.json()).options;
+    }
+    assert.ok(listed.includes(answer));
+    const quickLogin = await fetch(origin + '/api/auth/quick-login', {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value: answer, offset: 0 }),
+    });
+    assert.equal(quickLogin.status, 200);
+    assert.match(quickLogin.headers.get('set-cookie'), /luozuo_access=/);
+
     const engine = '/socket.io/?EIO=4&transport=polling';
     assert.equal((await send(engine)).status, 403);
     assert.equal((await login('auth', original, { requestOrigin: 'https://example.invalid' })).status, 403);

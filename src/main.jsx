@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CircleAlert, LoaderCircle, LogOut } from 'lucide-react';
-import { defaultGame, normalizeCode } from '../shared/games.js';
+import { gameById } from '../shared/games.js';
 import { Dialog, Guide, Header } from './components/Common.jsx';
 import { ComingSoon, Entry } from './components/Entry.jsx';
 import { Lobby } from './components/Lobby.jsx';
+import { RoomList } from './components/RoomList.jsx';
 import { Room } from './components/Room.jsx';
 import { enableGameAudioOnInteraction } from './gameAudio.js';
 import { request, socket } from './socket.js';
+import { recentRoom, roomCodeFromPath, saveRecentRoom } from './roomHistory.js';
 
-function roomCode() {
-  const code = window.location.pathname.match(/^\/room\/([^/]+)\/?$/)?.[1];
-  return code ? normalizeCode(code) : null;
+function gameFromPath() {
+  const game = gameById.get(window.location.pathname.match(/^\/game\/([\w-]+)\/?$/)?.[1]);
+  return game?.available ? game : null;
 }
 
 const session = new Map();
 function tokenFor(code) {
+  const recent = recentRoom();
+  if (recent?.code === code) return recent.token;
   try { return sessionStorage.getItem('luozuo.room.' + code) || session.get(code); }
   catch { return session.get(code); }
 }
@@ -36,12 +40,14 @@ function savedName() {
   catch { return ''; }
 }
 
-export default function App() {
-  const [code, setCode] = useState(roomCode);
+export default function App({ accessRoom }) {
+  const [code, setCode] = useState(roomCodeFromPath);
+  const [game, setGame] = useState(gameFromPath);
   const route = useRef(code);
   const [room, setRoom] = useState(null);
   const [iceServers, setIceServers] = useState([]);
   const joinedSocket = useRef(null);
+  const replacedCode = useRef(null);
   const [name, setName] = useState(savedName);
   const [connected, setConnected] = useState(socket.connected);
   const [restoring, setRestoring] = useState(() => Boolean(code && tokenFor(code)));
@@ -62,17 +68,20 @@ export default function App() {
     timer.current = setTimeout(() => setNotice(''), 3800);
   }, []);
 
-  function navigate(next, replace = false) {
-    const path = next ? '/room/' + next : '/';
+  function navigate(next, replace = false, gameId) {
+    const path = next ? '/room/' + next : gameId ? '/game/' + gameId : '/';
     if (window.location.pathname !== path) history[replace ? 'replaceState' : 'pushState'](null, '', path);
     route.current = next;
     setCode(next);
+    setGame(gameFromPath());
     window.scrollTo(0, 0);
   }
 
   const accept = useCallback(response => {
     joinedSocket.current = { code: response.room.code, id: socket.id };
     saveToken(response.room.code, response.token);
+    saveRecentRoom({ code: response.room.code, title: response.room.title, token: response.token });
+    replacedCode.current = null;
     setRoom(response.room);
     setIceServers(response.iceServers);
   }, []);
@@ -87,27 +96,33 @@ export default function App() {
       }
     };
     const replaced = () => {
+      replacedCode.current = route.current;
       saveToken(route.current, null);
       setRoom(null);
       setRestoring(false);
       setError('你已在另一个标签页打开该房间');
     };
-    const onBack = async () => {
+    const onBack = () => {
       const old = route.current;
-      const next = roomCode();
+      const next = roomCodeFromPath();
+      if (accessRoom && next !== accessRoom) {
+        window.location.reload();
+        return;
+      }
+      setGame(gameFromPath());
+      setEntry(null);
       if (old === next) return;
+      if (old) {
+        setConnected(false);
+        joinedSocket.current = null;
+        socket.disconnect().connect();
+      }
       route.current = next;
       setCode(next);
       setError('');
       setRoom(null);
-      setEntry(null);
-      setRestoring(false);
+      setRestoring(Boolean(next && tokenFor(next)));
       setConfirmation(null);
-      if (old && tokenFor(old)) {
-        saveToken(old, null);
-        try { await request('room:leave'); }
-        catch { socket.disconnect().connect(); }
-      }
     };
     socket.on('connect', connect);
     socket.on('disconnect', disconnect);
@@ -115,6 +130,7 @@ export default function App() {
     socket.on('room:update', update);
     socket.on('room:replaced', replaced);
     window.addEventListener('popstate', onBack);
+    socket.io.opts.query = accessRoom ? { room: accessRoom } : undefined;
     socket.connect();
     return () => {
       socket.off('connect', connect);
@@ -126,10 +142,10 @@ export default function App() {
       socket.disconnect();
       clearTimeout(timer.current);
     };
-  }, []);
+  }, [accessRoom]);
 
   useEffect(() => {
-    const token = code && tokenFor(code);
+    const token = code && replacedCode.current !== code && tokenFor(code);
     if (!connected || !token) return;
     if (joinedSocket.current?.code === code && joinedSocket.current.id === socket.id) return;
     let cancelled = false;
@@ -143,6 +159,10 @@ export default function App() {
       if (cancelled || route.current !== code) return;
       if (error.message !== '连接超时，请重试' && socket.connected) {
         saveToken(code, null);
+        const recent = recentRoom();
+        if (recent?.code === code && recent.token === token) {
+          saveRecentRoom(error.message === '房间不存在或已关闭' ? null : { ...recent, token: null });
+        }
         setRoom(null);
       }
       setError(error.message);
@@ -162,6 +182,7 @@ export default function App() {
       navigate(response.room.code);
       setEntry(null);
     } catch (error) {
+      if (error.message === '房间不存在或已关闭' && recentRoom()?.code === payload.code) saveRecentRoom(null);
       setError(error.message);
     } finally {
       setPending(false);
@@ -181,13 +202,16 @@ export default function App() {
   async function exit() {
     if (room) {
       saveToken(room.code, null);
+      const recent = recentRoom();
+      if (recent?.code === room.code) saveRecentRoom({ ...recent, token: null });
       try { await request('room:leave'); }
       catch { socket.disconnect().connect(); }
     }
     setRoom(null);
     setEntry(null);
     setError('');
-    navigate(null, !room);
+    if (accessRoom) window.location.replace('/');
+    else navigate(null, Boolean(code), room?.game);
   }
 
   function leave() {
@@ -209,19 +233,33 @@ export default function App() {
     setEntry({ mode, game });
   }
 
+  function returnToRoom(code) {
+    replacedCode.current = null;
+    setError('');
+    setRestoring(Boolean(tokenFor(code)));
+    navigate(code);
+  }
+
   const showInvite = code && !room && !restoring;
   return (
     <>
       <Header home={leave} showGuide={() => setGuide(true)} showJoin={() => showEntry('join')} inRoom={Boolean(code)} />
-      {!code && <Lobby onCreate={game => showEntry('create', game ?? defaultGame)}
-        onJoin={() => showEntry('join')} onGame={setPreview} onGuide={() => setGuide(true)} />}
+      {!code && !game && <Lobby onJoin={() => showEntry('join')}
+        onGame={game => game.available ? navigate(null, false, game.id) : setPreview(game)}
+        recent={recentRoom()} onRecent={returnToRoom} onGuide={() => setGuide(true)} />}
+      {!code && game && <RoomList key={game.id} {...{ game, connected }} onBack={() => navigate(null)}
+        onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
+          setError('');
+          setEntry({ mode: 'join', fixedCode, observe });
+        }} />}
       {code && room && <Room key={room.code} {...{ room, connected, iceServers, send, notify, leave }} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
         {restoring ? <p role="status"><LoaderCircle className="spinning" size={22} /> 正在恢复房间…</p>
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}
       </main>}
-      {(entry || showInvite) && !guide && <Entry key={showInvite ? code : entry.mode} mode={entry?.mode ?? 'join'}
-        game={entry?.game} code={showInvite ? code : null} initialName={name} {...{ submit, pending, connected, error }}
+      {(entry || showInvite) && !guide && <Entry key={showInvite ? code : entry.fixedCode ?? entry.mode} mode={entry?.mode ?? 'join'}
+        game={entry?.game} code={showInvite ? code : entry?.fixedCode} initialObserve={entry?.observe}
+        initialName={name} {...{ submit, pending, connected, error }}
         onClose={() => {
           if (pending) return;
           if (showInvite) leave();

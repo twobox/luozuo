@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Check, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle,
+  ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { categories, defaultGame, gameById, games, reactions } from '../../shared/games.js';
 import { gameViews } from '../gameViews.js';
+import { request } from '../socket.js';
 import { useVoice } from '../useVoice.js';
 import { Avatar, Dialog, InviteDialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
@@ -113,36 +114,21 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
   const game = gameById.get(room.game);
   const GameView = gameViews.get(room.game);
   const [choose, setChoose] = useState(false);
-  const [manualCopy, setManualCopy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef(null);
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const [invitation, setInvitation] = useState(null);
+  const [inviting, setInviting] = useState(false);
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
 
   async function invite() {
-    const url = new URL('/room/' + room.code, window.location.origin).href;
+    if (inviting) return;
+    setInviting(true);
     try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(url);
-      else {
-        const input = document.createElement('textarea');
-        input.value = url;
-        input.setAttribute('readonly', '');
-        input.style.position = 'fixed';
-        input.style.opacity = '0';
-        document.body.append(input);
-        input.select();
-        const success = document.execCommand('copy');
-        input.remove();
-        if (!success) throw new Error('Copy not available');
-      }
-      setCopied(true);
-      notify('已复制邀请链接');
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setManualCopy(true);
-    }
+      const response = await request('room:invite');
+      const url = new URL('/room/' + room.code, window.location.origin);
+      url.hash = 'invite=' + response.invite.token;
+      setInvitation({ url: url.href, expiresAt: response.invite.expiresAt });
+    } catch (error) { notify(error.message); }
+    finally { setInviting(false); }
   }
 
   return (
@@ -157,7 +143,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
-          <button className="button button-primary" onClick={invite}>{copied ? <Check size={18} /> : <Link2 size={18} />}{copied ? '已复制' : '邀请好友'}</button>
+          <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
         </div>
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
@@ -190,7 +176,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
           </div>)}
         </div>
       </Dialog>}
-      {manualCopy && <InviteDialog code={room.code} onClose={() => setManualCopy(false)} />}
+      {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
     </main>
   );
 }

@@ -107,6 +107,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .hero-actions { display: flex; gap: 10px; margin-top: 23px; }
 .hero-actions .button { min-height: 47px; }
 .hero-art {
+  display: block; width: 100%; border: 0; padding: 0; text-align: left;
   position: relative; isolation: isolate; overflow: hidden;
   background: radial-gradient(ellipse at 42% 42%, #52765f 0%, #345743 48%, #243f33 92%);
 }
@@ -159,6 +160,19 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   border-radius: 7px; border: 1px solid #d6dfcc3b; font-size: 11px; font-weight: 600;
 }
 .hero-art-caption i { color: #e6c69d; }
+.hero-art-caption svg { vertical-align: middle; }
+.recent-room { margin-top: 12px; color: var(--pine-dark); }
+.room-directory { padding: 32px 0 48px; }
+.room-directory-back { margin-bottom: 20px; }
+.room-directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+.room-directory-heading h1 { font-size: 32px; letter-spacing: -.05em; }
+.room-directory-message { color: var(--muted); padding: 28px 0; }
+.room-directory-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.room-directory-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; background: var(--white); border: 1px solid var(--line); border-radius: 14px; }
+.room-directory-details { min-width: 0; display: grid; gap: 5px; }
+.room-directory-details strong { overflow-wrap: anywhere; }
+.room-directory-details span { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
+.room-directory-list .button { min-width: 76px; }
 
 .catalog { padding-top: 39px; }
 .catalog-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
@@ -266,6 +280,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .field input, .chat-form input { min-width: 0; width: 100%; border: 1px solid #dce0d6; background: #fbfaf5; border-radius: 9px; color: var(--ink); font-size: 16px; font-weight: 500; }
 .field input { min-height: 45px; padding: 0 10px; }
 .field input:read-only { color: var(--muted); }
+.access-recent { margin-top: 16px; }
 .observe-option { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); margin: 0 0 9px; min-height: 34px; }
 .observe-option input { width: 17px; height: 17px; accent-color: var(--pine); }
 .form-button { width: 100%; justify-content: space-between; margin-top: 10px; }
@@ -381,6 +396,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .hero-art { height: 177px; }
   .hero-art > .art-wood { width: clamp(230px, 73%, 350px); }
   .hero-art-caption { bottom: 8px; right: 9px; }
+  .room-directory { padding-top: 18px; }
+  .room-directory-heading h1 { font-size: 26px; }
+  .room-directory-list li { padding: 11px; }
+  .room-directory-details span { font-size: 12px; }
   .catalog { padding-top: 23px; }
   .catalog h2 { font-size: 25px; }
   .catalog-heading p { font-size: 13px; }

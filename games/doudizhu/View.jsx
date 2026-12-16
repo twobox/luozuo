@@ -236,7 +236,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             <span className="dd-waiting-mark"><Spade size={36} aria-hidden="true" /></span>
             <h2 role="status">{status}</h2>
             {!canStart && <p>三人入座后，由房主开局。</p>}
-            {!canStart && <button type="button" className="dd-invite" onClick={invite}>复制邀请链接</button>}
+            {!canStart && <button type="button" className="dd-invite" onClick={invite}>邀请朋友加入</button>}
           </div>}
           {!active && host && <button type="button" className="button dd-primary dd-start" disabled={!connected || !canStart || pending}
             onClick={() => submit('match:start')}>{match?.result ? <RotateCcw size={17} /> : <Play size={17} />}

@@ -20,6 +20,14 @@
 .access-card h1 { font-size: clamp(26px, 5vw, 32px); font-weight: 800; letter-spacing: -.045em; }
 .access-description { margin: 8px 0 20px; color: var(--muted); font-size: 14px; line-height: 1.65; }
 .access-card .form-button { margin-top: 9px; }
+.quick-access { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 20px; }
+.quick-access h2 { font-size: 18px; }
+.quick-access p { margin-top: 5px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.quick-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 13px; }
+.quick-options .button { min-height: 46px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.quick-expiry { display: block; margin-top: 9px; color: var(--muted); font-size: 12px; text-align: center; }
+.access-password-fallback { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px; }
+.access-password-fallback summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; }
 .access-loading, .access-success { display: flex; align-items: center; gap: 8px; color: var(--pine-dark); font-size: 14px; }
 .access-success { padding: 8px 10px; background: var(--subtle); border-radius: 8px; }
 .admin-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }

@@ -4,11 +4,12 @@ import { normalizeCode, validCode } from '../../shared/games.js';
 import { Dialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 
-export function Entry({ mode, game, code: fixedCode, initialName, submit, pending, connected, error, onClose }) {
+export function Entry({ mode, game, code: fixedCode, initialObserve, initialName, submit, pending, connected, error, onClose }) {
   const [name, setName] = useState(initialName ?? '');
   const [changingName, setChangingName] = useState(false);
   const [code, setCode] = useState(fixedCode ?? '');
-  const [observe, setObserve] = useState(false);
+  const [observe, setObserve] = useState(initialObserve ?? false);
+  const [inviteOnly, setInviteOnly] = useState(false);
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
   const showNameInput = !initialName || changingName;
@@ -27,7 +28,7 @@ export function Entry({ mode, game, code: fixedCode, initialName, submit, pendin
       return;
     }
     setLocalError('');
-    submit({ name: name.trim(), code: normalized, observe, game: game?.id });
+    submit({ name: name.trim(), code: normalized, observe, inviteOnly, game: game?.id });
   }
 
   return (
@@ -51,7 +52,8 @@ export function Entry({ mode, game, code: fixedCode, initialName, submit, pendin
               onClick={() => setChangingName(true)}>更改</button>
           </div>
         )}
-        {!create && <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
+        {create ? <label className="observe-option"><input type="checkbox" checked={inviteOnly} onChange={event => setInviteOnly(event.target.checked)} /><KeyRound size={17} /> 仅邀请</label>
+          : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
         {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
         <button className="button button-primary form-button" disabled={pending || !connected}>
           {pending || !connected ? '正在连接…' : create ? '创建房间' : '加入房间'} <ArrowRight size={17} />
