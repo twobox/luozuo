@@ -25,7 +25,7 @@ export function XiangqiHelp({ onClose }) {
         ))}
       </dl>
       <p className="xiangqi-help-footer">同一局面第三次出现时，单方持续将军判负，其余重复局面判和。连续 60 回合未吃子判和。</p>
-      <p className="xiangqi-help-footer">悔棋须经对方同意，棋局回到你上一次走棋之前。求和须双方同意，继续走棋会撤销请求。</p>
+      <p className="xiangqi-help-footer">申请悔棋后先暂停走棋。对方同意后，棋局回到你上一次走棋之前。求和须双方同意，继续走棋会撤销求和请求。</p>
     </Dialog>
   );
 }

@@ -36,6 +36,7 @@ test('出牌、两次不出和最后一手炸弹可以从观战状态识别', ()
   const passNotes = notesFor(firstPass, led);
   assert.ok(passNotes.length);
   assert.equal(notesFor(secondPass, firstPass), passNotes);
+  assert.equal(notesFor({ ...firstPass, notice: 'accept' }, { ...firstPass, passes: 0 }), null);
   assert.equal(notesFor(secondPass, secondPass, forfeit(secondPass, 'seat2')), null);
 
   const bomb = [0, 1, 2, 3];

@@ -73,8 +73,8 @@ export function installRooms(io, iceServers, roomGrant) {
     match.clock = null;
   }
 
-  function advanceMatch(room, { state, result }) {
-    stopClock(room.match);
+  function advanceMatch(room, { state, result, keepClock }) {
+    if (!keepClock) stopClock(room.match);
     room.match.state = state;
     if (result) finish(room, result);
     publish(room);

@@ -92,7 +92,14 @@ test('走棋验证版本与回合，双方确认悔棋会撤回本方走棋和�
   assert.throws(() => act(state, 'black', { ...move([0, 3], [0, 4]), version: initial.version }), /棋局已更新/);
   state = act(state, 'black', move([0, 3], [0, 4])).state;
   state = act(state, 'red', { type: 'undo' }).state;
+  assert.throws(() => act(state, 'red', move([0, 6], [0, 5])), /先处理悔棋/);
   assert.throws(() => act(state, 'red', { type: 'accept' }), /当前没有可处理/);
+  for (const [side, type] of [['red', 'cancel'], ['black', 'decline']]) {
+    const answered = act(state, side, { type }).state;
+    assert.equal(answered.offer, null);
+    assert.deepEqual(answered.board, state.board);
+    assert.equal(answered.turn, 'red');
+  }
   state = act(state, 'black', { type: 'accept' }).state;
   assert.deepEqual(state.board, initial.board);
   assert.deepEqual(state.positions, initial.positions);

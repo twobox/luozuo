@@ -180,7 +180,6 @@
 }
 .xiangqi-toolbar .icon-button { min-height: 42px; min-width: 0; font-size: 13px; }
 .xiangqi-invite { display: flex; margin: 0 auto 7px; color: var(--pine-dark); }
-.xiangqi-panel .xiangqi-offer-actions { display: flex; flex: none; align-items: center; gap: 5px; }
 .xiangqi-help { display: grid; gap: 8px; margin-block: 14px; }
 .xiangqi-help > div { display: grid; grid-template-columns: minmax(80px, max-content) 1fr; align-items: start; gap: 12px; }
 .xiangqi-help dt {

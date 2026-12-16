@@ -145,6 +145,7 @@
 .dd-trick > svg { color: var(--dd-gold); }
 .dd-turn { display: flex; justify-content: center; align-items: center; gap: 7px 12px; flex-wrap: wrap; }
 .dd-turn > strong { font-size: 16px; overflow-wrap: anywhere; }
+.dd-undo-note { color: var(--dd-gold); align-self: center; font-size: 13px; }
 .dd-timer {
   display: inline-flex;
   align-items: center;
@@ -192,6 +193,7 @@
 .dd-controls {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 6px;
 }

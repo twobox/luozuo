@@ -3,6 +3,7 @@ import {
   ArrowDownUp, BookOpen, Clock3, Flag, Handshake, Minus, Play, RotateCcw, ScrollText,
   Trophy, Undo2, Users, Volume2, VolumeX,
 } from 'lucide-react';
+import { BoardOfferActions } from '../../src/components/BoardOfferActions.jsx';
 import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
 import { useGameSound } from '../../src/useGameSound.js';
@@ -41,27 +42,18 @@ function matchStatus({ match, canStart, host, myTurn, side, selfId }) {
   const title = last?.check ? (myTurn ? '你被将军了' : turnLabel + '被将军')
     : myTurn ? '轮到你走棋' : '等待' + turnLabel + '走棋';
   const latest = last ? '上一步 · ' + last.label : '红方先手';
-  if (offer && side) {
+  if (offer) {
     const label = offerLabels[offer.kind];
     return [offer.kind === 'draw' ? Handshake : Undo2,
-      offer.from === side ? '已发出' + label + '请求' : '对方请求' + label, title];
+      offer.from === side ? '已发出' + label + '请求' : side ? '对方请求' + label : '等待确认' + label,
+      offer.kind === 'undo' ? '同意后回到申请者上一次走棋之前。' : title];
   }
-  if (notice && side) {
+  if (notice) {
     const label = offerLabels[notice.kind];
     const message = notice.type === 'accept' ? '已悔棋' : notice.type === 'cancel' ? '已撤销' + label + '请求' : label + '请求已拒绝';
     return [Clock3, title, message];
   }
   return [Clock3, title, latest];
-}
-
-function OfferActions({ offer, side, disabled, act }) {
-  if (offer.from === side) {
-    return <button className="button button-outline" disabled={disabled} onClick={() => act('cancel')}>撤销请求</button>;
-  }
-  return <div className="xiangqi-offer-actions">
-    <button className="button button-outline" disabled={disabled} onClick={() => act('decline')}>拒绝</button>
-    <button className="button button-primary" disabled={disabled} onClick={() => act('accept')}>同意{offerLabels[offer.kind]}</button>
-  </div>;
 }
 
 export function XiangqiView({ room, connected, send, confirm, invite }) {
@@ -72,13 +64,15 @@ export function XiangqiView({ room, connected, send, confirm, invite }) {
   const canStart = room.seats.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
   const active = Boolean(match && !match.result);
   const myTurn = active && side === state.turn;
-  const enabled = connected && myTurn && !match.paused;
-  const turn = connected && active && !match.paused ? state.turn : null;
+  const available = connected && active && !match.paused;
+  const offer = state?.offer;
+  const turn = available && offer?.kind !== 'undo' ? state.turn : null;
   const board = state?.board ?? opening;
   const [selection, setSelection] = useState(null);
   const [orientation, setOrientation] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [pending, setPending] = useState(false);
+  const enabled = Boolean(turn && myTurn && !pending);
   const selected = enabled && selection?.id === state.id && selection.version === state.version ? selection.index : null;
   const targets = selected === null ? emptyTargets : legalTargets(board, side, selected);
   const flipped = orientation && orientation.seat === side ? orientation.flipped : side === 'black';
@@ -86,7 +80,7 @@ export function XiangqiView({ room, connected, send, confirm, invite }) {
   const [Icon, status, detail] = matchStatus({
     match, host, canStart, myTurn, side, selfId: room.selfId,
   });
-  const canOffer = Boolean(active && connected && side && !match.paused && !pending && !state.offer);
+  const canOffer = available && Boolean(side) && !pending && !offer;
 
   async function submit(event, payload) {
     setPending(true);
@@ -113,8 +107,8 @@ export function XiangqiView({ room, connected, send, confirm, invite }) {
           disabled={!connected || !canStart || pending} onClick={() => submit('match:start')}>
           {match?.result ? <RotateCcw size={17} /> : <Play size={17} />}{match?.result ? '再来一局' : '开始游戏'}
         </button>}
-        {active && side && (state.offer
-          ? <OfferActions offer={state.offer} side={side} disabled={!connected || match.paused || pending} act={act} />
+        {active && side && (offer
+          ? <BoardOfferActions requesting={offer.from === side} label={offerLabels[offer.kind]} disabled={!available || pending} act={act} />
           : <button className="button button-outline" disabled={!connected} onClick={() => confirm({
             title: '确定认输？', text: '这局将结束，对方获胜。', label: '认输', action: () => send('match:forfeit'),
           })}><Flag size={16} />认输</button>)}
@@ -122,7 +116,7 @@ export function XiangqiView({ room, connected, send, confirm, invite }) {
       <MatchPlayers {...{ seats: room.seats, members: room.members, selfId: room.selfId, turn }} />
       <div className="xiangqi-stage">
         <Board {...{ board, flipped, selected, targets }} last={state?.history.at(-1)}
-          enabled={enabled && !pending ? side : null} onChoose={choose} />
+          enabled={enabled ? side : null} onChoose={choose} />
       </div>
       <div className="xiangqi-toolbar" role="group" aria-label="象棋操作">
         <button className="icon-button" type="button" disabled={!canOffer || !canUndo(state, side)}
