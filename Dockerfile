@@ -6,6 +6,7 @@ RUN npm ci --no-audit --no-fund
 
 COPY index.html vite.config.js ./
 COPY games ./games
+COPY bots ./bots
 COPY public ./public
 COPY server ./server
 COPY shared ./shared
@@ -20,6 +21,7 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/games ./games
+COPY --from=build /app/bots ./bots
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared
 

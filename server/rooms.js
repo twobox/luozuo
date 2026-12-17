@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
-import { rulesByGame } from './games.js';
+import { botByGame, rulesByGame } from './games.js';
 
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const reconnectWindow = 3 * 60_000;
@@ -31,8 +31,8 @@ export function installRooms(io, iceServers, roomGrant) {
     const clock = match?.clock;
     return {
       code: room.code, title: room.title, game: room.game, hostId: room.hostId, seats: room.seats,
-      members: [...room.members.values()].map(({ id, name, socketId, voice }) => ({
-        id, name, online: Boolean(socketId), voice,
+      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName }) => ({
+        id, name, online: Boolean(socketId) || Boolean(bot), voice, bot: Boolean(bot), botDifficultyName,
       })),
       selfId: member.id, messages: room.messages,
       match: match && {
@@ -50,6 +50,7 @@ export function installRooms(io, iceServers, roomGrant) {
     for (const member of room.members.values()) {
       if (member.socketId) io.to(member.socketId).emit('room:update', view(room, member));
     }
+    scheduleBot(room);
   }
 
   function addMessage(room, message) {
@@ -58,7 +59,10 @@ export function installRooms(io, iceServers, roomGrant) {
   }
 
   function allSeatedOnline(room) {
-    return room.seats.length > 0 && room.seats.every(seat => room.members.get(seat.playerId)?.socketId);
+    return room.seats.length > 0 && room.seats.every(seat => {
+      const member = room.members.get(seat.playerId);
+      return member?.bot || member?.socketId;
+    });
   }
 
   const active = room => room.match && !room.match.result;
@@ -71,6 +75,64 @@ export function installRooms(io, iceServers, roomGrant) {
     if (!match?.clock) return;
     clearTimeout(match.clock.timer);
     match.clock = null;
+  }
+
+  function stopBot(room) {
+    if (!room.botTimer) return;
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+  }
+
+  function scheduleBot(room) {
+    if (!active(room)) return;
+    const seat = room.seats.find(item => item.id === room.match.state.turn);
+    const member = seat && room.members.get(seat.playerId);
+    const botRules = botByGame.get(room.game);
+    const offer = room.match.state.offer;
+    if (offer && room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+    if (room.botThinking) return;
+    const responder = offer && room.seats.find(item => item.playerId !== offer.from &&
+      room.members.get(item.playerId)?.bot);
+    if (offer && responder?.playerId) {
+      room.botTimer = setTimeout(() => {
+        room.botTimer = null;
+        if (!active(room) || room.match.state.offer !== offer) return;
+        const rules = rulesByGame.get(room.game);
+        const playerView = rules.view ? rules.view(room.match.state, responder.id, room.match.result) : room.match.state;
+        const action = botRules.chooseBotAction({
+          game: room.game,
+          seat: responder.id,
+          difficulty: room.members.get(responder.playerId).botDifficulty,
+          view: playerView,
+        });
+        advanceMatch(room, rules.play(room.match.state, responder.id, action));
+      }, 650);
+      room.botTimer.unref();
+      return;
+    }
+    if (room.botTimer) return;
+    if (!member?.bot || !botRules) return;
+    room.botTimer = setTimeout(async () => {
+      room.botTimer = null;
+      if (!active(room) || room.match.state.offer || room.match.state.turn !== seat.id) return;
+      room.botThinking = true;
+      try {
+        const rules = rulesByGame.get(room.game);
+        const playerView = rules.view ? rules.view(room.match.state, seat.id, room.match.result) : room.match.state;
+        const action = await botRules.chooseBotAction({
+          game: room.game, seat: seat.id, difficulty: member.botDifficulty, view: playerView,
+        });
+        if (active(room) && !room.match.state.offer && room.match.state.turn === seat.id) {
+          advanceMatch(room, rulesByGame.get(room.game).play(room.match.state, seat.id, action));
+        }
+      } finally {
+        room.botThinking = false;
+      }
+    }, 500);
+    room.botTimer.unref();
   }
 
   function advanceMatch(room, { state, result, keepClock }) {
@@ -122,6 +184,12 @@ export function installRooms(io, iceServers, roomGrant) {
       seat.playerId = null;
     }
     room.members.delete(member.id);
+    if (member.bot) stopBot(room);
+    if (![...room.members.values()].some(player => !player.bot)) {
+      stopBot(room);
+      rooms.delete(room.code);
+      return;
+    }
     if (![...room.members.values()].some(player => player.socketId)) room.emptySince ??= Date.now();
     if (room.members.size === 0) {
       room.hostId = null;
@@ -169,6 +237,30 @@ export function installRooms(io, iceServers, roomGrant) {
     return associate(socket, room, member);
   }
 
+  function addBot(room, member, difficulty) {
+    const botRules = botByGame.get(room.game);
+    if (!botRules) throw new Error('这个游戏暂不支持机器人');
+    if (room.seats.some(seat => room.members.get(seat.playerId)?.bot)) throw new Error('房间里已经有机器人');
+    const seat = room.seats.find(item => !item.playerId);
+    if (!seat) throw new Error('没有空座位');
+    const bot = botRules.createGomokuBot(difficulty);
+    room.members.set(bot.id, bot);
+    seat.playerId = bot.id;
+    addMessage(room, { kind: 'system', text: member.name + ' 添加了' + bot.name });
+    publish(room);
+  }
+
+  function removeBot(room, member, botId) {
+    const bot = room.members.get(botId);
+    if (!bot?.bot) throw new Error('未找到机器人');
+    const seat = room.seats.find(item => item.playerId === bot.id);
+    if (seat) seat.playerId = null;
+    room.members.delete(bot.id);
+    stopBot(room);
+    addMessage(room, { kind: 'system', text: member.name + ' 移除了' + bot.name });
+    publish(room);
+  }
+
   function roomFrom(code) {
     const normalized = normalizeCode(code);
     if (!validCode(normalized)) throw new Error('请输入 6 位房间号');
@@ -196,7 +288,10 @@ export function installRooms(io, iceServers, roomGrant) {
     for (const room of rooms.values()) {
       if (room.game !== game || room.inviteOnly || !keepRoom(room, now)) continue;
       const seated = room.seats.filter(seat => seat.playerId);
-      const onlineSeated = seated.filter(seat => room.members.get(seat.playerId)?.socketId).length;
+      const onlineSeated = seated.filter(seat => {
+        const member = room.members.get(seat.playerId);
+        return member?.bot || member?.socketId;
+      }).length;
       const online = [...room.members.values()].filter(member => member.socketId).length;
       const empty = online === 0;
       const playing = Boolean(active(room));
@@ -306,6 +401,9 @@ export function installRooms(io, iceServers, roomGrant) {
       if (!gameById.has(game)) throw new Error('未找到这个游戏');
       if (active(room)) throw new Error('这局结束后才能切换游戏');
       if (game === room.game) return;
+      if ([...room.members.values()].some(player => player.bot) && game !== 'gomoku') {
+        throw new Error('请先移除机器人，再切换到其他游戏');
+      }
       const seated = room.seats.map(seat => seat.playerId).filter(Boolean);
       if (room.seats.length) room.savedSeats.set(room.game, room.seats);
       room.game = game;
@@ -335,6 +433,14 @@ export function installRooms(io, iceServers, roomGrant) {
       if (current) current.playerId = null;
       if (seat) seat.playerId = member.id;
       publish(room);
+    });
+
+    inRoom('room:bot', (room, member, { action = 'add', botId, difficulty }) => {
+      requireHost(room, member);
+      if (active(room)) throw new Error('这局结束后才能管理机器人');
+      if (action === 'remove') return removeBot(room, member, botId);
+      if (room.game !== 'gomoku') throw new Error('当前游戏暂不支持机器人');
+      return addBot(room, member, difficulty);
     });
 
     inRoom('match:start', (room, member) => {
@@ -448,7 +554,10 @@ export function installRooms(io, iceServers, roomGrant) {
     },
     close() {
       clearInterval(timer);
-      for (const room of rooms.values()) stopClock(room.match);
+      for (const room of rooms.values()) {
+        stopClock(room.match);
+        stopBot(room);
+      }
     },
   };
 }
