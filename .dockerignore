@@ -13,3 +13,5 @@
 !shared/**
 !src/
 !src/**
+!bots/
+!bots/**
