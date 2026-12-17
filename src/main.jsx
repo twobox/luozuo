@@ -57,10 +57,19 @@ export default function App({ accessRoom }) {
   const [guide, setGuide] = useState(false);
   const [preview, setPreview] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
+  const [recent, setRecent] = useState(recentRoom);
+  const [verifiedRecent, setVerifiedRecent] = useState(null);
   const [notice, setNotice] = useState('');
   const timer = useRef(null);
 
   useEffect(enableGameAudioOnInteraction, []);
+
+  const updateRecent = useCallback(record => {
+    const next = record ? { ...record, updatedAt: Date.now() } : null;
+    saveRecentRoom(next);
+    setRecent(next);
+    if (!next) setVerifiedRecent(null);
+  }, []);
 
   const notify = useCallback(message => {
     setNotice(message);
@@ -80,11 +89,11 @@ export default function App({ accessRoom }) {
   const accept = useCallback(response => {
     joinedSocket.current = { code: response.room.code, id: socket.id };
     saveToken(response.room.code, response.token);
-    saveRecentRoom({ code: response.room.code, title: response.room.title, token: response.token });
+    updateRecent({ code: response.room.code, title: response.room.title, game: response.room.game, token: response.token });
     replacedCode.current = null;
     setRoom(response.room);
     setIceServers(response.iceServers);
-  }, []);
+  }, [updateRecent]);
 
   useEffect(() => {
     const connect = () => setConnected(true);
@@ -93,6 +102,10 @@ export default function App({ accessRoom }) {
     const update = snapshot => {
       if (route.current === snapshot.code) {
         setRoom(previous => previous?.selfId === snapshot.selfId ? snapshot : previous);
+        const current = recentRoom();
+        if (current?.code === snapshot.code && (current.game !== snapshot.game || current.title !== snapshot.title)) {
+          updateRecent({ ...current, game: snapshot.game, title: snapshot.title });
+        }
       }
     };
     const replaced = () => {
@@ -142,7 +155,45 @@ export default function App({ accessRoom }) {
       socket.disconnect();
       clearTimeout(timer.current);
     };
-  }, [accessRoom]);
+  }, [accessRoom, updateRecent]);
+
+  useEffect(() => {
+    if (code || !connected || !recent?.code) {
+      if (!recent?.code) setVerifiedRecent(null);
+      return;
+    }
+    let cancelled = false;
+    let pendingCheck = false;
+    async function verify() {
+      if (pendingCheck || document.hidden) return;
+      pendingCheck = true;
+      try {
+        const result = await request('room:check', { code: recent.code });
+        if (cancelled) return;
+        if (!result.exists) {
+          updateRecent(null);
+          return;
+        }
+        setVerifiedRecent(result.room);
+        const current = recentRoom();
+        if (current?.code === result.room.code && (current.title !== result.room.title || current.game !== result.room.game)) {
+          updateRecent({ ...current, title: result.room.title, game: result.room.game });
+        }
+      } catch {
+        // Keep current state on transient network failure.
+      } finally {
+        pendingCheck = false;
+      }
+    }
+    void verify();
+    const checkTimer = setInterval(verify, 15_000);
+    document.addEventListener('visibilitychange', verify);
+    return () => {
+      cancelled = true;
+      clearInterval(checkTimer);
+      document.removeEventListener('visibilitychange', verify);
+    };
+  }, [code, connected, recent?.code, updateRecent]);
 
   useEffect(() => {
     const token = code && replacedCode.current !== code && tokenFor(code);
@@ -161,14 +212,14 @@ export default function App({ accessRoom }) {
         saveToken(code, null);
         const recent = recentRoom();
         if (recent?.code === code && recent.token === token) {
-          saveRecentRoom(error.message === '房间不存在或已关闭' ? null : { ...recent, token: null });
+          updateRecent(error.message === '房间不存在或已关闭' ? null : { ...recent, token: null });
         }
         setRoom(null);
       }
       setError(error.message);
     }).finally(() => { if (!cancelled) setRestoring(false); });
     return () => { cancelled = true; };
-  }, [accept, code, connected]);
+  }, [accept, code, connected, updateRecent]);
 
   async function submit(payload) {
     const mode = entry?.mode ?? 'join';
@@ -182,7 +233,7 @@ export default function App({ accessRoom }) {
       navigate(response.room.code);
       setEntry(null);
     } catch (error) {
-      if (error.message === '房间不存在或已关闭' && recentRoom()?.code === payload.code) saveRecentRoom(null);
+      if (error.message === '房间不存在或已关闭' && recentRoom()?.code === payload.code) updateRecent(null);
       setError(error.message);
     } finally {
       setPending(false);
@@ -201,11 +252,18 @@ export default function App({ accessRoom }) {
 
   async function exit() {
     if (room) {
+      const otherHumans = room.members.filter(member => !member.bot && member.id !== room.selfId);
       saveToken(room.code, null);
-      const recent = recentRoom();
-      if (recent?.code === room.code) saveRecentRoom({ ...recent, token: null });
-      try { await request('room:leave'); }
-      catch { socket.disconnect().connect(); }
+      updateRecent({ code: room.code, title: room.title, game: room.game, token: null });
+      try {
+        await request('room:leave');
+        setVerifiedRecent({
+          code: room.code, title: room.title, game: room.game,
+          empty: otherHumans.length === 0, online: otherHumans.filter(member => member.online).length,
+        });
+      } catch {
+        socket.disconnect().connect();
+      }
     }
     setRoom(null);
     setEntry(null);
@@ -220,10 +278,22 @@ export default function App({ accessRoom }) {
       return;
     }
     const playing = room.match && !room.match.result && room.seats.some(seat => seat.playerId === room.selfId);
+    const lastHuman = room.members.filter(member => !member.bot && member.id !== room.selfId).length === 0;
+    const host = room.hostId === room.selfId;
+    let text;
+    if (playing) {
+      if (room.game === 'doudizhu' && !room.match.state.landlord) text = '退出后，本局结束且不计分。';
+      else if (lastHuman) text = '退出后本局判负，房间和邀请链接会保留 15 分钟（不会显示在大厅）。';
+      else text = '退出后，你所在的一方判负。';
+    } else if (lastHuman) {
+      text = '离开后，房间和邀请链接会保留 15 分钟（不会显示在大厅），期间仍可重新加入。';
+    } else if (host) {
+      text = '退出后房主将移交给其他成员，仍可通过原邀请链接再次加入。';
+    } else {
+      text = '可以通过原邀请链接再次加入。';
+    }
     setConfirmation({
-      title: '退出房间？', text: playing
-        ? room.game === 'doudizhu' && !room.match.state.landlord ? '退出后，本局结束且不计分。' : '退出后，你所在的一方判负。'
-        : '可以通过原邀请链接再次加入。', label: '退出房间',
+      title: '退出房间？', text, label: '退出房间',
       action: exit,
     });
   }
@@ -246,9 +316,10 @@ export default function App({ accessRoom }) {
       <Header home={leave} showGuide={() => setGuide(true)} showJoin={() => showEntry('join')} inRoom={Boolean(code)} />
       {!code && !game && <Lobby onJoin={() => showEntry('join')}
         onGame={game => game.available ? navigate(null, false, game.id) : setPreview(game)}
-        recent={recentRoom()} onRecent={returnToRoom} onGuide={() => setGuide(true)} />}
-      {!code && game && <RoomList key={game.id} {...{ game, connected }} onBack={() => navigate(null)}
-        onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
+        recent={verifiedRecent} onRecent={returnToRoom} onGuide={() => setGuide(true)} />}
+      {!code && game && <RoomList key={game.id} {...{ game, connected }}
+        recent={verifiedRecent?.game === game.id ? verifiedRecent : null} onRecent={returnToRoom}
+        onBack={() => navigate(null)} onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
           setError('');
           setEntry({ mode: 'join', fixedCode, observe });
         }} />}

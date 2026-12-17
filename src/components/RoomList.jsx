@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Eye, Plus, Users } from 'lucide-react';
+import { ArrowLeft, Eye, History, Plus, Users } from 'lucide-react';
 import { request } from '../socket.js';
 
-export function RoomList({ game, connected, onBack, onCreate, onJoin }) {
+export function RoomList({ game, connected, recent, onRecent, onBack, onCreate, onJoin }) {
   const [rooms, setRooms] = useState(null);
   const [error, setError] = useState('');
 
@@ -30,6 +30,7 @@ export function RoomList({ game, connected, onBack, onCreate, onJoin }) {
     };
   }, [connected, game.id]);
 
+  const showRecent = Boolean(recent && !rooms?.some(room => room.code === recent.code));
   return (
     <main className="container room-directory">
       <button className="text-button room-directory-back" onClick={onBack}><ArrowLeft size={17} /> 游戏大厅</button>
@@ -37,12 +38,23 @@ export function RoomList({ game, connected, onBack, onCreate, onJoin }) {
         <h1>{game.name}房间</h1>
         <button className="button button-primary" onClick={onCreate}><Plus size={18} /> 创建房间</button>
       </div>
+      {showRecent && <section className="recent-room-banner" aria-label="上次房间">
+        <div className="room-directory-details">
+          <strong>上次房间 · {recent.code}</strong>
+          <span><History size={15} aria-hidden="true" /> {recent.empty ? '空房保留中（不显示在大厅），原链接仍有效' : '仅邀请房间，点击可重新进入'}</span>
+        </div>
+        <button className="button button-outline" type="button" disabled={!connected} onClick={() => onRecent(recent.code)}>
+          返回房间
+        </button>
+      </section>}
       {(!connected || error || !rooms) && <p className="room-directory-message" role="status">{!connected ? '正在连接…' : error || '正在加载房间…'}</p>}
-      {connected && !error && rooms?.length === 0 && <p className="room-directory-message">还没有房间，可以创建一桌等朋友。</p>}
+      {connected && !error && rooms?.length === 0 && <p className="room-directory-message">
+        {showRecent ? '当前没有其他公开房间，可以返回上次房间或创建新桌。' : '还没有公开活跃房间，可以创建一桌等朋友。'}
+      </p>}
       {rooms?.length > 0 && <ul className="room-directory-list">
         {rooms.map(room => {
           const observe = room.playing || room.occupied === room.seats;
-          const status = room.empty ? '空房' : room.reconnecting ? '重连中' : room.playing ? '对局中' : observe ? '已满座' : '等人加入';
+          const status = room.reconnecting ? '重连中' : room.playing ? '对局中' : observe ? '已满座' : '等人加入';
           return <li key={room.code}>
             <div className="room-directory-details">
               <strong dir="auto">{room.title}</strong>

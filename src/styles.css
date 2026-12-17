@@ -168,6 +168,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .hero-art-caption i { color: #e6c69d; }
 .hero-art-caption svg { vertical-align: middle; }
 .recent-room { margin-top: 12px; color: var(--pine-dark); }
+.recent-room-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 16px; margin-bottom: 14px; background: var(--subtle);
+  border: 1px solid var(--line); border-radius: 14px;
+}
+.recent-room-banner .button { flex-shrink: 0; min-width: 88px; }
 .room-directory { padding: 32px 0 48px; }
 .room-directory-back { margin-bottom: 20px; }
 .room-directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
@@ -178,6 +184,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .room-directory-details { min-width: 0; display: grid; gap: 5px; }
 .room-directory-details strong { overflow-wrap: anywhere; }
 .room-directory-details span { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
+.room-directory-details svg { flex-shrink: 0; }
 .room-directory-list .button { min-width: 76px; }
 
 .catalog { padding-top: 39px; }
@@ -404,6 +411,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .hero-art-caption { bottom: 8px; right: 9px; }
   .room-directory { padding-top: 18px; }
   .room-directory-heading h1 { font-size: 26px; }
+  .recent-room-banner { padding: 11px 12px; gap: 10px; }
+  .recent-room-banner .button { min-width: 78px; padding-inline: 12px; }
   .room-directory-list li { padding: 11px; }
   .room-directory-details span { font-size: 12px; }
   .catalog { padding-top: 23px; }

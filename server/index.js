@@ -11,6 +11,7 @@ export async function createApp({
   file = authFile,
   secureCookies = process.env.LUOZUO_SECURE_COOKIES === '1',
   trustProxy = process.env.LUOZUO_TRUST_PROXY || false,
+  roomTimings,
 } = {}) {
   const auth = await readAuthFile(file);
   const app = express();
@@ -57,7 +58,7 @@ export async function createApp({
     socket.on('disconnect', () => clearTimeout(timer));
   });
 
-  rooms = installRooms(io, iceServers, roomGrant);
+  rooms = installRooms(io, iceServers, roomGrant, roomTimings);
   server.on('close', rooms.close);
   server.on('close', close);
   const dist = fileURLToPath(new URL('../dist/', import.meta.url));

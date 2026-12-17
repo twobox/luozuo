@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowRight, Brush, Circle, Dice5, DoorOpen, Gamepad2, Grid2X2, Layers2,
   CircleHelp, History, Spade, Users,
 } from 'lucide-react';
-import { categories, games } from '../../shared/games.js';
+import { categories, gameById, games } from '../../shared/games.js';
 
 const filters = [
   ['all', '全部游戏', Grid2X2], ['board', '棋类', Circle], ['cards', '牌类', Spade],
@@ -66,7 +66,9 @@ export function Lobby({ onJoin, onGame, onGuide, recent, onRecent }) {
             <button className="button button-primary" onClick={() => onGame(featured)}>查看{featured.name}房间</button>
             <button className="button button-outline" onClick={onJoin}><DoorOpen size={18} /> 加入房间</button>
           </div>
-          {recent && <button className="text-button recent-room" onClick={() => onRecent(recent.code)}><History size={17} /> 返回上次房间</button>}
+          {recent && <button className="text-button recent-room" onClick={() => onRecent(recent.code)}>
+            <History size={17} /> 返回上次房间 · {gameById.get(recent.game)?.name ? gameById.get(recent.game).name + ' ' : ''}{recent.code}
+          </button>}
         </div>
         <button className="hero-art" type="button" aria-label={'打开' + featured.name + '房间列表'} onClick={() => onGame(featured)}>
           {featured.art === 'gomoku' ? <><span className="hero-art-rings" /><WoodBoard hero /></> : <GameArt game={featured} />}
