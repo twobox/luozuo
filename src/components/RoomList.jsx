@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, History, Plus, Users } from 'lucide-react';
 import { request } from '../socket.js';
 
-export function RoomList({ game, connected, recent, onRecent, onBack, onCreate, onJoin }) {
+export function RoomList({ game, connected, recent, canRestore, onRecent, onBack, onCreate, onJoin }) {
   const [rooms, setRooms] = useState(null);
   const [error, setError] = useState('');
 
@@ -54,6 +54,7 @@ export function RoomList({ game, connected, recent, onRecent, onBack, onCreate, 
       {rooms?.length > 0 && <ul className="room-directory-list">
         {rooms.map(room => {
           const observe = room.playing || room.occupied === room.seats;
+          const returning = Boolean(canRestore?.(room.code));
           const status = room.reconnecting ? '重连中' : room.playing ? '对局中' : observe ? '已满座' : '等人加入';
           return <li key={room.code}>
             <div className="room-directory-details">
@@ -62,10 +63,10 @@ export function RoomList({ game, connected, recent, onRecent, onBack, onCreate, 
                 {room.reconnecting ? ' · ' + room.reconnecting + ' 人保留座位' : ''}
                 {room.spectators ? ' · ' + room.spectators + ' 人观战' : ''}</span>
             </div>
-            <button className="button button-outline" type="button" disabled={!connected || room.full}
+            <button className="button button-outline" type="button" disabled={!connected || (room.full && !returning)}
               onClick={() => onJoin(room.code, observe)}>
-              {observe && !room.full && <Eye size={16} aria-hidden="true" />}
-              {room.full ? '房间已满' : observe ? '观战' : '加入'}
+              {returning ? <History size={16} aria-hidden="true" /> : observe && !room.full && <Eye size={16} aria-hidden="true" />}
+              {returning ? '返回房间' : room.full ? '房间已满' : observe ? '观战' : '加入'}
             </button>
           </li>;
         })}

@@ -18,7 +18,7 @@ function gameFromPath() {
 const session = new Map();
 function tokenFor(code) {
   const recent = recentRoom();
-  if (recent?.code === code) return recent.token;
+  if (recent?.code === code && recent.token) return recent.token;
   try { return sessionStorage.getItem('luozuo.room.' + code) || session.get(code); }
   catch { return session.get(code); }
 }
@@ -317,9 +317,13 @@ export default function App({ accessRoom }) {
       {!code && !game && <Lobby onJoin={() => showEntry('join')}
         onGame={game => game.available ? navigate(null, false, game.id) : setPreview(game)}
         recent={verifiedRecent} onRecent={returnToRoom} onGuide={() => setGuide(true)} />}
-      {!code && game && <RoomList key={game.id} {...{ game, connected }}
+      {!code && game && <RoomList key={game.id} {...{ game, connected, canRestore: tokenFor }}
         recent={verifiedRecent?.game === game.id ? verifiedRecent : null} onRecent={returnToRoom}
         onBack={() => navigate(null)} onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
+          if (tokenFor(fixedCode)) {
+            returnToRoom(fixedCode);
+            return;
+          }
           setError('');
           setEntry({ mode: 'join', fixedCode, observe });
         }} />}
