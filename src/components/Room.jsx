@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle,
+  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { categories, defaultGame, gameById, games, reactions } from '../../shared/games.js';
@@ -11,7 +11,7 @@ import { Avatar, Dialog, InviteDialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 
-function Players({ room, connected, send }) {
+function Players({ room, connected, send, onAddBot, onRemoveBot }) {
   const active = Boolean(room.match && !room.match.result);
   const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
   return (
@@ -26,10 +26,12 @@ function Players({ room, connected, send }) {
               <SeatMarker seat={seat} />
               <div className="seat-name">
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
-                <span>{seat.label} · {seat.detail}{self ? ' · 你' : ''}{member && !member.online ? ' · 已离线' : ''}</span>
+                <span>{seat.label} · {seat.detail}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{member && !member.online ? ' · 已离线' : ''}</span>
               </div>
               {!member && !active && <button className="button button-small" disabled={!connected}
                 onClick={() => send('room:seat', { seatId: seat.id })}><UserRoundPlus size={14} /> 入座</button>}
+              {member?.bot && !active && room.hostId === room.selfId && <button className="button button-small" disabled={!connected}
+                onClick={() => onRemoveBot(member.id)}>移除</button>}
               {self && !active && <button className="icon-button" title="离座观战" aria-label="离座观战" disabled={!connected}
                 onClick={() => send('room:seat', { seatId: null })}><Eye size={17} /></button>}
               {member && (!self || active) && <i title={member.online ? '在线' : '离线'} className={'presence' + (member.online ? ' online' : '')} />}
@@ -46,6 +48,11 @@ function Players({ room, connected, send }) {
           </div>
         )}
       </div>
+      {room.game === 'gomoku' && room.hostId === room.selfId && !active &&
+        !room.members.some(member => member.bot) && room.seats.some(seat => !seat.playerId) &&
+        <button className="button button-small bot-add-button" disabled={!connected} onClick={onAddBot}>
+          <Bot size={15} /> 添加机器人
+        </button>}
     </section>
   );
 }
@@ -116,6 +123,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
   const [inviting, setInviting] = useState(false);
+  const [botDialog, setBotDialog] = useState(false);
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
 
@@ -158,7 +166,8 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
               : <p>等待房主切换游戏。</p>}
           </section>}
         <aside className="room-side">
-          <Players {...{ room, connected, send }} />
+          <Players {...{ room, connected, send }} onAddBot={() => setBotDialog(true)}
+            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
           <RoomChat {...{ room, connected, send }} />
           <VoicePanel {...{ room, connected, iceServers, notify }} />
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
@@ -177,6 +186,17 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
         </div>
       </Dialog>}
       {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
+      {botDialog && <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(false)}>
+        <p className="dialog-description">机器人会自动入座并按选择的难度落子。</p>
+        <div className="bot-picker">
+          {[['easy', '休闲', '优先落子和防守，适合熟悉玩法。'], ['standard', '标准', '平衡进攻和防守。'], ['hard', '挑战', '更重视连续进攻和关键点。']].map(([difficulty, label, detail]) =>
+            <button key={difficulty} type="button" onClick={async () => {
+              if (await send('room:bot', { difficulty })) setBotDialog(false);
+            }}>
+              <strong>小落 · {label}</strong><span>{detail}</span>
+            </button>)}
+        </div>
+      </Dialog>}
     </main>
   );
 }
