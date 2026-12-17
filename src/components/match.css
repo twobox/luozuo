@@ -25,8 +25,8 @@
 .match-side { display: block; margin-top: 3px; line-height: 1.15; white-space: nowrap; }
 .match-turn { color: var(--pine-dark); font-weight: 750; background: #dceadd; padding: 3px 5px; border-radius: 5px; }
 .game-sound { flex-shrink: 0; padding: 0 8px; gap: 5px; color: var(--muted); }
-.game-sound[aria-pressed="true"] { color: var(--pine-dark); background: var(--subtle); }
-.game-sound[aria-pressed="true"]:hover { background: #dfe8dc; }
+.game-sound[aria-pressed="true"] { color: var(--pine-dark); background: transparent; }
+.game-sound:hover:not(:disabled), .game-sound[aria-pressed="true"]:hover { background: transparent; color: var(--pine-dark); }
 @media (max-width: 740px) {
   .play-status { padding: 5px 8px; gap: 7px; min-height: 48px; }
   .play-status-icon { width: 28px; height: 28px; }

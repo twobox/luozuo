@@ -11,6 +11,7 @@ import { Board } from './Board.jsx';
 import { MoveRecord, XiangqiHelp } from './Dialogs.jsx';
 import { legalTargets, openingBoard, sideLabels, sideOf } from './board.js';
 import { canUndo } from './rules.js';
+import { xiangqiActionNotes } from './sounds.js';
 import './xiangqi.css';
 
 const opening = openingBoard();
@@ -76,7 +77,8 @@ export function XiangqiView({ room, connected, send, confirm, invite }) {
   const selected = enabled && selection?.id === state.id && selection.version === state.version ? selection.index : null;
   const targets = selected === null ? emptyTargets : legalTargets(board, side, selected);
   const flipped = orientation && orientation.seat === side ? orientation.flipped : side === 'black';
-  const sound = useGameSound({ match, connected, myTurn: Boolean(turn && turn === side), selfId: room.selfId });
+  const sound = useGameSound({ match, connected, myTurn: Boolean(turn && turn === side), selfId: room.selfId,
+    actionNotes: xiangqiActionNotes });
   const [Icon, status, detail] = matchStatus({
     match, host, canStart, myTurn, side, selfId: room.selfId,
   });
