@@ -24,6 +24,14 @@ function makeSeats(game, settings = {}) {
   return source.map(seat => ({ ...seat, playerId: null }));
 }
 
+function defaultSettings(game) {
+  return game === 'guess-number' ? { players: 2, min: 1, max: 100 } : {};
+}
+
+function roomSettings(game, settings = {}) {
+  return { ...defaultSettings(game), ...settings };
+}
+
 export function installRooms(io, iceServers, roomGrant, timings = {}) {
   const reconnectWindow = timings.reconnectWindow ?? defaultReconnectWindow;
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
@@ -109,6 +117,10 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
 
   function scheduleBot(room) {
     if (!active(room) || !allSeatedOnline(room)) {
+      stopBot(room);
+      return;
+    }
+    if (room.game === 'guess-number' && !room.match.state.lastSeat) {
       stopBot(room);
       return;
     }
@@ -273,10 +285,10 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     return associate(socket, room, member);
   }
 
-  function addBot(room, member, difficulty) {
+  function addBot(room, member, difficulty, seatId) {
     const botRules = botByGame.get(room.game);
     if (!botRules) throw new Error('这个游戏暂不支持机器人');
-    const seat = room.seats.find(item => !item.playerId);
+    const seat = room.seats.find(item => item.id === seatId && !item.playerId) ?? room.seats.find(item => !item.playerId);
     if (!seat) throw new Error('没有空座位');
     const bot = botRules.createBot(room.game, difficulty);
     room.members.set(bot.id, bot);
@@ -428,14 +440,13 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         players: Math.max(2, Math.min(8, Number(players) || 2)),
         min: Math.max(1, Math.min(999_999, Number(min) || 1)),
         max: Math.max(2, Math.min(1_000_000, Number(max) || 100)),
-      } : {};
+      } : defaultSettings(game);
       if (game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const room = {
         code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
-        inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(), seats: makeSeats(game),
+        inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(), seats: makeSeats(game, settings),
         settings, match: null, messages: [], emptySince: null, savedSeats: new Map(),
       };
-      room.seats = makeSeats(game, settings);
       rooms.set(code, room);
       return addMember(socket, room, validName, false);
     });
@@ -481,7 +492,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       if (room.seats.length) room.savedSeats.set(room.game, room.seats);
       room.game = game;
       room.match = null;
-      room.seats = makeSeats(game);
+      room.settings = roomSettings(game, room.settings);
+      room.seats = makeSeats(game, room.settings);
       const previousSeats = room.savedSeats.get(game);
       if (previousSeats) {
         for (const seat of room.seats) {
@@ -508,12 +520,31 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       publish(room);
     });
 
-    inRoom('room:bot', (room, member, { action = 'add', botId, difficulty }) => {
+    inRoom('room:settings', (room, member, payload) => {
+      requireHost(room, member);
+      if (active(room)) throw new Error('这局结束后才能修改房间设置');
+      if (room.game !== 'guess-number') throw new Error('当前游戏没有可调整的设置');
+      const settings = {
+        players: Math.max(2, Math.min(8, Number(payload.players) || room.settings.players)),
+        min: Math.max(1, Math.min(999_999, Number(payload.min) || room.settings.min)),
+        max: Math.max(2, Math.min(1_000_000, Number(payload.max) || room.settings.max)),
+      };
+      if (settings.max <= settings.min) throw new Error('最大值必须大于最小值');
+      const occupied = room.seats.slice(settings.players).filter(seat => seat.playerId);
+      if (occupied.length) throw new Error('请先移除超出人数的玩家或机器人');
+      const previous = new Map(room.seats.map(seat => [seat.id, seat.playerId]));
+      room.settings = settings;
+      room.seats = makeSeats(room.game, settings);
+      for (const seat of room.seats) seat.playerId = previous.get(seat.id) ?? null;
+      publish(room);
+    });
+
+    inRoom('room:bot', (room, member, { action = 'add', botId, difficulty, seatId }) => {
       requireHost(room, member);
       if (active(room)) throw new Error('这局结束后才能管理机器人');
       if (action === 'remove') return removeBot(room, member, botId);
       if (!botByGame.has(room.game)) throw new Error('当前游戏暂不支持机器人');
-      return addBot(room, member, difficulty);
+      return addBot(room, member, difficulty, seatId);
     });
 
     inRoom('match:start', (room, member) => {

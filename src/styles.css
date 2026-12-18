@@ -350,6 +350,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .side-heading > span, .voice-panel div > span { font-size: 12px; color: var(--muted); }
 .seats { padding: 4px 10px; }
 .seat-row { display: flex; align-items: center; gap: 9px; padding: 8px 3px; min-height: 54px; }
+.seat-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
 .seat-row + .seat-row { border-top: 1px solid #efefe8; }
 .seat-marker { display: block; width: 25px; flex: none; margin: 0 2px; }
 .seat-name { min-width: 0; flex: 1; }

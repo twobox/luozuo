@@ -267,3 +267,27 @@ test('猜数字和扫雷都支持房主添加机器人并自动行动', async ()
     await env.cleanup();
   }
 });
+
+test('猜数字机器人等待真人先猜，不会在开局后自动生成记录', async () => {
+  const env = await startRuntime({ sweepInterval: 20 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    const updates = [];
+    client.on('room:update', room => { if (room.match) updates.push(room); });
+    const created = await client.timeout(1500).emitWithAck('room:create', { name: '房主', game: 'guess-number' });
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'standard', seatId: 'seat2' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
+    await delay(700);
+    assert.equal(updates.at(-1).match.state.guesses.length, 0);
+    assert.equal((await client.timeout(1500).emitWithAck('match:play', {
+      type: 'guess', value: 50, id: updates.at(-1).match.state.id,
+      version: updates.at(-1).match.state.version, turnId: updates.at(-1).match.clock.id,
+    })).ok, true);
+    await delay(700);
+    assert.equal(updates.at(-1).match.state.guesses.length, 2);
+    assert.equal(created.room.settings.min, 1);
+  } finally {
+    await env.cleanup();
+  }
+});

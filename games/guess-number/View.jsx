@@ -38,7 +38,9 @@ export function GuessNumberView({ room, connected, send, confirm }) {
   }
 
   let status = canStart ? (host ? '玩家已就绪' : '等待房主开局') : '等待玩家入座';
-  let detail = '轮流猜一个 1 到 100 的整数，猜中目标即可获胜。';
+  const configuredMin = room.settings?.min ?? 1;
+  const configuredMax = room.settings?.max ?? 100;
+  let detail = `多人抢答 ${configuredMin} 到 ${configuredMax} 的整数，猜中目标即可获胜。`;
   let Icon = Users;
   if (result) {
     const summary = describeMatchResult(match, room.selfId, reason => resultDetails[reason] ?? '本局结束');
@@ -61,7 +63,7 @@ export function GuessNumberView({ room, connected, send, confirm }) {
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={active ? state.turn : null} />
       <div className="number-content">
-        <div className="number-range"><span>当前范围</span><strong>{state ? state.min + ' – ' + state.max : '1 – 100'}</strong></div>
+        <div className="number-range"><span>当前范围</span><strong>{state ? state.min + ' – ' + state.max : configuredMin + ' – ' + configuredMax}</strong></div>
         {active && ownSeat && myTurn && <form className="number-form" onSubmit={submit}>
           <label htmlFor="guess-value">输入你的猜测</label>
           <div><input id="guess-value" type="number" min={state.min} max={state.max} value={value}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle,
+  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle, Settings2,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { categories, defaultGame, gameById, games, reactions } from '../../shared/games.js';
@@ -28,8 +28,12 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
                 <span>{seat.label} · {seat.detail}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{member && !member.online ? ' · 已离线' : ''}</span>
               </div>
-              {!member && !active && <button className="button button-small" disabled={!connected}
-                onClick={() => send('room:seat', { seatId: seat.id })}><UserRoundPlus size={14} /> 入座</button>}
+              {!member && !active && <div className="seat-actions">
+                <button className="button button-small" disabled={!connected}
+                  onClick={() => send('room:seat', { seatId: seat.id })}><UserRoundPlus size={14} /> 入座</button>
+                {room.hostId === room.selfId && ['gomoku', 'guess-number', 'minesweeper'].includes(room.game) &&
+                  <button className="button button-small" disabled={!connected} onClick={() => onAddBot(seat.id)}><Bot size={14} /> 机器人</button>}
+              </div>}
               {member?.bot && !active && room.hostId === room.selfId && <button className="button button-small" disabled={!connected}
                 onClick={() => onRemoveBot(member.id)}>移除</button>}
               {self && !active && <button className="icon-button" title="离座观战" aria-label="离座观战" disabled={!connected}
@@ -50,7 +54,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
       </div>
       {['gomoku', 'guess-number', 'minesweeper'].includes(room.game) && room.hostId === room.selfId && !active &&
         room.seats.some(seat => !seat.playerId) &&
-        <button className="button button-small bot-add-button" disabled={!connected} onClick={onAddBot}>
+        <button className="button button-small bot-add-button" disabled={!connected} onClick={() => onAddBot(null)}>
           <Bot size={15} /> 添加机器人
         </button>}
     </section>
@@ -123,7 +127,8 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
   const [inviting, setInviting] = useState(false);
-  const [botDialog, setBotDialog] = useState(false);
+  const [botDialog, setBotDialog] = useState(null);
+  const [settingsDialog, setSettingsDialog] = useState(false);
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
 
@@ -151,6 +156,8 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
+          {host && room.game === 'guess-number' && <button className="button button-outline settings-button" disabled={active || !connected}
+            aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
           <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
         </div>
       </div>
@@ -166,7 +173,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
               : <p>等待房主切换游戏。</p>}
           </section>}
         <aside className="room-side">
-          <Players {...{ room, connected, send }} onAddBot={() => setBotDialog(true)}
+          <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
           <RoomChat {...{ room, connected, send }} />
           <VoicePanel {...{ room, connected, iceServers, notify }} />
@@ -186,17 +193,41 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
         </div>
       </Dialog>}
       {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
-      {botDialog && <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(false)}>
+      {botDialog && <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
         <p className="dialog-description">机器人会自动入座并按选择的难度行动。</p>
         <div className="bot-picker">
           {[['easy', '休闲', '优先落子和防守，适合熟悉玩法。'], ['standard', '标准', '平衡进攻和防守。'], ['hard', '挑战', '更重视连续进攻和关键点。']].map(([difficulty, label, detail]) =>
             <button key={difficulty} type="button" onClick={async () => {
-              if (await send('room:bot', { difficulty })) setBotDialog(false);
+              if (await send('room:bot', { difficulty, seatId: botDialog.seatId })) setBotDialog(null);
             }}>
               <strong>小落 · {label}</strong><span>{detail}</span>
             </button>)}
         </div>
       </Dialog>}
+      {settingsDialog && <GuessSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />}
     </main>
   );
+}
+
+function GuessSettingsDialog({ room, send, onClose }) {
+  const [players, setPlayers] = useState(room.settings?.players ?? room.seats.length);
+  const [min, setMin] = useState(room.settings?.min ?? 1);
+  const [max, setMax] = useState(room.settings?.max ?? 100);
+  const [pending, setPending] = useState(false);
+  async function save(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    try { if (await send('room:settings', { players, min, max })) onClose(); }
+    finally { setPending(false); }
+  }
+  return <Dialog title="猜数字设置" icon={Settings2} onClose={onClose}>
+    <p className="dialog-description">开局前可以调整人数和数字范围，当前对局结束后也能修改。</p>
+    <form className="entry-form" onSubmit={save}>
+      <label className="field">参与人数<select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{value} 人</option>)}</select></label>
+      <div className="settings-range"><label className="field">最小值<input type="number" min="1" max="999999" value={min} onChange={event => setMin(Number(event.target.value))} /></label>
+        <label className="field">最大值<input type="number" min="2" max="1000000" value={max} onChange={event => setMax(Number(event.target.value))} /></label></div>
+      <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
+    </form>
+  </Dialog>;
 }
