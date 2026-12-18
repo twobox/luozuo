@@ -59,6 +59,8 @@ docker compose up -d --wait
 
 ## 开发新游戏
 
+通用的房间、对局、超时、机器人、断线和界面约定见 [`docs/game-development.md`](docs/game-development.md)。
+
 | 位置 | 职责 |
 |---|---|
 | `shared/games.js` | 游戏名称、分类、人数、封面和开放状态 |
