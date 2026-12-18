@@ -1,0 +1,33 @@
+.number-content, .mine-content { padding: 18px; }
+.number-range { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #f7f8f1; color: var(--muted); }
+.number-range strong { color: var(--pine-dark); font-size: 24px; letter-spacing: -.04em; }
+.number-form { display: grid; gap: 8px; margin-top: 20px; }
+.number-form label { color: var(--muted); font-size: 13px; font-weight: 650; }
+.number-form > div { display: flex; gap: 8px; }
+.number-form input { min-width: 0; flex: 1; border: 1px solid #daded4; border-radius: 10px; padding: 0 13px; min-height: 45px; color: var(--ink); background: var(--white); }
+.number-start { margin: 18px auto 0; }
+.number-observing { color: var(--muted); text-align: center; margin: 18px 0; font-size: 13px; }
+.guess-history { list-style: none; display: grid; gap: 7px; padding: 0; margin: 20px 0 0; max-height: 245px; overflow: auto; }
+.guess-history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 9px; background: #f5f5ef; color: var(--muted); font-size: 13px; }
+.guess-history li.own { background: #eaf1e6; color: var(--pine-dark); }
+.guess-history strong { color: var(--ink); }
+.guess-hint { flex: none; font-size: 12px; font-weight: 700; }
+.guess-hint.higher { color: #9a6a2b; }
+.guess-hint.lower { color: #596e9a; }
+.guess-hint.correct { color: var(--pine-dark); }
+.mine-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 13px; color: var(--muted); font-size: 13px; }
+.mine-score span:last-child { text-align: right; }
+.mine-score b { color: var(--pine-dark); font-size: 19px; }
+.mine-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; width: min(100%, 520px); margin: auto; padding: 7px; border-radius: 12px; background: #dce5d8; }
+.mine-cell { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border: 1px solid #c0cfbe; border-radius: 6px; background: #f8fbf2; color: var(--pine-dark); font-size: clamp(12px, 3vw, 19px); font-weight: 800; touch-action: manipulation; }
+.mine-cell:not(:disabled):hover { background: #eaf1e6; border-color: #8bad91; }
+.mine-cell.revealed { background: #eef0e8; border-color: #d4d8ce; cursor: default; }
+.mine-cell.exploded { color: #a03f32; background: #f1dcd5; border-color: #d4a69a; }
+.number-invite { display: flex; margin: 16px auto 0; }
+@media (max-width: 740px) {
+  .number-content, .mine-content { padding: 12px 8px 16px; }
+  .number-range { padding: 11px 12px; }
+  .number-range strong { font-size: 21px; }
+  .mine-board { gap: 3px; padding: 5px; }
+  .mine-cell { border-radius: 4px; }
+}

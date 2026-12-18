@@ -18,8 +18,8 @@ const entries = [
   ['fengxin-mahjong', '奉新麻将', 'mahjong', '4 人', '江西奉新的本地麻将玩法。', 'mahjong'],
   ['undercover', '谁是卧底', 'party', '4–10 人', '轮流描述词语，投票找出卧底。', 'party'],
   ['werewolf', '狼人杀', 'party', '6–12 人', '白天发言，夜晚行动，找出隐藏的狼人。', 'party'],
-  ['minesweeper', '扫雷对战', 'casual', '2 人', '根据数字排雷，比一比判断和速度。', 'ludo'],
-  ['guess-number', '猜数字', 'casual', '2–8 人', '根据每轮提示缩小范围，猜中目标数字。', 'draw'],
+  ['minesweeper', '扫雷对战', 'casual', '2 人', '轮流揭开方格，安全区域和得分决定胜负。', 'ludo', true],
+  ['guess-number', '猜数字', 'casual', '2 人', '轮流猜一个 1 到 100 的数字，猜中目标即可获胜。', 'draw', true],
 ];
 
 export const games = entries.map(([id, name, category, players, description, art, available = false]) => ({
