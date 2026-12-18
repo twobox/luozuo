@@ -473,3 +473,20 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: .001s !important; }
 }
+
+/* Keep the dark palette after the component defaults so shared surfaces do not
+   revert to light colors when the later rules are loaded. */
+@media (prefers-color-scheme: dark) {
+  .site-header { background: #1b211d; }
+  .logo { color: var(--ink); }
+  .button-outline, .filter, .field input, .field select, .chat-form input {
+    background: #202822; color: var(--ink); border-color: #46564c;
+  }
+  .hero, .hero-copy { background: #222b25; border-color: var(--line); }
+  .hero-badge { color: #c7e4d0; background: #294235; border-color: #416752; }
+  .filter-active, .filter-active:hover { background: #294235; color: #bcefd4; border-color: #416752; }
+  .button-outline:hover:not(:disabled), .filter:hover { background: #2b3830; border-color: #597262; }
+  .reconnect { background: #3d3424; border-color: #806e45; color: #f0d9a1; }
+  .room-label b { border-color: #46564c; }
+  .seat-row + .seat-row, .observers { border-color: #334039; }
+}

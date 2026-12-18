@@ -253,12 +253,21 @@ test('猜数字和扫雷都支持房主添加机器人并自动行动', async ()
     const cookie = await env.loginCookie();
     for (const game of ['guess-number', 'minesweeper']) {
       const client = await env.connectClient(cookie);
+      const updates = [];
+      client.on('room:update', room => { if (room.match) updates.push(room); });
       const created = await client.timeout(1500).emitWithAck('room:create', { name: '房主', game });
       assert.equal(created.ok, true);
       const added = await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'hard' });
       assert.equal(added.ok, true);
+      if (game === 'guess-number') {
+        const occupiedSeat = await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'seat2' });
+        assert.match(occupiedSeat.error, /座位暂不可用/);
+      }
       const started = await client.timeout(1500).emitWithAck('match:start', {});
       assert.equal(started.ok, true);
+      await delay(1200);
+      assert.equal(updates.at(-1).match.clock, undefined);
+      if (game === 'minesweeper') assert.equal(updates.at(-1).match.state.moves, 0);
       const snapshot = await client.timeout(1500).emitWithAck('room:check', { code: created.room.code });
       assert.equal(snapshot.exists, true);
       client.disconnect();
@@ -278,11 +287,12 @@ test('猜数字机器人等待真人先猜，不会在开局后自动生成记�
     const created = await client.timeout(1500).emitWithAck('room:create', { name: '房主', game: 'guess-number' });
     assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'standard', seatId: 'seat2' })).ok, true);
     assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
-    await delay(700);
+    await delay(1200);
     assert.equal(updates.at(-1).match.state.guesses.length, 0);
+    assert.equal(updates.at(-1).match.clock, undefined);
     assert.equal((await client.timeout(1500).emitWithAck('match:play', {
       type: 'guess', value: 50, id: updates.at(-1).match.state.id,
-      version: updates.at(-1).match.state.version, turnId: updates.at(-1).match.clock.id,
+      version: updates.at(-1).match.state.version,
     })).ok, true);
     await delay(700);
     assert.equal(updates.at(-1).match.state.guesses.length, 2);

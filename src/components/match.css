@@ -41,3 +41,13 @@
   .match-turn { padding-inline: 4px; }
   .game-sound { min-height: 44px; }
 }
+
+@media (prefers-color-scheme: dark) {
+  .play-status { border-color: #334039; }
+  .play-status.my-turn { background: #213c2d; }
+  .play-status-icon { background: #294235; color: #9ee5c2; }
+  .play-status > div > span { color: #a8bbb0; }
+  .match-players { background: #202922; }
+  .match-player.taking-turn { background: #294235; border-color: #597262; }
+  .match-turn { color: #bcefd4; background: #315541; }
+}

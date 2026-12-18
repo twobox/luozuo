@@ -43,7 +43,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   function view(room, member) {
     const match = room.match;
     const rules = rulesByGame.get(room.game);
-    const seat = rules?.seats[match?.players.indexOf(member.id)];
+    const seat = room.seats.find(item => item.playerId === member.id);
     const clock = match?.clock;
     return {
       code: room.code, title: room.title, game: room.game, settings: room.settings, hostId: room.hostId, seats: room.seats,
@@ -288,8 +288,11 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   function addBot(room, member, difficulty, seatId) {
     const botRules = botByGame.get(room.game);
     if (!botRules) throw new Error('这个游戏暂不支持机器人');
-    const seat = room.seats.find(item => item.id === seatId && !item.playerId) ?? room.seats.find(item => !item.playerId);
+    const seat = seatId === null || seatId === undefined
+      ? room.seats.find(item => !item.playerId)
+      : room.seats.find(item => item.id === seatId);
     if (!seat) throw new Error('没有空座位');
+    if (seat.playerId) throw new Error('这个座位暂不可用');
     const bot = botRules.createBot(room.game, difficulty);
     room.members.set(bot.id, bot);
     seat.playerId = bot.id;

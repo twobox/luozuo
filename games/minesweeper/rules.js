@@ -97,15 +97,6 @@ export function play(state, seat, action) {
   return { ...next, state: { ...next.state, version: state.version + 1 } };
 }
 
-export function turnLimit() {
-  return 20_000;
-}
-
-export function onTimeout(state) {
-  const index = state.board.findIndex(cell => !cell.revealed);
-  return play(state, state.turn, { id: state.id, version: state.version, type: 'reveal', index });
-}
-
 export function forfeit(_state, seat) {
   return { winner: seat === 'red' ? 'blue' : 'red', reason: 'forfeit' };
 }
