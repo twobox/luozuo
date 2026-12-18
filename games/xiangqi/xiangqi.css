@@ -225,3 +225,22 @@
   }
   .xiangqi-toolbar .icon-button svg { width: 17px; height: 17px; }
 }
+@media (prefers-color-scheme: dark) {
+  .xiangqi-stage { background: radial-gradient(ellipse at 50% 24%, #203b31, #14251e 78%); }
+  .xiangqi-frame { border-color: #a88656; background: repeating-linear-gradient(3deg, #2b241900 0 9px, #0d0a0618 10px, #fff0cc0c 13px, #2b241900 19px), linear-gradient(147deg, #765b37, #604727 60%, #4a3722); box-shadow: inset 0 0 0 2px #fff0c526, 0 4px #2b2117, 0 8px 20px #000b; }
+  .xiangqi-coordinates { color: #e6c995; }
+  .xiangqi-lines { color: #d1ae76; }
+  .xiangqi-river { color: #f0c98c; }
+  .xiangqi-point { color: #d7b47c; }
+  .xiangqi-point:focus-visible { outline-color: #9de6bf; }
+  .xiangqi-point.recent::before { border-color: #e3b866; background: #f5c76636; }
+  .xiangqi-piece, .seat-marker.inscribed { --piece-ink: #182019; border-color: #c99c58; background: radial-gradient(circle at 35% 22%, #fff1c5, #d8b878 74%, #a47b40); }
+  .xiangqi-piece.red, .seat-marker.inscribed.red { --piece-ink: #a92331; }
+  .xiangqi-piece { box-shadow: inset 0 0 0 1px #fff0b67d, 0 1px #6b4826, 0 2px 3px #0009; }
+  .xiangqi-point.checked .xiangqi-piece { color: #ff7481; background: #6c302e; outline-color: #ff8b8b; }
+  .xiangqi-point.selected .xiangqi-piece, .xiangqi-target.capture { outline-color: #8de0b2; }
+  .xiangqi-target { background: #8ee2b2; }
+  .xiangqi-toolbar { border-top-color: #466154; }
+  .xiangqi-help dt span { background: #4d3c2c; color: #ff9b91; }
+  .xiangqi-record strong.red { color: #ff8b91; }
+}

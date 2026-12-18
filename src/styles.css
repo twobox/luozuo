@@ -32,6 +32,26 @@
   --white: #fffefa;
   --radius: 19px;
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #e9f1eb; --muted: #a8bbb0; --pine: #8ed3b2; --pine-dark: #9ee5c2;
+    --subtle: #27332d; --line: #3b4941; --white: #1d231f;
+    background: #171b18; color: var(--ink);
+  }
+  body { background: #171b18; }
+  .site-header { background: #1b211d; }
+  .button-outline, .filter, .field input, .field select, .chat-form input { background: #202822; color: var(--ink); border-color: #46564c; }
+  .button-primary { background: #2b7657; border-color: #2b7657; }
+  .game-card, .play-panel, .side-panel, .dialog, .access-card { background: var(--white); border-color: var(--line); }
+  .hero, .hero-copy { background: #222b25; border-color: var(--line); }
+  .filter-active, .filter-active:hover, .button-small, .chat-send { background: #294235; color: #bcefd4; border-color: #416752; }
+  .match-players { background: #202922; }
+  .match-player, .observer { background: #253029; border-color: #405047; }
+  .play-status.my-turn { background: #213c2d; }
+  .message-text { background: #2a332e; }
+  .chat-message.own .message-text { background: #28503b; }
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 300px; }
@@ -291,6 +311,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .entry-nickname strong { display: block; overflow-wrap: anywhere; }
 .field { font-size: 14px; font-weight: 700; display: grid; gap: 6px; margin-bottom: 13px; }
 .field input, .chat-form input { min-width: 0; width: 100%; border: 1px solid #dce0d6; background: #fbfaf5; border-radius: 9px; color: var(--ink); font-size: 16px; font-weight: 500; }
+.field select { min-width: 0; width: 100%; border: 1px solid #dce0d6; background: #fbfaf5; border-radius: 9px; color: var(--ink); font-size: 16px; min-height: 45px; padding: 0 10px; }
+.game-settings { display: grid; gap: 10px; margin-top: 3px; }
+.settings-range { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .field input { min-height: 45px; padding: 0 10px; }
 .field input:read-only { color: var(--muted); }
 .access-recent { margin-top: 16px; }

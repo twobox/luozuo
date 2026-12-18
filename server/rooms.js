@@ -18,8 +18,10 @@ function nickname(value) {
   return name;
 }
 
-function makeSeats(game) {
-  return (rulesByGame.get(game)?.seats ?? []).map(seat => ({ ...seat, playerId: null }));
+function makeSeats(game, settings = {}) {
+    const rules = rulesByGame.get(game);
+    const source = game === 'guess-number' ? rules.createSeats(settings.players) : rules?.seats ?? [];
+  return source.map(seat => ({ ...seat, playerId: null }));
 }
 
 export function installRooms(io, iceServers, roomGrant, timings = {}) {
@@ -36,7 +38,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     const seat = rules?.seats[match?.players.indexOf(member.id)];
     const clock = match?.clock;
     return {
-      code: room.code, title: room.title, game: room.game, hostId: room.hostId, seats: room.seats,
+      code: room.code, title: room.title, game: room.game, settings: room.settings, hostId: room.hostId, seats: room.seats,
       members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName }) => ({
         id, name, online: Boolean(socketId) || Boolean(bot), voice, bot: Boolean(bot), botDifficultyName,
       })),
@@ -110,7 +112,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       stopBot(room);
       return;
     }
-    const seat = room.seats.find(item => item.id === room.match.state.turn);
+    const seat = room.match.state.turn ? room.seats.find(item => item.id === room.match.state.turn) :
+      room.seats.find(item => room.members.get(item.playerId)?.bot && room.match.state.lastSeat !== item.id);
     const member = seat && room.members.get(seat.playerId);
     const botRules = botByGame.get(room.game);
     const offer = room.match.state.offer;
@@ -133,6 +136,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
           difficulty: room.members.get(responder.playerId).botDifficulty,
           view: playerView,
         });
+        action.turnId = room.match.clock?.id;
         advanceMatch(room, rules.play(room.match.state, responder.id, action));
       }, 650);
       room.botTimer.unref();
@@ -142,7 +146,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     if (!member?.bot || !botRules) return;
     room.botTimer = setTimeout(async () => {
       room.botTimer = null;
-      if (!active(room) || !allSeatedOnline(room) || room.match.state.offer || room.match.state.turn !== seat.id) return;
+      if (!active(room) || !allSeatedOnline(room) || room.match.state.offer ||
+          (room.match.state.turn !== seat.id && room.match.state.lastSeat === seat.id)) return;
       room.botThinking = true;
       try {
         const rules = rulesByGame.get(room.game);
@@ -150,7 +155,9 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         const action = await botRules.chooseBotAction({
           game: room.game, seat: seat.id, difficulty: member.botDifficulty, view: playerView,
         });
-        if (active(room) && allSeatedOnline(room) && !room.match.state.offer && room.match.state.turn === seat.id) {
+        action.turnId = room.match.clock?.id;
+        if (active(room) && allSeatedOnline(room) && !room.match.state.offer &&
+            (room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id)) {
           advanceMatch(room, rulesByGame.get(room.game).play(room.match.state, seat.id, action));
         }
       } finally {
@@ -269,7 +276,6 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   function addBot(room, member, difficulty) {
     const botRules = botByGame.get(room.game);
     if (!botRules) throw new Error('这个游戏暂不支持机器人');
-    if (room.seats.some(seat => room.members.get(seat.playerId)?.bot)) throw new Error('房间里已经有机器人');
     const seat = room.seats.find(item => !item.playerId);
     if (!seat) throw new Error('没有空座位');
     const bot = botRules.createBot(room.game, difficulty);
@@ -408,7 +414,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       };
     });
 
-    listen('room:create', ({ name, game = defaultGame.id, inviteOnly }) => {
+    listen('room:create', ({ name, game = defaultGame.id, inviteOnly, players, min, max }) => {
       if (access.room) throw new Error('请验证访问口令后创建房间');
       if (socket.data.membership) throw new Error('请先退出当前房间');
       if (!rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
@@ -418,11 +424,18 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       do {
         code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
       } while (rooms.has(code));
+      const settings = game === 'guess-number' ? {
+        players: Math.max(2, Math.min(8, Number(players) || 2)),
+        min: Math.max(1, Math.min(999_999, Number(min) || 1)),
+        max: Math.max(2, Math.min(1_000_000, Number(max) || 100)),
+      } : {};
+      if (game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const room = {
         code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
         inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(), seats: makeSeats(game),
-        match: null, messages: [], emptySince: null, savedSeats: new Map(),
+        settings, match: null, messages: [], emptySince: null, savedSeats: new Map(),
       };
+      room.seats = makeSeats(game, settings);
       rooms.set(code, room);
       return addMember(socket, room, validName, false);
     });
@@ -511,7 +524,10 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       if (!allSeatedOnline(room)) throw new Error('等玩家入座并上线后再开局');
       const currentPlayers = room.seats.map(seat => seat.playerId);
       const players = rules.rematchPlayers?.(room.match?.players, currentPlayers) ?? currentPlayers;
-      room.match = { state: rules.createState(), result: null, players };
+      const stateOptions = room.game === 'guess-number' ? {
+        seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
+      } : undefined;
+      room.match = { state: rules.createState(stateOptions), result: null, players };
       room.seats.forEach((seat, index) => { seat.playerId = players[index]; });
       publish(room);
     });

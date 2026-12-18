@@ -16,7 +16,8 @@ test('猜数字会缩小范围并在猜中时结束', () => {
 
 test('猜数字拒绝越界、抢回合和过期版本', () => {
   const state = { ...createState(), target: 50 };
-  assert.throws(() => play(state, 'seat2', { id: state.id, version: state.version, type: 'guess', value: 50 }), /还没轮到/);
+  const first = play(state, 'seat1', { id: state.id, version: state.version, type: 'guess', value: 40 });
+  assert.throws(() => play(first.state, 'seat1', { id: state.id, version: first.state.version, type: 'guess', value: 50 }), /等待其他玩家/);
   assert.throws(() => play(state, 'seat1', { id: state.id, version: state.version, type: 'guess', value: 101 }), /当前范围/);
   assert.throws(() => play(state, 'seat1', { id: state.id, version: 3, type: 'guess', value: 50 }), /棋局已更新/);
 });

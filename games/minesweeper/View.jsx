@@ -22,7 +22,7 @@ export function MinesweeperView({ room, connected, send, confirm, invite }) {
   async function reveal(index) {
     if (pending || !state || !myTurn) return;
     setPending(true);
-    try { await send('match:play', { type: 'reveal', index, id: state.id, version: state.version }); }
+    try { await send('match:play', { type: 'reveal', index, id: state.id, version: state.version, turnId: match.clock?.id }); }
     finally { setPending(false); }
   }
 

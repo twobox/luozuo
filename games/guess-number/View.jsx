@@ -22,7 +22,7 @@ export function GuessNumberView({ room, connected, send, confirm }) {
   const host = room.hostId === room.selfId;
   const active = Boolean(match && !match.result);
   const canStart = room.seats.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
-  const myTurn = active && ownSeat?.id === state.turn;
+  const myTurn = active && ownSeat && state.lastSeat !== ownSeat.id;
   const [value, setValue] = useState('');
   const [pending, setPending] = useState(false);
   const result = match?.result;
@@ -32,7 +32,7 @@ export function GuessNumberView({ room, connected, send, confirm }) {
     if (pending || !state || !myTurn) return;
     setPending(true);
     try {
-      const ok = await send('match:play', { type: 'guess', value: Number(value), id: state.id, version: state.version });
+      const ok = await send('match:play', { type: 'guess', value: Number(value), id: state.id, version: state.version, turnId: match.clock?.id });
       if (ok) setValue('');
     } finally { setPending(false); }
   }
@@ -46,8 +46,8 @@ export function GuessNumberView({ room, connected, send, confirm }) {
     detail = summary.detail + ' · 目标数字 ' + result.target;
     Icon = summary.outcome === 'win' ? Trophy : Flag;
   } else if (active) {
-    status = match.paused ? '等待玩家重连' : myTurn ? '轮到你猜' : '等待对手猜';
-    detail = match.paused ? '棋局已暂停，玩家回来后继续。' : `当前范围 ${state.min}–${state.max}`;
+    status = match.paused ? '等待玩家重连' : myTurn ? '可以抢答' : '等待其他玩家先猜';
+    detail = match.paused ? '棋局已暂停，玩家回来后继续。' : `当前范围 ${state.min}–${state.max} · 不能连续猜两次`;
     Icon = Clock3;
   }
 

@@ -10,6 +10,9 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [code, setCode] = useState(fixedCode ?? '');
   const [observe, setObserve] = useState(initialObserve ?? false);
   const [inviteOnly, setInviteOnly] = useState(false);
+  const [players, setPlayers] = useState(2);
+  const [min, setMin] = useState(1);
+  const [max, setMax] = useState(100);
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
   const showNameInput = !initialName || changingName;
@@ -28,7 +31,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
       return;
     }
     setLocalError('');
-    submit({ name: name.trim(), code: normalized, observe, inviteOnly, game: game?.id });
+    submit({ name: name.trim(), code: normalized, observe, inviteOnly, game: game?.id, players, min, max });
   }
 
   return (
@@ -54,6 +57,13 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
         )}
         {create ? <label className="observe-option"><input type="checkbox" checked={inviteOnly} onChange={event => setInviteOnly(event.target.checked)} /><KeyRound size={17} /> 仅邀请</label>
           : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
+        {create && game?.id === 'guess-number' && <div className="game-settings">
+          <label className="field">参与人数
+            <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{value} 人</option>)}</select>
+          </label>
+          <div className="settings-range"><label className="field">最小值<input type="number" min="1" max="999999" value={min} onChange={event => setMin(Number(event.target.value))} /></label>
+            <label className="field">最大值<input type="number" min="2" max="1000000" value={max} onChange={event => setMax(Number(event.target.value))} /></label></div>
+        </div>}
         {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
         <button className="button button-primary form-button" disabled={pending || !connected}>
           {pending || !connected ? '正在连接…' : create ? '创建房间' : '加入房间'} <ArrowRight size={17} />

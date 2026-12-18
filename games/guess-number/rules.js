@@ -1,40 +1,39 @@
 import { randomInt } from 'node:crypto';
 
-export const seats = Array.from({ length: 2 }, (_, index) => ({
+export const createSeats = (count = 2) => Array.from({ length: count }, (_, index) => ({
   id: 'seat' + (index + 1), label: (index + 1) + '号位', detail: '轮流猜数',
 }));
+export const seats = createSeats();
 
-const seatIds = seats.map(seat => seat.id);
-const nextSeat = seat => seatIds[(seatIds.indexOf(seat) + 1) % seatIds.length];
-
-export function createState() {
+export function createState({ seatIds = seats.map(seat => seat.id), min = 1, max = 100 } = {}) {
   return {
     id: globalThis.crypto.randomUUID(), version: 0,
-    target: randomInt(1, 101), min: 1, max: 100, turn: seatIds[0], guesses: [],
-    last: null,
+    target: randomInt(min, max + 1), min, max, turn: null, lastSeat: null,
+    players: seatIds, guesses: [], last: null,
   };
 }
 
 export function view(state, _seat, result) {
   const { target, ...publicState } = state;
-  return { ...publicState, target: result ? target : null };
+  return { ...publicState, target: result ? target : null, turn: null };
 }
 
 function guess(state, seat, value) {
-  if (state.turn !== seat) throw new Error('还没轮到你猜');
+  if (!state.players.includes(seat)) throw new Error('你不在本局玩家列表中');
+  if (state.lastSeat === seat) throw new Error('请等待其他玩家先猜');
   if (!Number.isInteger(value) || value < state.min || value > state.max) {
     throw new Error('请输入当前范围内的整数');
   }
   const hint = value === state.target ? 'correct' : value < state.target ? 'higher' : 'lower';
   const guesses = [...state.guesses, { seat, value, hint }];
   if (hint === 'correct') {
-    return { state: { ...state, guesses, turn: null, last: guesses.at(-1) }, result: { winner: seat, reason: 'correct', target: state.target } };
+    return { state: { ...state, guesses, turn: null, lastSeat: seat, last: guesses.at(-1) }, result: { winner: seat, reason: 'correct', target: state.target } };
   }
   const next = hint === 'higher'
     ? { min: Math.max(state.min, value + 1) }
     : { max: Math.min(state.max, value - 1) };
   return {
-    state: { ...state, ...next, turn: nextSeat(seat), guesses, last: guesses.at(-1) },
+    state: { ...state, ...next, turn: null, lastSeat: seat, guesses, last: guesses.at(-1) },
     result: null,
   };
 }
@@ -52,10 +51,11 @@ export function turnLimit() {
 
 export function onTimeout(state) {
   const value = Math.floor((state.min + state.max) / 2);
-  return play(state, state.turn, { id: state.id, version: state.version, type: 'guess', value });
+  const seat = state.players.find(player => player !== state.lastSeat) ?? state.players[0];
+  return play(state, seat, { id: state.id, version: state.version, type: 'guess', value });
 }
 
 export function forfeit(state, seat) {
-  const winner = nextSeat(seat);
+  const winner = state.players.find(player => player !== seat);
   return { winner, reason: 'forfeit' };
 }

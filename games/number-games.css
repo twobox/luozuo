@@ -31,3 +31,18 @@
   .mine-board { gap: 3px; padding: 5px; }
   .mine-cell { border-radius: 4px; }
 }
+@media (prefers-color-scheme: dark) {
+  .number-range { background: #26342b; border-color: #486153; }
+  .number-range strong { color: #a9e8c3; }
+  .number-form input { background: #202822; border-color: #46564c; color: #edf7ef; }
+  .guess-history li { background: #27312b; }
+  .guess-history li.own { background: #28503b; color: #c3f1d2; }
+  .guess-hint.higher { color: #f0c474; }
+  .guess-hint.lower { color: #9ab8ef; }
+  .guess-hint.correct { color: #9ee5c2; }
+  .mine-board { background: #2d4b3b; }
+  .mine-cell { background: #202a24; border-color: #587260; color: #b8f0c9; }
+  .mine-cell:not(:disabled):hover { background: #315541; border-color: #8ed3b2; }
+  .mine-cell.revealed { background: #35453b; border-color: #607766; }
+  .mine-cell.exploded { color: #ff9b91; background: #5b3030; border-color: #a96060; }
+}

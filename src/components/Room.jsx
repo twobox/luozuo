@@ -49,7 +49,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
         )}
       </div>
       {['gomoku', 'guess-number', 'minesweeper'].includes(room.game) && room.hostId === room.selfId && !active &&
-        !room.members.some(member => member.bot) && room.seats.some(seat => !seat.playerId) &&
+        room.seats.some(seat => !seat.playerId) &&
         <button className="button button-small bot-add-button" disabled={!connected} onClick={onAddBot}>
           <Bot size={15} /> 添加机器人
         </button>}
