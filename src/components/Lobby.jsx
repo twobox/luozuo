@@ -54,7 +54,8 @@ export function Lobby({ onJoin, onGame, onGuide, recent, onRecent }) {
   const [filter, setFilter] = useState('all');
   const [featured] = useState(() => availableGames[Math.floor(Math.random() * availableGames.length)]);
   const categoryName = categories.find(([id]) => id === filter)?.[1];
-  const shown = filter === 'all' ? games : games.filter(game => game.category === filter);
+  const shown = (filter === 'all' ? games : games.filter(game => game.category === filter))
+    .slice().sort((a, b) => Number(b.available) - Number(a.available));
   return (
     <main className="container lobby">
       <section className="hero" aria-labelledby="hero-title">

@@ -272,7 +272,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     if (room.seats.some(seat => room.members.get(seat.playerId)?.bot)) throw new Error('房间里已经有机器人');
     const seat = room.seats.find(item => !item.playerId);
     if (!seat) throw new Error('没有空座位');
-    const bot = botRules.createGomokuBot(difficulty);
+    const bot = botRules.createBot(room.game, difficulty);
     room.members.set(bot.id, bot);
     seat.playerId = bot.id;
     addMessage(room, { kind: 'system', text: member.name + ' 添加了' + bot.name });
@@ -499,7 +499,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       requireHost(room, member);
       if (active(room)) throw new Error('这局结束后才能管理机器人');
       if (action === 'remove') return removeBot(room, member, botId);
-      if (room.game !== 'gomoku') throw new Error('当前游戏暂不支持机器人');
+      if (!botByGame.has(room.game)) throw new Error('当前游戏暂不支持机器人');
       return addBot(room, member, difficulty);
     });
 

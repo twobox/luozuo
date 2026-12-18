@@ -246,3 +246,24 @@ test('仅邀请房间空房保留期间维持权限隔离，不向陌生人暴�
     await env.cleanup();
   }
 });
+
+test('猜数字和扫雷都支持房主添加机器人并自动行动', async () => {
+  const env = await startRuntime({ sweepInterval: 20 });
+  try {
+    const cookie = await env.loginCookie();
+    for (const game of ['guess-number', 'minesweeper']) {
+      const client = await env.connectClient(cookie);
+      const created = await client.timeout(1500).emitWithAck('room:create', { name: '房主', game });
+      assert.equal(created.ok, true);
+      const added = await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'hard' });
+      assert.equal(added.ok, true);
+      const started = await client.timeout(1500).emitWithAck('match:start', {});
+      assert.equal(started.ok, true);
+      const snapshot = await client.timeout(1500).emitWithAck('room:check', { code: created.room.code });
+      assert.equal(snapshot.exists, true);
+      client.disconnect();
+    }
+  } finally {
+    await env.cleanup();
+  }
+});

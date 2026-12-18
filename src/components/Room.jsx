@@ -48,7 +48,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
           </div>
         )}
       </div>
-      {room.game === 'gomoku' && room.hostId === room.selfId && !active &&
+      {['gomoku', 'guess-number', 'minesweeper'].includes(room.game) && room.hostId === room.selfId && !active &&
         !room.members.some(member => member.bot) && room.seats.some(seat => !seat.playerId) &&
         <button className="button button-small bot-add-button" disabled={!connected} onClick={onAddBot}>
           <Bot size={15} /> 添加机器人
@@ -187,7 +187,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
       </Dialog>}
       {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
       {botDialog && <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(false)}>
-        <p className="dialog-description">机器人会自动入座并按选择的难度落子。</p>
+        <p className="dialog-description">机器人会自动入座并按选择的难度行动。</p>
         <div className="bot-picker">
           {[['easy', '休闲', '优先落子和防守，适合熟悉玩法。'], ['standard', '标准', '平衡进攻和防守。'], ['hard', '挑战', '更重视连续进攻和关键点。']].map(([difficulty, label, detail]) =>
             <button key={difficulty} type="button" onClick={async () => {
