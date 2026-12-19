@@ -30,7 +30,7 @@ export function paodekuaiActionNotes(state, before) {
 
 export function paodekuaiActionSpeech(state, before) {
   if (!before || state.id !== before.id) {
-    return { sfx: state.phase === 'draw' ? '/voices/sfx/shuffle.mp3' : '/voices/sfx/deal.mp3', voice: null };
+    return { sfx: state.phase === 'draw' ? '/voices/sfx/shuffle.mp3' : '/voices/sfx/deal.mp3', sfxDurationMs: state.phase === 'draw' ? 0 : 1250, voice: null };
   }
   if (state.version === before.version) return null;
   const action = state.lastAction;
@@ -40,7 +40,7 @@ export function paodekuaiActionSpeech(state, before) {
     return { sfx: '/voices/sfx/flip.mp3', voice: null };
   }
   if (action.type === 'banker') {
-    return { sfx: '/voices/sfx/deal.mp3', voice: null };
+    return { sfx: '/voices/sfx/deal.mp3', sfxDurationMs: 1250, voice: null };
   }
 
   if (action.type === 'pass') {

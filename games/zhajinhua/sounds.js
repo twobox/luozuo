@@ -53,7 +53,7 @@ const bigHands = new Set(['豹子', '顺金', '金花']);
 
 export function zhajinhuaActionSpeech(state, before, result) {
   if (!before || state.id !== before.id) {
-    return { sfx: '/voices/sfx/deal.mp3', voice: '/voices/common/start-bet.mp3', text: '开始下注' };
+    return { sfx: '/voices/sfx/deal.mp3', sfxDurationMs: 750, voice: '/voices/common/start-bet.mp3', text: '开始下注' };
   }
   if (state.version === before.version) return null;
   const action = state.lastAction;

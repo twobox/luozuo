@@ -48,7 +48,7 @@ export function useGameSound({
         if (notes) playGameNotes(notes);
         speakGameText(speech);
       } else {
-        if (speech.sfx) playGameSfx(speech.sfx);
+        if (speech.sfx) playGameSfx(speech.sfx, 0.72, speech.sfxDurationMs ?? 0);
         else if (notes) playGameNotes(notes);
         if (speech.voice || speech.text) playGameVoice(speech.voice, speech.text);
       }

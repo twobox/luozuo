@@ -69,7 +69,7 @@ const betVoices = {
 
 export function niuniuActionSpeech(state, before, result) {
   if (!before || state.id !== before.id) {
-    return { sfx: '/voices/sfx/deal.mp3', voice: '/voices/common/start-bet.mp3', text: '开始下注' };
+    return { sfx: '/voices/sfx/deal.mp3', sfxDurationMs: 950, voice: '/voices/common/start-bet.mp3', text: '开始下注' };
   }
   if (state.version === before.version) return null;
   if (result?.pairResults?.length >= 2) {
