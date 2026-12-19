@@ -58,7 +58,11 @@ export async function createApp({
     socket.on('disconnect', () => clearTimeout(timer));
   });
 
-  rooms = installRooms(io, iceServers, roomGrant, roomTimings);
+  rooms = installRooms(io, iceServers, roomGrant, roomTimings, {
+    url: process.env.LIVEKIT_CONTROL_URL,
+    appId: process.env.LIVEKIT_APP_ID,
+    secret: process.env.LIVEKIT_APP_SECRET,
+  });
   server.on('close', rooms.close);
   server.on('close', close);
   const dist = fileURLToPath(new URL('../dist/', import.meta.url));

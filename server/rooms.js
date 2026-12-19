@@ -36,7 +36,7 @@ function roomSettings(game, settings = {}) {
   return { ...defaultSettings(game), ...settings };
 }
 
-export function installRooms(io, iceServers, roomGrant, timings = {}) {
+export function installRooms(io, iceServers, roomGrant, timings = {}, voiceConfig = {}) {
   const reconnectWindow = timings.reconnectWindow ?? defaultReconnectWindow;
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
   const inviteLifetime = timings.inviteLifetime ?? defaultInviteLifetime;
@@ -459,7 +459,9 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         }
         if (++requestCount > 120) return reply({ error: '操作太快，请稍后再试' });
         try {
-          reply({ ok: true, ...handler(payload ?? {}) });
+          Promise.resolve(handler(payload ?? {}))
+            .then(result => reply({ ok: true, ...(result ?? {}) }))
+            .catch(error => reply({ error: error.message }));
         } catch (error) {
           reply({ error: error.message });
         }
@@ -723,6 +725,33 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     inRoom('voice:leave', (room, member) => {
       member.voice = false;
       publish(room);
+    });
+
+    inRoom('voice:token', async (room, member) => {
+      if (!member.voice) throw new Error('请先加入语音');
+      if (!voiceConfig.url || !voiceConfig.appId || !voiceConfig.secret) {
+        throw new Error('语音服务尚未配置');
+      }
+      const response = await fetch(voiceConfig.url, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + voiceConfig.secret,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          appId: voiceConfig.appId,
+          room: room.code,
+          identity: member.id,
+          name: member.name,
+          metadata: JSON.stringify({ room: room.code, memberId: member.id }),
+        }),
+      });
+      let result;
+      try { result = await response.json(); } catch { result = null; }
+      if (!response.ok || !result?.token || !result?.url) {
+        throw new Error(result?.error || '语音服务暂时不可用');
+      }
+      return result;
     });
 
     inRoom('voice:signal', (room, member, { to, description, candidate }) => {
