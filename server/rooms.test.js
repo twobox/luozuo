@@ -148,6 +148,37 @@ test('最后一人退出后保留空房并清理机器人，隐藏于大厅且�
   }
 });
 
+test('机器人统一名称为小落，添加和移除消息通过座位与难度区分', async () => {
+  const env = await startRuntime({ sweepInterval: 20 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', {
+      name: '房主', game: 'paodekuai', players: 4,
+    });
+    assert.equal(created.ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'seat3' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'seat4' })).ok, true);
+    await delay(20);
+
+    const bots = latest.members.filter(member => member.bot);
+    assert.deepEqual(bots.map(member => member.name), ['小落', '小落']);
+    assert.deepEqual(bots.map(member => member.botDifficultyName), ['休闲', '休闲']);
+    assert.ok(latest.messages.some(message => message.text === '房主 在3号位添加了机器人「小落」（跑得快 · 休闲）'));
+    assert.ok(latest.messages.some(message => message.text === '房主 在4号位添加了机器人「小落」（跑得快 · 休闲）'));
+
+    const removed = await client.timeout(1500).emitWithAck('room:bot', { action: 'remove', botId: bots[0].id });
+    assert.equal(removed.ok, true);
+    await delay(20);
+    assert.ok(latest.messages.some(message => message.text === '房主 移除了3号位的机器人「小落」（跑得快 · 休闲）'));
+  } finally {
+    await env.cleanup();
+  }
+});
+
 test('房主移交排除机器人，且断线超时后先转空房保留再到期销毁', async () => {
   const env = await startRuntime({ reconnectWindow: 120, emptyRoomLifetime: 360, sweepInterval: 40 });
   try {

@@ -11,6 +11,7 @@ import * as checkers from '../games/checkers/rules.js';
 import * as fengxinMahjong from '../games/fengxin-mahjong/rules.js';
 import * as texasHoldem from '../games/texas-holdem/rules.js';
 import * as botRules from './bots.js';
+import { BOT_GAMES } from '../shared/bots.js';
 
 export const rulesByGame = new Map([
   ['gomoku', gomoku], ['go', go], ['doudizhu', doudizhu], ['xiangqi', xiangqi],
@@ -18,8 +19,4 @@ export const rulesByGame = new Map([
   ['zhajinhua', zhajinhua], ['niuniu', niuniu], ['paodekuai', paodekuai],
   ['checkers', checkers], ['fengxin-mahjong', fengxinMahjong], ['texas-holdem', texasHoldem],
 ]);
-export const botByGame = new Map([
-  ['gomoku', botRules], ['doudizhu', botRules], ['guess-number', botRules], ['minesweeper', botRules],
-  ['zhajinhua', botRules], ['niuniu', botRules], ['paodekuai', botRules],
-  ['fengxin-mahjong', botRules], ['texas-holdem', botRules],
-]);
+export const botByGame = new Map(BOT_GAMES.map(game => [game, botRules]));

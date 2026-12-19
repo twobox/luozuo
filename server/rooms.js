@@ -359,7 +359,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     room.members.set(bot.id, bot);
     seat.playerId = bot.id;
     seat.ready = true;
-    addMessage(room, { kind: 'system', text: member.name + ' 添加了' + bot.name });
+    const gameName = gameById.get(room.game)?.name ?? room.game;
+    addMessage(room, { kind: 'system', text: `${member.name} 在${seat.label}添加了机器人「${bot.name}」（${gameName} · ${bot.botDifficultyName}）` });
     if (rulesByGame.get(room.game)?.requireReady && !active(room) && allSeatedOnline(room) && room.seats.every(item => item.ready)) {
       startMatch(room);
       return;
@@ -377,7 +378,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     }
     room.members.delete(bot.id);
     stopBot(room);
-    addMessage(room, { kind: 'system', text: member.name + ' 移除了' + bot.name });
+    const gameName = gameById.get(room.game)?.name ?? room.game;
+    addMessage(room, { kind: 'system', text: `${member.name} 移除了${seat ? seat.label + '的' : ''}机器人「${bot.name}」（${gameName} · ${bot.botDifficultyName}）` });
     publish(room);
   }
 

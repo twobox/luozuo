@@ -1,28 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { difficultyName, supportedDifficulty } from './gomoku-local.js';
+import { normalizeBotDifficulty } from '../shared/bots.js';
 import { evaluateBestHand, preflopStrength } from '../games/texas-holdem/cards.js';
-
-const botNames = {
-  easy: '德州小落 · 休闲',
-  standard: '德州小落 · 标准',
-  hard: '德州小落 · 挑战',
-};
-
-export function createTexasHoldemBot(difficulty = 'standard') {
-  const level = supportedDifficulty(difficulty);
-  return {
-    id: randomUUID(),
-    token: null,
-    name: botNames[level],
-    bot: true,
-    botGame: 'texas-holdem',
-    botDifficulty: level,
-    botDifficultyName: difficultyName(level),
-    socketId: null,
-    disconnectedAt: null,
-    voice: false,
-  };
-}
 
 function handStrength(view, seat) {
   const hole = view.holes?.[seat];
@@ -40,7 +17,7 @@ function handStrength(view, seat) {
 
 export function chooseTexasHoldemBotAction({ seat, difficulty = 'standard', view }) {
   if (view.phase === 'done' || view.turn !== seat) return null;
-  const level = supportedDifficulty(difficulty);
+  const level = normalizeBotDifficulty(difficulty);
   const version = view.version;
 
   const myStack = view.stacks[seat] ?? 0;

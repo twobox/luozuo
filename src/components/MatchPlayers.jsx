@@ -16,9 +16,10 @@ export function MatchPlayers({ seats, members, selfId, turn }) {
             <div className="match-player-info">
               <div className="match-player-name">
                 <strong title={player?.name}>{player?.name ?? '空座位'}</strong>
+                {player?.bot && <span className="bot-difficulty" title={`机器人 · ${player.botDifficultyName}`}>{player.botDifficultyName}</span>}
                 {player?.id === selfId && <span className="match-self">你</span>}
               </div>
-              <span className="match-side">{seat.label}{player && !player.online ? ' · 已离线' : ''}</span>
+              <span className="match-side">{seat.label}{player?.bot ? ' · 机器人' : ''}{player && !player.online ? ' · 已离线' : ''}</span>
             </div>
             {isTurn && <span className="match-turn">行棋</span>}
           </li>

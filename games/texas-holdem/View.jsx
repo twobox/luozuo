@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, Coins, Flag, Music, Trophy, Volume2, VolumeX } fro
 import { useGameSound } from '../../src/useGameSound.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { playGameSfx, playGameVoice } from '../../src/gameAudio.js';
+import { playerLabel } from '../../src/playerLabel.js';
 import { cardFace } from './cards.js';
 import { holdemActionNotes, holdemActionSpeech } from './sounds.js';
 import './texas-holdem.css';
@@ -110,6 +111,12 @@ export function TexasHoldemView({ room, connected, send, confirm }) {
     return { seat, member, totalScore };
   }
 
+  function seatName(seatId, fallback) {
+    const { seat, member } = seatInfo(seatId);
+    if (member) return playerLabel(member, seat?.label ?? '');
+    return fallback || seat?.label || seatId || '';
+  }
+
   async function act(payload) {
     if (!connected || busy || !state) return;
     setBusy(true);
@@ -179,8 +186,9 @@ export function TexasHoldemView({ room, connected, send, confirm }) {
         ].filter(Boolean).join(' ')}
       >
         <div className="th-seat-top">
-          <strong className="th-name">{member?.name ?? '空座位'}{isSelf ? '（你）' : ''}</strong>
+          <strong className="th-name">{member ? playerLabel(member, seat?.label ?? '') : '空座位'}{isSelf ? '（你）' : ''}</strong>
           <div className="th-badges">
+            {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
             {state?.dealer === seatId && <span className="th-pill dealer">D</span>}
             {state?.sbSeat === seatId && <span className="th-pill blind">SB</span>}
             {state?.bbSeat === seatId && <span className="th-pill blind">BB</span>}
@@ -314,7 +322,7 @@ export function TexasHoldemView({ room, connected, send, confirm }) {
               </div>
               {active && state.turn && (
                 <p className="th-turn-hint">
-                  轮到 <b>{seatInfo(state.turn).member?.name ?? state.turn}</b> 行动
+                  轮到 <b>{seatName(state.turn)}</b> 行动
                 </p>
               )}
             </>
@@ -406,19 +414,19 @@ export function TexasHoldemView({ room, connected, send, confirm }) {
                 {state.settlement.pots.map((p, idx) => (
                   <span key={idx}>
                     {idx > 0 ? ' · ' : ' '}
-                    {p.winners.map(w => seatInfo(w).member?.name ?? w).join('、')} 赢得 {p.amount}（{p.handName}）
+                    {p.winners.map(w => seatName(w, w)).join('、')} 赢得 {p.amount}（{p.handName}）
                   </span>
                 ))}
               </h3>
             </div>
             <div className="th-score-grid">
               {state.players.map(p => {
-                const { member, totalScore } = seatInfo(p);
+                const { totalScore } = seatInfo(p);
                 const delta = state.settlement.scores[p] ?? 0;
                 const hand = state.settlement.hands?.[p];
                 return (
                   <div key={p} className={'th-score-item' + (state.settlement.winners.includes(p) ? ' win' : '')}>
-                    <strong>{member?.name ?? p}</strong>
+                    <strong>{seatName(p, p)}</strong>
                     <small>{hand ? hand.name : (state.status[p] === 'folded' ? '已弃牌' : '未摊牌')}</small>
                     <span className={delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''}>
                       本局 {delta > 0 ? `+${delta}` : delta}

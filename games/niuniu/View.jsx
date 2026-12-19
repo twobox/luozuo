@@ -3,6 +3,7 @@ import {
   CircleHelp, Clock3, Coins, Crown, Eye, Play, RotateCcw, Spade, Trophy, Volume2, VolumeX,
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { betMultipliers, cardFace, robMultipliers } from './cards.js';
 import { betNotes, niuniuActionNotes, niuniuActionSpeech } from './sounds.js';
@@ -112,6 +113,7 @@ function RulesDialog({ onClose }) {
 function OpponentSeat({ seat, state, totalScore, isTurn }) {
   const { id, label, member } = seat;
   const name = member?.name;
+  const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
   const isBanker = state?.banker === id;
   const rob = state?.robs?.[id];
   const bet = state?.bets?.[id];
@@ -132,11 +134,12 @@ function OpponentSeat({ seat, state, totalScore, isTurn }) {
       <div className="nn-seat-head">
         {name ? <Avatar name={name} /> : <span className="nn-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
         <div className="nn-seat-meta">
-          <strong title={name}>
+          <strong title={nameTitle}>
             {isBanker && <Crown size={13} className="nn-crown" aria-label="庄家" />}
             {name ?? '空座位'}
+            {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
           </strong>
-          <span>{label}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
+          <span>{label}{member?.bot ? ' · 机器人' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
         </div>
         {statusTag && <span className={'nn-badge ' + (isBanker ? 'nn-badge-banker' : 'nn-badge-muted')}>{statusTag}</span>}
       </div>
@@ -188,9 +191,11 @@ export function NiuniuView({ room, connected, send, invite }) {
     previewNotes: betNotes,
   });
 
-  function nameBySeat(seatId) {
+  function nameBySeat(seatId, fallback) {
+    if (!seatId) return fallback || '';
     const seat = seats.find(item => item.id === seatId);
-    return seat?.member?.name ?? seat?.label ?? seatId;
+    if (seat?.member) return seatPlayerLabel(seat);
+    return fallback || seat?.label || seatId;
   }
 
   async function act(payload) {
@@ -308,7 +313,7 @@ export function NiuniuView({ room, connected, send, invite }) {
                   {result.scores
                     ? (ownScore !== null
                       ? (ownScore > 0 ? '本局盈利！' : ownScore < 0 ? '本局落败' : '本局打平')
-                      : `${result.winnerName ?? nameBySeat(result.winner)} 领跑`)
+                      : `${nameBySeat(result.winner, result.winnerName)} 领跑`)
                     : '对局提前结束'}
                 </h2>
                 {ownScore !== null && (

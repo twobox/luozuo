@@ -1,35 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { normalizeBotDifficulty } from '../shared/bots.js';
 import { estimateFourCards } from '../games/niuniu/cards.js';
 
-const difficultyNames = { easy: '休闲', standard: '标准', hard: '挑战' };
-const difficultyValues = new Set(Object.keys(difficultyNames));
-
-export function supportedDifficulty(value) {
-  return difficultyValues.has(value) ? value : 'standard';
-}
-
-export function difficultyName(value) {
-  return difficultyNames[supportedDifficulty(value)];
-}
-
-export function createNiuniuBot(difficulty = 'standard') {
-  const level = supportedDifficulty(difficulty);
-  return {
-    id: randomUUID(),
-    token: null,
-    name: '牛牛小落 · ' + difficultyName(level),
-    bot: true,
-    botGame: 'niuniu',
-    botDifficulty: level,
-    botDifficultyName: difficultyName(level),
-    socketId: null,
-    disconnectedAt: null,
-    voice: false,
-  };
-}
-
 export function chooseNiuniuBotAction({ seat, view, difficulty }) {
-  const level = supportedDifficulty(difficulty);
+  const level = normalizeBotDifficulty(difficulty);
   const base = { id: view.id, version: view.version };
 
   if (view.phase === 'reveal') {

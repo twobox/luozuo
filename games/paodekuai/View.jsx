@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { playCardSelectSound } from '../../src/gameAudio.js';
+import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, interpretations, suggestPlays } from './cards.js';
 import { cardNotes, paodekuaiActionNotes, paodekuaiActionSpeech } from './sounds.js';
@@ -151,6 +152,7 @@ function RulesDialog({ onClose }) {
 function OpponentSeat({ seat, state, totalScore, isTurn }) {
   const { id, label, member } = seat;
   const name = member?.name;
+  const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
   const isBanker = state?.banker === id;
   const count = state?.counts?.[id];
   const passed = state?.actions?.[id]?.type === 'pass';
@@ -161,11 +163,12 @@ function OpponentSeat({ seat, state, totalScore, isTurn }) {
       <div className="pdk-seat-head">
         {name ? <Avatar name={name} /> : <span className="pdk-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
         <div className="pdk-seat-meta">
-          <strong title={name}>
+          <strong title={nameTitle}>
             {isBanker && <Crown size={13} className="pdk-crown" aria-label="庄家" />}
             {name ?? '空座位'}
+            {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
           </strong>
-          <span>{label}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
+          <span>{label}{member?.bot ? ' · 机器人' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
         </div>
         {count !== undefined && (
           <span className={'pdk-count' + (count === 1 ? ' pdk-last' : '')}>{count}<small>张</small></span>
@@ -237,9 +240,11 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
     else if (!legalCombos.some(c => c.key === pickedComboKey)) setPickedComboKey(legalCombos[0].key);
   }, [chosen.join(','), target?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function nameBySeat(seatId) {
+  function nameBySeat(seatId, fallback) {
+    if (!seatId) return fallback || '';
     const seat = seats.find(item => item.id === seatId);
-    return seat?.member?.name ?? seat?.label ?? seatId;
+    if (seat?.member) return seatPlayerLabel(seat);
+    return fallback || seat?.label || seatId;
   }
 
   async function submit(event, payload) {
@@ -456,7 +461,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
             <div className="pdk-settlement">
               <div className="pdk-result-title">
                 <Trophy size={22} aria-hidden="true" />
-                <h2>{result.winnerId === room.selfId ? '你赢了！' : `${result.winnerName ?? nameBySeat(result.winner)} 获胜`}</h2>
+                <h2>{result.winnerId === room.selfId ? '你赢了！' : `${nameBySeat(result.winner, result.winnerName)} 获胜`}</h2>
                 {ownSeat && (
                   <span className={'pdk-badge ' + (result.winnerId === room.selfId ? 'pdk-badge-win' : 'pdk-badge-muted')}>
                     {result.winnerId === room.selfId ? '胜利' : '落败'}

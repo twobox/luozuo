@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { playCardSelectSound } from '../../src/gameAudio.js';
+import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
@@ -87,6 +88,7 @@ function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSe
 function Seat({ seat, state, turn, self, totalScore, showReady }) {
   const { id, label, member, ready } = seat;
   const name = member?.name;
+  const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
   const acting = turn === id;
   const landlord = state?.landlord === id;
   const bid = state?.bids[id];
@@ -100,7 +102,10 @@ function Seat({ seat, state, turn, self, totalScore, showReady }) {
       <div className="dd-seat-id">
         {name ? <Avatar name={name} /> : <span className="dd-empty-avatar" aria-hidden="true"><Spade size={16} /></span>}
         <div className="dd-seat-info">
-          <strong title={name}>{name ?? '空座位'}{self && <small>你</small>}</strong>
+          <strong title={nameTitle}>
+            {name ?? '空座位'}{self && <small>你</small>}
+            {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
+          </strong>
           <span className="dd-seat-role">
             {landlord && <Crown size={12} aria-hidden="true" />}
             {state?.landlord ? roleName(state, id) : label}
@@ -165,7 +170,8 @@ function Settlement({ result, state, seats, ownSeat, match, room }) {
         <ul className="dd-scores" aria-label="本局得分">
           {seats.map((seat, index) => {
             const id = match.players[index];
-            const name = room.members.find(member => member.id === id)?.name ?? (forfeit?.playerId === id ? forfeit.playerName : '已离房');
+            const member = seats[index]?.member;
+            const name = member ? seatPlayerLabel(seats[index]) : (forfeit?.playerId === id ? forfeit.playerName : '已离房');
             const score = scores[seat.id];
             const total = room.scores?.[id];
             return <li key={seat.id}><span title={name}>{name}</span><small>{roleName(state, seat.id)}{typeof total === 'number' ? ` · 累计 ${total > 0 ? '+' : ''}${total}` : ''}</small>
@@ -197,6 +203,12 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const ownIndex = match ? match.players.indexOf(room.selfId) : seats.findIndex(seat => seat.playerId === room.selfId);
   const ownSeat = seats[ownIndex];
   const otherSeats = ownSeat ? [seats[(ownIndex + 2) % 3], seats[(ownIndex + 1) % 3]] : seats;
+  function nameBySeat(seatId, fallback) {
+    if (!seatId) return fallback || '';
+    const seat = seats.find(item => item.id === seatId);
+    if (seat?.member) return seatPlayerLabel(seat);
+    return fallback || seat?.label || seatId;
+  }
   const active = Boolean(match && !match.result);
   const canStart = room.seats.every(seat => memberFor(seat.playerId)?.online);
   const turn = active ? state.turn : null;
@@ -222,7 +234,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const multiplier = match?.result?.multiplier ?? 2 ** (state?.bombs ?? 0);
   const { combo, allowed } = classify(chosen, target);
   const suggestions = available && myTurn && !bidding && !offer ? suggestPlays(hand, target) : [];
-  const turnName = seats.find(seat => seat.id === turn)?.member?.name ?? '';
+  const turnName = nameBySeat(turn);
   const enabled = available && myTurn && !pending && !offer;
   const canUndo = available && !pending && !offer && Boolean(ownSeat && state.undoFrom === ownSeat.id);
 
@@ -235,7 +247,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   if (active) {
     if (match.paused || !connected) status = '等待玩家重连';
     else if (offer) {
-      const from = seats.find(seat => seat.id === offer.from)?.member?.name;
+      const from = nameBySeat(offer.from);
       status = offer.from === ownSeat?.id ? '等待其他玩家同意悔棋' : from + ' 申请悔棋';
     } else if (bidding) status = myTurn ? '轮到你叫分' : '等待 ' + turnName + ' 叫分';
     else if (myTurn) status = target ? '轮到你出牌' : '由你领出';
@@ -344,7 +356,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
           {match?.result ? <Settlement result={match.result} {...{ state, seats, ownSeat, match, room }} /> : active ? <>
             <div className="dd-trick">
               {state.trick ? <>
-                <span>{seats.find(seat => seat.id === state.trick.seat)?.member?.name} · {combinationNames[target.kind]}</span>
+                <span>{nameBySeat(state.trick.seat)} · {combinationNames[target.kind]}</span>
                 <CardRows cards={state.trick.cards} label="桌面上的牌" />
               </> : bidding ? <>
                 <Crown size={29} aria-hidden="true" />
@@ -412,7 +424,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
       {state?.remainingHands && <details className="dd-review">
         <summary>查看剩余手牌</summary>
         {seats.map((seat, index) => <div className="dd-review-row" key={seat.id}>
-          <span>{room.members.find(member => member.id === match.players[index])?.name ?? '已离房'} · {roleName(state, seat.id)}</span>
+          <span>{seats[index].member ? seatPlayerLabel(seats[index]) : '已离房'} · {roleName(state, seat.id)}</span>
           {state.remainingHands[seat.id].length ? <CardRows label="剩余手牌" cards={state.remainingHands[seat.id]} /> : <small>已出完</small>}
         </div>)}
       </details>}

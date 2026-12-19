@@ -1,32 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { normalizeBotDifficulty } from '../shared/bots.js';
 import { isWild, suggestPlays } from '../games/paodekuai/cards.js';
-
-const difficultyNames = { easy: '休闲', standard: '标准', hard: '挑战' };
-const difficultyValues = new Set(Object.keys(difficultyNames));
-
-export function supportedDifficulty(value) {
-  return difficultyValues.has(value) ? value : 'standard';
-}
-
-export function difficultyName(value) {
-  return difficultyNames[supportedDifficulty(value)];
-}
-
-export function createPaodekuaiBot(difficulty = 'standard') {
-  const level = supportedDifficulty(difficulty);
-  return {
-    id: randomUUID(),
-    token: null,
-    name: '跑得快小落 · ' + difficultyName(level),
-    bot: true,
-    botGame: 'paodekuai',
-    botDifficulty: level,
-    botDifficultyName: difficultyName(level),
-    socketId: null,
-    disconnectedAt: null,
-    voice: false,
-  };
-}
 
 function wildCount(cards) {
   return cards.filter(isWild).length;
@@ -45,7 +18,7 @@ function scoreLead(item, handLength, difficulty) {
 }
 
 export function choosePaodekuaiBotAction({ seat, view, difficulty }) {
-  const level = supportedDifficulty(difficulty);
+  const level = normalizeBotDifficulty(difficulty);
   const base = { id: view.id, version: view.version };
 
   if (view.phase === 'draw') {

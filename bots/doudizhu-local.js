@@ -1,32 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { normalizeBotDifficulty } from '../shared/bots.js';
 import { classify, rank, suggestPlays } from '../games/doudizhu/cards.js';
-
-const difficultyNames = { easy: '休闲', standard: '标准', hard: '挑战' };
-const difficultyValues = new Set(Object.keys(difficultyNames));
-
-export function supportedDifficulty(value) {
-  return difficultyValues.has(value) ? value : 'standard';
-}
-
-export function difficultyName(value) {
-  return difficultyNames[supportedDifficulty(value)];
-}
-
-export function createDoudizhuBot(difficulty = 'standard') {
-  const level = supportedDifficulty(difficulty);
-  return {
-    id: randomUUID(),
-    token: null,
-    name: '斗地主小落 · ' + difficultyName(level),
-    bot: true,
-    botGame: 'doudizhu',
-    botDifficulty: level,
-    botDifficultyName: difficultyName(level),
-    socketId: null,
-    disconnectedAt: null,
-    voice: false,
-  };
-}
 
 function handBidScore(hand) {
   const counts = new Map();
@@ -144,7 +117,7 @@ function choosePlay(seat, view, difficulty) {
 }
 
 export function chooseDoudizhuBotAction({ seat, view, difficulty }) {
-  const level = supportedDifficulty(difficulty);
+  const level = normalizeBotDifficulty(difficulty);
   if (view.offer) return { type: 'accept' };
   if (view.phase === 'bid') return chooseBid(view, level);
   return choosePlay(seat, view, level);

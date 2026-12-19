@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Clock3, Flag, Hash, Play, RotateCcw, Trophy, Users } from 'lucide-react';
 import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
+import { roomPlayerLabel, roomSeatLabel } from '../../src/playerLabel.js';
 import '../number-games.css';
 
 const resultDetails = {
@@ -43,7 +44,8 @@ export function GuessNumberView({ room, connected, send, confirm }) {
   let detail = `多人抢答 ${configuredMin} 到 ${configuredMax} 的整数，猜中目标即可获胜。`;
   let Icon = Users;
   if (result) {
-    const summary = describeMatchResult(match, room.selfId, reason => resultDetails[reason] ?? '本局结束');
+    const summary = describeMatchResult(match, room.selfId, reason => resultDetails[reason] ?? '本局结束',
+      (id, fallback) => roomPlayerLabel(room, id, fallback));
     status = summary.title;
     detail = summary.detail + ' · 目标数字 ' + result.target;
     Icon = summary.outcome === 'win' ? Trophy : Flag;
@@ -77,7 +79,7 @@ export function GuessNumberView({ room, connected, send, confirm }) {
         {active && !ownSeat && <p className="number-observing">观战中，可以查看双方的猜测记录。</p>}
         <ol className="guess-history" aria-label="猜测记录">
           {state?.guesses.map((guess, index) => <li key={index} className={guess.seat === ownSeat?.id ? 'own' : ''}>
-            <span>{room.members.find(member => member.id === guess.seat)?.name ?? '玩家'} 猜了 <strong>{guess.value}</strong></span>
+            <span>{roomSeatLabel(room, guess.seat, '玩家')} 猜了 <strong>{guess.value}</strong></span>
             <b className={'guess-hint ' + guess.hint}>{hintLabel(guess.hint)}</b>
           </li>)}
         </ol>

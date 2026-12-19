@@ -1,25 +1,4 @@
-import { randomUUID } from 'node:crypto';
-
-const difficultyNames = { easy: '休闲', standard: '标准', hard: '挑战' };
-const difficultyValues = new Set(Object.keys(difficultyNames));
-
-export function supportedDifficulty(value) {
-  return difficultyValues.has(value) ? value : 'standard';
-}
-
-export function difficultyName(value) {
-  return difficultyNames[supportedDifficulty(value)];
-}
-
-export function createBot(game, difficulty = 'standard') {
-  const level = supportedDifficulty(difficulty);
-  const title = game === 'guess-number' ? '猜数小落' : '扫雷小落';
-  return {
-    id: randomUUID(), token: null, name: title + ' · ' + difficultyName(level), bot: true,
-    botGame: game, botDifficulty: level, botDifficultyName: difficultyName(level),
-    socketId: null, disconnectedAt: null, voice: false,
-  };
-}
+import { normalizeBotDifficulty } from '../shared/bots.js';
 
 function guessAction(view, difficulty) {
   const midpoint = Math.floor((view.min + view.max) / 2);
@@ -43,7 +22,7 @@ function minesweeperAction(view, difficulty) {
 }
 
 export function chooseBotAction({ game, view, difficulty }) {
-  const level = supportedDifficulty(difficulty);
+  const level = normalizeBotDifficulty(difficulty);
   if (game === 'guess-number') {
     return { type: 'guess', id: view.id, version: view.version, value: guessAction(view, level) };
   }
