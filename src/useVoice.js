@@ -58,7 +58,9 @@ export function useVoice({ members, connected, notify }) {
     const room = new Room({ adaptiveStream: false, dynacast: false });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
     room.on(RoomEvent.TrackUnsubscribed, track => {
-      for (const element of track.detach()) {
+      const detached = track.detach();
+      const elements = Array.isArray(detached) ? detached : [detached];
+      for (const element of elements) {
         audioElements.current.delete(element);
         element.remove();
       }
