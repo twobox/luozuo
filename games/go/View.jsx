@@ -26,23 +26,23 @@ function Board({ state, enabled, side, onPlay }) {
   }
 
   return (
-    <div className="board-frame">
-      <div className="board-intersections" aria-label="十九路围棋棋盘，方向键移动选点" ref={boardRef}>
+    <div className="go-board-frame">
+      <div className="go-board-intersections" aria-label="十九路围棋棋盘，方向键移动选点" ref={boardRef}>
         {board.map((stone, index) => {
           const blocked = !enabled || Boolean(stone);
           const column = index % size;
           const row = Math.floor(index / size);
           const line = state?.line?.includes(index) ?? false;
           return (
-            <button key={index} type="button" className="intersection"
+            <button key={index} type="button" className="go-intersection"
               tabIndex={index === focused ? 0 : -1}
               aria-label={String.fromCharCode(65 + column) + (row + 1) + (stone === 'black' ? ' 黑棋' : stone === 'white' ? ' 白棋' : ' 空位')}
               aria-disabled={blocked} onFocus={() => setFocused(index)}
               onKeyDown={event => moveFocus(event, index)}
               onClick={() => { if (!blocked) onPlay(index); }}>
               {stone
-                ? <span className={'board-stone ' + stone + (state.last === index ? ' last-move' : '') + (line ? ' winning' : '')} />
-                : <>{stars.includes(index) && <i className="board-star" />}{!blocked && <i className={'board-stone ghost ' + side} />}</>}
+                ? <span className={'board-stone go-board-stone ' + stone + (state.last === index ? ' last-move' : '') + (line ? ' winning' : '')} />
+                : <>{stars.includes(index) && <i className="go-board-star" />}{!blocked && <i className={'board-stone go-board-stone ghost ' + side} />}</>}
             </button>
           );
         })}
@@ -116,14 +116,14 @@ export function GoView({ room, connected, send, confirm, invite }) {
         {active && ownSeat && !offer && <button className="button button-outline" disabled={!enabled || pending} onClick={() => act('pass')}>停着</button>}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={turn} />
-      <div className="board-stage">
+      <div className="go-board-stage">
         <Board state={state} enabled={enabled} side={ownSeat?.id} onPlay={index => act('move', { index })} />
       </div>
-      <div className="board-footer">
+      <div className="go-board-footer">
         {!active && <span>19 × 19 棋盘</span>}
         {active || canStart ? <span className="board-rule">围地取势 · 黑棋先手</span>
           : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
-        <div className="board-footer-actions">
+        <div className="go-board-footer-actions">
           {active && ownSeat && <button className="icon-button" type="button"
             disabled={!available || pending || offer || !canUndo(state, ownSeat.id)}
             onClick={() => act('undo')}><Undo2 size={18} aria-hidden="true" />悔棋</button>}
