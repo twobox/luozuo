@@ -11,6 +11,51 @@ import { Avatar, Dialog, InviteDialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 
+const botGames = new Set(['gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai']);
+const configurableGames = new Set(['guess-number', 'zhajinhua', 'niuniu', 'paodekuai']);
+const botPresetsByGame = {
+  doudizhu: {
+    prefix: '斗地主小落',
+    levels: [
+      ['easy', '休闲', '稳健叫分与基础出牌，适合轻松体验。'],
+      ['standard', '标准', '懂得农民配合与牌型压制。'],
+      ['hard', '挑战', '积极抢分控场，关键时刻果断炸弹。'],
+    ],
+  },
+  paodekuai: {
+    prefix: '跑得快小落',
+    levels: [
+      ['easy', '休闲', '基础顺接出牌，适合熟悉紧邻压牌规则。'],
+      ['standard', '标准', '合理搭配癞子与顺子，避免手留单王。'],
+      ['hard', '挑战', '积极控牌与果断出炸，节奏更快。'],
+    ],
+  },
+  zhajinhua: {
+    prefix: '金花小落',
+    levels: [
+      ['easy', '休闲', '偏保守跟牌，适合熟悉规则。'],
+      ['standard', '标准', '看牌后按牌力跟注、加注与比牌。'],
+      ['hard', '挑战', '更积极加注并结合适度诈唬。'],
+    ],
+  },
+  niuniu: {
+    prefix: '牛牛小落',
+    levels: [
+      ['easy', '休闲', '稳健抢庄与保守下注，适合熟悉玩法。'],
+      ['standard', '标准', '根据前四张牌评估抢庄与押注倍数。'],
+      ['hard', '挑战', '高牌力更积极抢庄与加倍押注。'],
+    ],
+  },
+  default: {
+    prefix: '小落',
+    levels: [
+      ['easy', '休闲', '优先落子和防守，适合熟悉玩法。'],
+      ['standard', '标准', '平衡进攻和防守。'],
+      ['hard', '挑战', '更重视连续进攻和关键点。'],
+    ],
+  },
+};
+
 function Players({ room, connected, send, onAddBot, onRemoveBot }) {
   const active = Boolean(room.match && !room.match.result);
   const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
@@ -21,17 +66,18 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
         {room.seats.map(seat => {
           const member = room.members.find(item => item.id === seat.playerId);
           const self = member?.id === room.selfId;
+          const totalScore = member ? room.scores?.[member.id] : undefined;
           return (
             <div className="seat-row" key={seat.id}>
               <SeatMarker seat={seat} />
               <div className="seat-name">
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
-                <span>{seat.label} · {seat.detail}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{member && !member.online ? ' · 已离线' : ''}</span>
+                <span>{seat.label} · {seat.detail}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 已离线' : ''}</span>
               </div>
               {!member && !active && <div className="seat-actions">
                 <button className="button button-small" disabled={!connected}
                   onClick={() => send('room:seat', { seatId: seat.id })}><UserRoundPlus size={14} /> 入座</button>
-                {room.hostId === room.selfId && ['gomoku', 'guess-number', 'minesweeper'].includes(room.game) &&
+                {room.hostId === room.selfId && botGames.has(room.game) &&
                   <button className="button button-small" disabled={!connected} onClick={() => onAddBot(seat.id)}><Bot size={14} /> 机器人</button>}
               </div>}
               {member?.bot && !active && room.hostId === room.selfId && <button className="button button-small" disabled={!connected}
@@ -52,7 +98,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
           </div>
         )}
       </div>
-      {['gomoku', 'guess-number', 'minesweeper'].includes(room.game) && room.hostId === room.selfId && !active &&
+      {botGames.has(room.game) && room.hostId === room.selfId && !active &&
         room.seats.some(seat => !seat.playerId) &&
         <button className="button button-small bot-add-button" disabled={!connected} onClick={() => onAddBot(null)}>
           <Bot size={15} /> 添加机器人
@@ -156,7 +202,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
-          {host && room.game === 'guess-number' && <button className="button button-outline settings-button" disabled={active || !connected}
+          {host && configurableGames.has(room.game) && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
           <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
         </div>
@@ -193,18 +239,25 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
         </div>
       </Dialog>}
       {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
-      {botDialog && <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
-        <p className="dialog-description">机器人会自动入座并按选择的难度行动。</p>
-        <div className="bot-picker">
-          {[['easy', '休闲', '优先落子和防守，适合熟悉玩法。'], ['standard', '标准', '平衡进攻和防守。'], ['hard', '挑战', '更重视连续进攻和关键点。']].map(([difficulty, label, detail]) =>
-            <button key={difficulty} type="button" onClick={async () => {
-              if (await send('room:bot', { difficulty, seatId: botDialog.seatId })) setBotDialog(null);
-            }}>
-              <strong>小落 · {label}</strong><span>{detail}</span>
-            </button>)}
-        </div>
-      </Dialog>}
-      {settingsDialog && <GuessSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />}
+      {botDialog && (() => {
+        const preset = botPresetsByGame[room.game] ?? botPresetsByGame.default;
+        return <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
+          <p className="dialog-description">机器人会自动入座并按选择的难度行动。</p>
+          <div className="bot-picker">
+            {preset.levels.map(([difficulty, label, detail]) =>
+              <button key={difficulty} type="button" onClick={async () => {
+                if (await send('room:bot', { difficulty, seatId: botDialog.seatId })) setBotDialog(null);
+              }}>
+                <strong>{preset.prefix} · {label}</strong><span>{detail}</span>
+              </button>)}
+          </div>
+        </Dialog>;
+      })()}
+      {settingsDialog && (room.game === 'zhajinhua'
+        ? <ZhajinhuaSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />
+        : (room.game === 'niuniu' || room.game === 'paodekuai')
+          ? <BaseScoreSettingsDialog title={room.game === 'paodekuai' ? '跑得快设置' : '牛牛设置'} room={room} send={send} onClose={() => setSettingsDialog(false)} />
+          : <GuessSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />)}
     </main>
   );
 }
@@ -227,6 +280,64 @@ function GuessSettingsDialog({ room, send, onClose }) {
       <label className="field">参与人数<select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{value} 人</option>)}</select></label>
       <div className="settings-range"><label className="field">最小值<input type="number" min="1" max="999999" value={min} onChange={event => setMin(Number(event.target.value))} /></label>
         <label className="field">最大值<input type="number" min="2" max="1000000" value={max} onChange={event => setMax(Number(event.target.value))} /></label></div>
+      <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
+    </form>
+  </Dialog>;
+}
+
+function ZhajinhuaSettingsDialog({ room, send, onClose }) {
+  const [players, setPlayers] = useState(room.settings?.players ?? room.seats.length);
+  const [ante, setAnte] = useState(room.settings?.ante ?? 1);
+  const [maxRounds, setMaxRounds] = useState(room.settings?.maxRounds ?? 10);
+  const [pending, setPending] = useState(false);
+  async function save(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    try { if (await send('room:settings', { players, ante, maxRounds })) onClose(); }
+    finally { setPending(false); }
+  }
+  return <Dialog title="炸金花设置" icon={Settings2} onClose={onClose}>
+    <p className="dialog-description">开局前可以调整人数、底注和封顶轮数，当前对局结束后也能修改。</p>
+    <form className="entry-form" onSubmit={save}>
+      <label className="field">参与人数
+        <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6].map(value => <option key={value} value={value}>{value} 人</option>)}</select>
+      </label>
+      <div className="settings-range">
+        <label className="field">底注
+          <select value={ante} onChange={event => setAnte(Number(event.target.value))}>{[1, 2, 5, 10].map(value => <option key={value} value={value}>{value} 分</option>)}</select>
+        </label>
+        <label className="field">封顶轮数
+          <select value={maxRounds} onChange={event => setMaxRounds(Number(event.target.value))}>{[5, 10, 20].map(value => <option key={value} value={value}>{value} 轮</option>)}</select>
+        </label>
+      </div>
+      <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
+    </form>
+  </Dialog>;
+}
+
+function BaseScoreSettingsDialog({ title, room, send, onClose }) {
+  const [players, setPlayers] = useState(room.settings?.players ?? room.seats.length);
+  const [base, setBase] = useState(room.settings?.base ?? 1);
+  const [pending, setPending] = useState(false);
+  async function save(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    try { if (await send('room:settings', { players, base })) onClose(); }
+    finally { setPending(false); }
+  }
+  return <Dialog title={title} icon={Settings2} onClose={onClose}>
+    <p className="dialog-description">开局前可以调整人数和底分，当前对局结束后也能修改。</p>
+    <form className="entry-form" onSubmit={save}>
+      <div className="settings-range">
+        <label className="field">参与人数
+          <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6].map(value => <option key={value} value={value}>{value} 人</option>)}</select>
+        </label>
+        <label className="field">底分
+          <select value={base} onChange={event => setBase(Number(event.target.value))}>{[1, 2, 5, 10].map(value => <option key={value} value={value}>{value} 分</option>)}</select>
+        </label>
+      </div>
       <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
     </form>
   </Dialog>;

@@ -141,6 +141,11 @@ export function turnLimit(state) {
   return state.phase === 'bid' || state.offer ? 15_000 : 30_000;
 }
 
+export function botDelay(state) {
+  if (state.phase === 'bid') return 1200 + randomInt(700);
+  return 1300 + randomInt(800);
+}
+
 export function onTimeout(state) {
   if (state.offer) return closeOffer(state, 'expired');
   const seat = state.turn;

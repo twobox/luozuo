@@ -10,9 +10,12 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [code, setCode] = useState(fixedCode ?? '');
   const [observe, setObserve] = useState(initialObserve ?? false);
   const [inviteOnly, setInviteOnly] = useState(false);
-  const [players, setPlayers] = useState(2);
+  const [players, setPlayers] = useState(() => (game?.id === 'paodekuai' ? 3 : 2));
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(100);
+  const [ante, setAnte] = useState(1);
+  const [maxRounds, setMaxRounds] = useState(10);
+  const [base, setBase] = useState(1);
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
   const showNameInput = !initialName || changingName;
@@ -31,7 +34,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
       return;
     }
     setLocalError('');
-    submit({ name: name.trim(), code: normalized, observe, inviteOnly, game: game?.id, players, min, max });
+    submit({ name: name.trim(), code: normalized, observe, inviteOnly, game: game?.id, players, min, max, ante, maxRounds, base });
   }
 
   return (
@@ -63,6 +66,29 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
           </label>
           <div className="settings-range"><label className="field">最小值<input type="number" min="1" max="999999" value={min} onChange={event => setMin(Number(event.target.value))} /></label>
             <label className="field">最大值<input type="number" min="2" max="1000000" value={max} onChange={event => setMax(Number(event.target.value))} /></label></div>
+        </div>}
+        {create && game?.id === 'zhajinhua' && <div className="game-settings">
+          <label className="field">参与人数
+            <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6].map(value => <option key={value} value={value}>{value} 人</option>)}</select>
+          </label>
+          <div className="settings-range">
+            <label className="field">底注
+              <select value={ante} onChange={event => setAnte(Number(event.target.value))}>{[1, 2, 5, 10].map(value => <option key={value} value={value}>{value} 分</option>)}</select>
+            </label>
+            <label className="field">封顶轮数
+              <select value={maxRounds} onChange={event => setMaxRounds(Number(event.target.value))}>{[5, 10, 20].map(value => <option key={value} value={value}>{value} 轮</option>)}</select>
+            </label>
+          </div>
+        </div>}
+        {create && (game?.id === 'niuniu' || game?.id === 'paodekuai') && <div className="game-settings">
+          <div className="settings-range">
+            <label className="field">参与人数
+              <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6].map(value => <option key={value} value={value}>{value} 人</option>)}</select>
+            </label>
+            <label className="field">底分
+              <select value={base} onChange={event => setBase(Number(event.target.value))}>{[1, 2, 5, 10].map(value => <option key={value} value={value}>{value} 分</option>)}</select>
+            </label>
+          </div>
         </div>}
         {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
         <button className="button button-primary form-button" disabled={pending || !connected}>

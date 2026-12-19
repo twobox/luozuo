@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classify, deck, suggestPlays } from './cards.js';
 import { createState, forfeit, onTimeout, play, turnLimit, view } from './rules.js';
+import { chooseDoudizhuBotAction } from '../../bots/doudizhu-local.js';
 
 function cards(...ranks) {
   const used = {};
@@ -140,4 +141,21 @@ test('悔棋拒绝、撤回或超时后，下家继续行动且同一手不能�
   const passed = play(played, 'seat2', { type: 'pass' }).state;
   assert.throws(() => play(passed, 'seat1', { type: 'undo' }), /没有可悔/);
   assert.equal(onTimeout(landlord).state.undo, null);
+});
+
+test('斗地主机器人动作经过规则校验并能正常完成整局', () => {
+  for (const difficulty of ['easy', 'standard', 'hard']) {
+    let state = createState('seat1');
+    let result = null;
+    for (let step = 0; step < 260 && !result; step++) {
+      const seat = state.turn;
+      const playerView = view(state, seat, null);
+      const action = chooseDoudizhuBotAction({ seat, view: playerView, difficulty });
+      const next = play(state, seat, action);
+      state = next.state;
+      result = next.result;
+    }
+    assert.ok(result, `expected doudizhu bot match to finish for ${difficulty}`);
+    assert.ok(result.winningSide === 'landlord' || result.winningSide === 'farmers');
+  }
 });

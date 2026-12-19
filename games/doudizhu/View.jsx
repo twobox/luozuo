@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
-import { cardNotes, doudizhuActionNotes } from './sounds.js';
+import { cardNotes, doudizhuActionNotes, doudizhuActionSpeech } from './sounds.js';
 import './doudizhu.css';
 
 const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
 const sideName = side => side === 'landlord' ? '地主' : '农民';
 const undoNotices = { accept: '已悔棋', decline: '悔棋请求被拒绝', cancel: '悔棋请求已撤回', expired: '悔棋请求已超时' };
 
-function Card({ card, selected, onSelect, disabled }) {
+function Card({ card, selected, onSelect, onDragStart, disabled }) {
   if (card === undefined) return <span className="dd-card dd-back" aria-hidden="true" />;
   const { face, suit, label, red } = cardFace(card);
   const classes = 'dd-card' + (red ? ' dd-red' : '') + (card >= 52 ? ' dd-joker' : '');
@@ -19,25 +19,64 @@ function Card({ card, selected, onSelect, disabled }) {
   </span>;
   if (!onSelect) return <span className={classes} role="img" aria-label={label}>{content}</span>;
   return (
-    <button type="button" className={classes + (selected ? ' dd-selected' : '')}
-      aria-label={label} aria-pressed={selected} disabled={disabled} onClick={() => onSelect(card)}>{content}</button>
+    <button type="button" data-card={card} className={classes + (selected ? ' dd-selected' : '')}
+      aria-label={label} aria-pressed={selected} disabled={disabled}
+      onPointerDown={event => {
+        if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        onDragStart?.(card, event);
+      }}
+      onClick={event => {
+        if (event.detail === 0) onSelect(card);
+      }}>{content}</button>
   );
 }
 
-function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, disabled }) {
+function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSetSelected, disabled }) {
+  const drag = useRef(null);
   const split = cards.length > 10 ? Math.ceil(cards.length / 2) : cards.length;
   const rows = [cards.slice(0, split), cards.slice(split)].filter(row => row.length);
+
+  useEffect(() => {
+    function endDrag() { drag.current = null; }
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    return () => {
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    };
+  }, []);
+
+  function startDrag(card) {
+    const mode = !chosen?.includes(card);
+    drag.current = { mode, visited: new Set([card]) };
+    if (onSetSelected) onSetSelected(card, mode);
+    else onSelect?.(card);
+  }
+
+  function moveDrag(event) {
+    if (!drag.current || disabled) return;
+    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-card]');
+    if (!hit) return;
+    const card = Number(hit.dataset.card);
+    if (!Number.isInteger(card) || drag.current.visited.has(card)) return;
+    drag.current.visited.add(card);
+    if (onSetSelected) onSetSelected(card, drag.current.mode);
+    else onSelect?.(card);
+  }
+
   return (
-    <div className={className} role="group" aria-label={label} style={{ '--cards': cards.length }}>
+    <div className={className} role="group" aria-label={label} style={{ '--cards': cards.length }}
+      onPointerMove={onSelect ? moveDrag : undefined}>
       {rows.map((row, index) => <div className="dd-card-row" key={index} style={{ '--cards': row.length }}>
         {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card}
-          selected={chosen?.includes(card)} {...{ onSelect, disabled }} />)}
+          selected={chosen?.includes(card)} onDragStart={onSelect ? startDrag : undefined}
+          {...{ onSelect, disabled }} />)}
       </div>)}
     </div>
   );
 }
 
-function Seat({ seat, state, turn, self }) {
+function Seat({ seat, state, turn, self, totalScore }) {
   const { id, label, member } = seat;
   const name = member?.name;
   const acting = turn === id;
@@ -56,6 +95,7 @@ function Seat({ seat, state, turn, self }) {
           <span className="dd-seat-role">
             {landlord && <Crown size={12} aria-hidden="true" />}
             {state?.landlord ? roleName(state, id) : label}
+            {typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}
             {member && !member.online ? ' · 离线' : ''}
           </span>
         </div>
@@ -118,7 +158,8 @@ function Settlement({ result, state, seats, ownSeat, match, room }) {
             const id = match.players[index];
             const name = room.members.find(member => member.id === id)?.name ?? (forfeit?.playerId === id ? forfeit.playerName : '已离房');
             const score = scores[seat.id];
-            return <li key={seat.id}><span title={name}>{name}</span><small>{roleName(state, seat.id)}</small>
+            const total = room.scores?.[id];
+            return <li key={seat.id}><span title={name}>{name}</span><small>{roleName(state, seat.id)}{typeof total === 'number' ? ` · 累计 ${total > 0 ? '+' : ''}${total}` : ''}</small>
               <strong className={score > 0 ? 'dd-positive' : ''}>{score > 0 ? '+' : ''}{score}</strong></li>;
           })}
         </ul>
@@ -157,6 +198,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const offer = state?.offer;
   const sound = useGameSound({
     match, connected, myTurn: available && myTurn && !offer, actionNotes: doudizhuActionNotes,
+    actionSpeech: doudizhuActionSpeech,
     won: match?.result?.scores?.[ownSeat?.id] > 0, previewNotes: cardNotes,
   });
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -202,7 +244,21 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
 
   function toggleCard(card) {
     setHint({ turnId, index: -1 });
-    setSelection({ turnId, cards: chosen.includes(card) ? chosen.filter(item => item !== card) : [...chosen, card] });
+    setSelection(prev => {
+      const current = prev.turnId === turnId ? prev.cards : [];
+      return { turnId, cards: current.includes(card) ? current.filter(item => item !== card) : [...current, card] };
+    });
+  }
+
+  function setCardSelected(card, selected) {
+    setHint({ turnId, index: -1 });
+    setSelection(prev => {
+      const current = prev.turnId === turnId ? prev.cards : [];
+      const has = current.includes(card);
+      if (selected && !has) return { turnId, cards: [...current, card] };
+      if (!selected && has) return { turnId, cards: current.filter(item => item !== card) };
+      return prev;
+    });
   }
 
   function showHint() {
@@ -232,7 +288,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
       </div>
 
       <div className="dd-table">
-        <div className="dd-opponents">{otherSeats.map(seat => <Seat key={seat.id} {...{ seat, state, turn }} />)}</div>
+        <div className="dd-opponents">{otherSeats.map(seat => <Seat key={seat.id} {...{ seat, state, turn }} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined} />)}</div>
         <div className="dd-center">
           {match?.result ? <Settlement result={match.result} {...{ state, seats, ownSeat, match, room }} /> : active ? <>
             <div className="dd-trick">
@@ -281,7 +337,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             </div>
           )}
           <div className="dd-hand-heading">
-            <Seat seat={ownSeat} {...{ state, turn }} self />
+            <Seat seat={ownSeat} {...{ state, turn }} self totalScore={ownSeat.member ? room.scores?.[ownSeat.member.id] : undefined} />
             {active && !bidding && <div className="dd-selection">
               <span role="status">{selectionLabel}</span>
               {chosen.length > 0 && <button type="button" className="icon-button" aria-label="清空选牌" title="清空选牌"
@@ -289,7 +345,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             </div>}
           </div>
           {active && <CardRows cards={hand} label="你的手牌" className="dd-hand" chosen={chosen}
-            disabled={!enabled || bidding} onSelect={toggleCard} />}
+            disabled={!enabled || bidding} onSelect={toggleCard} onSetSelected={setCardSelected} />}
         </div>}
         {!ownSeat && active && <p className="dd-observing">观战中</p>}
       </div>

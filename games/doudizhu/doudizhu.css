@@ -310,6 +310,11 @@
 .dd-review-row { display: grid; gap: 5px; padding: 7px 0; overflow-wrap: anywhere; }
 .dd-review-row .dd-cards { justify-content: start; }
 
+.dd-hand {
+  touch-action: none;
+  user-select: none;
+}
+
 .seat-marker:is(.seat1, .seat2, .seat3) {
   width: 18px;
   height: 24px;

@@ -3,12 +3,17 @@ import * as doudizhu from '../games/doudizhu/rules.js';
 import * as xiangqi from '../games/xiangqi/rules.js';
 import * as minesweeper from '../games/minesweeper/rules.js';
 import * as guessNumber from '../games/guess-number/rules.js';
+import * as zhajinhua from '../games/zhajinhua/rules.js';
+import * as niuniu from '../games/niuniu/rules.js';
+import * as paodekuai from '../games/paodekuai/rules.js';
 import * as botRules from './bots.js';
 
 export const rulesByGame = new Map([
   ['gomoku', gomoku], ['doudizhu', doudizhu], ['xiangqi', xiangqi],
   ['minesweeper', minesweeper], ['guess-number', guessNumber],
+  ['zhajinhua', zhajinhua], ['niuniu', niuniu], ['paodekuai', paodekuai],
 ]);
 export const botByGame = new Map([
-  ['gomoku', botRules], ['guess-number', botRules], ['minesweeper', botRules],
+  ['gomoku', botRules], ['doudizhu', botRules], ['guess-number', botRules], ['minesweeper', botRules],
+  ['zhajinhua', botRules], ['niuniu', botRules], ['paodekuai', botRules],
 ]);

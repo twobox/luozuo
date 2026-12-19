@@ -19,16 +19,20 @@ function nickname(value) {
 }
 
 function makeSeats(game, settings = {}) {
-    const rules = rulesByGame.get(game);
-    const source = game === 'guess-number' ? rules.createSeats(settings.players) : rules?.seats ?? [];
+  const rules = rulesByGame.get(game);
+  const source = rules?.createSeats ? rules.createSeats(settings.players) : rules?.seats ?? [];
   return source.map(seat => ({ ...seat, playerId: null }));
 }
 
 function defaultSettings(game) {
+  const rules = rulesByGame.get(game);
+  if (rules?.defaultSettings) return rules.defaultSettings();
   return game === 'guess-number' ? { players: 2, min: 1, max: 100 } : {};
 }
 
 function roomSettings(game, settings = {}) {
+  const rules = rulesByGame.get(game);
+  if (rules?.normalizeSettings) return rules.normalizeSettings(settings, defaultSettings(game));
   return { ...defaultSettings(game), ...settings };
 }
 
@@ -37,16 +41,18 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
   const inviteLifetime = timings.inviteLifetime ?? defaultInviteLifetime;
   const sweepInterval = timings.sweepInterval ?? defaultSweepInterval;
+  const fixedBotDelay = timings.botDelay;
   const rooms = new Map();
   const humanMembers = room => [...room.members.values()].filter(player => !player.bot);
 
   function view(room, member) {
     const match = room.match;
     const rules = rulesByGame.get(room.game);
-    const seat = rules?.seats[match?.players.indexOf(member.id)];
+    const seat = room.seats[match?.players.indexOf(member.id)];
     const clock = match?.clock;
     return {
       code: room.code, title: room.title, game: room.game, settings: room.settings, hostId: room.hostId, seats: room.seats,
+      scores: Object.fromEntries(room.scores),
       members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName }) => ({
         id, name, online: Boolean(socketId) || Boolean(bot), voice, bot: Boolean(bot), botDifficultyName,
       })),
@@ -112,6 +118,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   function destroyRoom(room) {
     stopClock(room.match);
     stopBot(room);
+    room.scores.clear();
     rooms.delete(room.code);
   }
 
@@ -134,8 +141,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       room.botTimer = null;
     }
     if (room.botThinking) return;
-    const responder = offer && room.seats.find(item => item.playerId !== offer.from &&
-      room.members.get(item.playerId)?.bot);
+    const responder = offer && room.seats.find(item => item.id !== offer.from && item.playerId !== offer.from &&
+      !offer.accepted?.includes(item.id) && room.members.get(item.playerId)?.bot);
     if (offer && responder?.playerId) {
       room.botTimer = setTimeout(() => {
         room.botTimer = null;
@@ -156,26 +163,29 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     }
     if (room.botTimer) return;
     if (!member?.bot || !botRules) return;
+    const botWait = fixedBotDelay ?? rulesByGame.get(room.game)?.botDelay?.(room.match.state, seat.id) ?? 500;
     room.botTimer = setTimeout(async () => {
       room.botTimer = null;
       if (!active(room) || !allSeatedOnline(room) || room.match.state.offer ||
           (room.match.state.turn !== seat.id && room.match.state.lastSeat === seat.id)) return;
       room.botThinking = true;
+      let action;
       try {
         const rules = rulesByGame.get(room.game);
         const playerView = rules.view ? rules.view(room.match.state, seat.id, room.match.result) : room.match.state;
-        const action = await botRules.chooseBotAction({
+        action = await botRules.chooseBotAction({
           game: room.game, seat: seat.id, difficulty: member.botDifficulty, view: playerView,
         });
-        action.turnId = room.match.clock?.id;
-        if (active(room) && allSeatedOnline(room) && !room.match.state.offer &&
-            (room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id)) {
-          advanceMatch(room, rulesByGame.get(room.game).play(room.match.state, seat.id, action));
-        }
       } finally {
         room.botThinking = false;
       }
-    }, 500);
+      if (!action) return;
+      action.turnId = room.match.clock?.id;
+      if (active(room) && allSeatedOnline(room) && !room.match.state.offer &&
+          (room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id)) {
+        advanceMatch(room, rulesByGame.get(room.game).play(room.match.state, seat.id, action));
+      }
+    }, botWait);
     room.botTimer.unref();
   }
 
@@ -210,6 +220,15 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   function finish(room, result) {
     stopClock(room.match);
     const player = room.members.get(room.seats.find(seat => seat.id === result.winner)?.playerId);
+    if (result.scores) {
+      room.seats.forEach((seat, index) => {
+        const playerId = room.match?.players?.[index] ?? seat.playerId;
+        const delta = result.scores[seat.id];
+        if (playerId && typeof delta === 'number') {
+          room.scores.set(playerId, (room.scores.get(playerId) ?? 0) + delta);
+        }
+      });
+    }
     room.match.result = { ...result, winnerId: player?.id, winnerName: player?.name };
   }
 
@@ -238,6 +257,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       room.match = null;
       room.messages = [];
       room.savedSeats.clear();
+      room.scores.clear();
       return;
     }
     if (!humans.some(player => player.socketId)) room.emptySince ??= Date.now();
@@ -426,7 +446,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       };
     });
 
-    listen('room:create', ({ name, game = defaultGame.id, inviteOnly, players, min, max }) => {
+    listen('room:create', ({ name, game = defaultGame.id, inviteOnly, ...rest }) => {
       if (access.room) throw new Error('请验证访问口令后创建房间');
       if (socket.data.membership) throw new Error('请先退出当前房间');
       if (!rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
@@ -436,16 +456,19 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       do {
         code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
       } while (rooms.has(code));
-      const settings = game === 'guess-number' ? {
-        players: Math.max(2, Math.min(8, Number(players) || 2)),
-        min: Math.max(1, Math.min(999_999, Number(min) || 1)),
-        max: Math.max(2, Math.min(1_000_000, Number(max) || 100)),
-      } : defaultSettings(game);
+      const rules = rulesByGame.get(game);
+      const settings = rules.normalizeSettings
+        ? rules.normalizeSettings(rest, defaultSettings(game))
+        : game === 'guess-number' ? {
+          players: Math.max(2, Math.min(8, Number(rest.players) || 2)),
+          min: Math.max(1, Math.min(999_999, Number(rest.min) || 1)),
+          max: Math.max(2, Math.min(1_000_000, Number(rest.max) || 100)),
+        } : defaultSettings(game);
       if (game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const room = {
         code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
         inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(), seats: makeSeats(game, settings),
-        settings, match: null, messages: [], emptySince: null, savedSeats: new Map(),
+        settings, match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
       };
       rooms.set(code, room);
       return addMember(socket, room, validName, false);
@@ -485,7 +508,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       if (!gameById.has(game)) throw new Error('未找到这个游戏');
       if (active(room)) throw new Error('这局结束后才能切换游戏');
       if (game === room.game) return;
-      if ([...room.members.values()].some(player => player.bot) && game !== 'gomoku') {
+      if ([...room.members.values()].some(player => player.bot) && !botByGame.has(game)) {
         throw new Error('请先移除机器人，再切换到其他游戏');
       }
       const seated = room.seats.map(seat => seat.playerId).filter(Boolean);
@@ -523,13 +546,16 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     inRoom('room:settings', (room, member, payload) => {
       requireHost(room, member);
       if (active(room)) throw new Error('这局结束后才能修改房间设置');
-      if (room.game !== 'guess-number') throw new Error('当前游戏没有可调整的设置');
-      const settings = {
-        players: Math.max(2, Math.min(8, Number(payload.players) || room.settings.players)),
-        min: Math.max(1, Math.min(999_999, Number(payload.min) || room.settings.min)),
-        max: Math.max(2, Math.min(1_000_000, Number(payload.max) || room.settings.max)),
-      };
-      if (settings.max <= settings.min) throw new Error('最大值必须大于最小值');
+      const rules = rulesByGame.get(room.game);
+      if (!rules?.normalizeSettings && room.game !== 'guess-number') throw new Error('当前游戏没有可调整的设置');
+      const settings = rules?.normalizeSettings
+        ? rules.normalizeSettings(payload, room.settings)
+        : {
+          players: Math.max(2, Math.min(8, Number(payload.players) || room.settings.players)),
+          min: Math.max(1, Math.min(999_999, Number(payload.min) || room.settings.min)),
+          max: Math.max(2, Math.min(1_000_000, Number(payload.max) || room.settings.max)),
+        };
+      if (room.game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const occupied = room.seats.slice(settings.players).filter(seat => seat.playerId);
       if (occupied.length) throw new Error('请先移除超出人数的玩家或机器人');
       const previous = new Map(room.seats.map(seat => [seat.id, seat.playerId]));
@@ -555,9 +581,11 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       if (!allSeatedOnline(room)) throw new Error('等玩家入座并上线后再开局');
       const currentPlayers = room.seats.map(seat => seat.playerId);
       const players = rules.rematchPlayers?.(room.match?.players, currentPlayers) ?? currentPlayers;
-      const stateOptions = room.game === 'guess-number' ? {
-        seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
-      } : undefined;
+      const stateOptions = rules.stateOptions
+        ? rules.stateOptions(room)
+        : room.game === 'guess-number' ? {
+          seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
+        } : undefined;
       room.match = { state: rules.createState(stateOptions), result: null, players };
       room.seats.forEach((seat, index) => { seat.playerId = players[index]; });
       publish(room);

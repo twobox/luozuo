@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameAudioEnabled, playGameNotes, setGameAudioEnabled, unlockGameAudio } from './gameAudio.js';
+import { gameAudioEnabled, playGameNotes, playGameSfx, playGameVoice, setGameAudioEnabled, speakGameText, unlockGameAudio } from './gameAudio.js';
 
 const stone = [
   { type: 'triangle', frequency: 480, endFrequency: 160, duration: 0.062, volume: 0.22 },
@@ -25,7 +25,8 @@ function boardActionNotes(state, before) {
 
 export function useGameSound({
   match, connected, myTurn, selfId,
-  actionNotes = boardActionNotes, won = match?.result?.winnerId === selfId, previewNotes = stone,
+  actionNotes = boardActionNotes, actionSpeech = null,
+  won = match?.result?.winnerId === selfId, previewNotes = stone,
 }) {
   const [enabled, setEnabled] = useState(gameAudioEnabled);
   const previous = useRef(null);
@@ -40,11 +41,23 @@ export function useGameSound({
     const starting = !pastMatch || (pastMatch.result && !match.result);
     const ended = pastMatch && !pastMatch.result && match.result;
     const notes = actionNotes(match.state, starting ? undefined : pastMatch.state);
+    const speech = actionSpeech?.(match.state, starting ? undefined : pastMatch.state, match.result);
     const delay = notes ? Math.max(...notes.map(note => (note.at ?? 0) + note.duration)) + 0.023 : 0;
-    if (notes) playGameNotes(notes);
+    if (speech) {
+      if (typeof speech === 'string') {
+        if (notes) playGameNotes(notes);
+        speakGameText(speech);
+      } else {
+        if (speech.sfx) playGameSfx(speech.sfx);
+        else if (notes) playGameNotes(notes);
+        if (speech.voice || speech.text) playGameVoice(speech.voice, speech.text);
+      }
+    } else if (notes) {
+      playGameNotes(notes);
+    }
     if (ended) playGameNotes(won ? win : finish, delay);
     else if (myTurn && (starting || notes)) playGameNotes(yourTurn, delay);
-  }, [actionNotes, connected, match, myTurn, won]);
+  }, [actionNotes, actionSpeech, connected, match, myTurn, won]);
 
   function toggle() {
     const next = !enabled;

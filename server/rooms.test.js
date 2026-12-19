@@ -291,3 +291,149 @@ test('猜数字机器人等待真人先猜，不会在开局后自动生成记�
     await env.cleanup();
   }
 });
+
+test('炸金花支持动态设置、机器人行动、断线重连恢复与沿用设置再来一局', async () => {
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40, botDelay: 250 });
+  try {
+    const cookie = await env.loginCookie();
+    let client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', {
+      name: '房主', game: 'zhajinhua', players: 3, ante: 2, maxRounds: 5,
+    });
+    assert.equal(created.ok, true);
+    assert.equal(created.room.seats.length, 3);
+    assert.equal(created.room.settings.ante, 2);
+    assert.equal(created.room.settings.maxRounds, 5);
+    const { code } = created.room;
+    const { token } = created;
+
+    // 指定空座位 + 快速添加机器人
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'standard', seatId: 'seat3' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy' })).ok, true);
+
+    // 人数缩小时不能静默移除已有机器人
+    const shrinkBlocked = await client.timeout(1500).emitWithAck('room:settings', { players: 2, ante: 2, maxRounds: 5 });
+    assert.equal(shrinkBlocked.error, '请先移除超出人数的玩家或机器人');
+
+    // 开局：轮到 seat1 真人，机器人不会抢先行动
+    assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
+    await delay(700);
+    assert.equal(latest.match.state.turn, 'seat1');
+    assert.equal(latest.match.state.hands.seat1, null);
+
+    // 真人看牌后断线重连，恢复原座位与已看手牌
+    assert.equal((await client.timeout(1500).emitWithAck('match:play', {
+      type: 'look', id: latest.match.state.id, version: latest.match.state.version, turnId: latest.match.clock.id,
+    })).ok, true);
+    assert.equal(latest.match.state.hands.seat1.length, 3);
+
+    client.disconnect();
+    await delay(80);
+    client = await env.connectClient(cookie);
+    client.on('room:update', room => { latest = room; });
+    const rejoined = await client.timeout(1500).emitWithAck('room:join', { code, token });
+    assert.equal(rejoined.ok, true);
+    assert.equal(rejoined.room.match.state.hands.seat1.length, 3);
+    assert.equal(rejoined.room.match.state.hands.seat2, null);
+
+    // 真人跟注后，机器人依次自动行动
+    const state = rejoined.room.match.state;
+    assert.equal((await client.timeout(1500).emitWithAck('match:play', {
+      type: 'call', id: state.id, version: state.version, turnId: rejoined.room.match.clock.id,
+    })).ok, true);
+    await delay(1400);
+    assert.ok(latest.match.state.version > state.version + 1);
+
+    // 认输结束当前局并再来一局，沿用房间配置
+    if (!latest.match.result) {
+      assert.equal((await client.timeout(1500).emitWithAck('match:forfeit', {})).ok, true);
+    }
+    assert.ok(latest.match.result);
+    assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
+    assert.equal(latest.match.result, null);
+    assert.equal(latest.match.state.ante, 2);
+    assert.equal(latest.match.state.maxRounds, 5);
+    assert.equal(latest.match.state.players.length, 3);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('牛牛支持动态设置、机器人抢庄下注亮牌、断线重连与沿用设置再来一局', async () => {
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40, botDelay: 250 });
+  try {
+    const cookie = await env.loginCookie();
+    let client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', {
+      name: '房主', game: 'niuniu', players: 3, base: 5,
+    });
+    assert.equal(created.ok, true);
+    assert.equal(created.room.seats.length, 3);
+    assert.equal(created.room.settings.base, 5);
+    const { code } = created.room;
+    const { token } = created;
+
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'standard', seatId: 'seat2' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'hard' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
+
+    // 抢庄阶段：真人可见前 4 张牌，第 5 张为 null，机器人不会抢先
+    await delay(650);
+    assert.equal(latest.match.state.phase, 'rob');
+    assert.equal(latest.match.state.turn, 'seat1');
+    assert.equal(latest.match.state.hands.seat1.filter(c => c !== null).length, 4);
+    assert.equal(latest.match.state.hands.seat1[4], null);
+
+    // 断线重连恢复前 4 张牌
+    client.disconnect();
+    await delay(80);
+    client = await env.connectClient(cookie);
+    client.on('room:update', room => { latest = room; });
+    const rejoined = await client.timeout(1500).emitWithAck('room:join', { code, token });
+    assert.equal(rejoined.ok, true);
+    assert.equal(rejoined.room.match.state.hands.seat1.filter(c => c !== null).length, 4);
+
+    // 真人抢庄 3 倍，推进到下注或亮牌阶段并完成整局
+    assert.equal((await client.timeout(1500).emitWithAck('match:play', {
+      type: 'rob', multiplier: 3,
+      id: rejoined.room.match.state.id, version: rejoined.room.match.state.version, turnId: rejoined.room.match.clock.id,
+    })).ok, true);
+
+    for (let step = 0; step < 12 && !latest.match.result; step++) {
+      await delay(650);
+      if (latest.match.result) break;
+      const st = latest.match.state;
+      if (st.turn === 'seat1') {
+        const action = st.phase === 'bet' ? { type: 'bet', multiplier: 2 } : { type: 'reveal' };
+        assert.equal((await client.timeout(1500).emitWithAck('match:play', {
+          ...action, id: st.id, version: st.version, turnId: latest.match.clock.id,
+        })).ok, true);
+      }
+    }
+    assert.ok(latest.match.result);
+    assert.equal(latest.match.result.reason, 'showdown');
+    const firstRoundScore = latest.scores[latest.selfId];
+    assert.equal(typeof firstRoundScore, 'number');
+
+    // 再来一局沿用底分 5 和 3 人座，且房间未解散时保留累计计分
+    assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
+    assert.equal(latest.match.result, null);
+    assert.equal(latest.match.state.base, 5);
+    assert.equal(latest.match.state.players.length, 3);
+    assert.equal(latest.scores[latest.selfId], firstRoundScore);
+
+    // 房主离开（房间清空解散）后计分释放
+    assert.equal((await client.timeout(1500).emitWithAck('room:leave', {})).ok, true);
+    const reentered = await client.timeout(1500).emitWithAck('room:join', { code, name: '房主' });
+    assert.equal(reentered.ok, true);
+    assert.deepEqual(reentered.room.scores, {});
+  } finally {
+    await env.cleanup();
+  }
+});
