@@ -1,4 +1,5 @@
 import * as gomoku from '../games/gomoku/rules.js';
+import * as go from '../games/go/rules.js';
 import * as doudizhu from '../games/doudizhu/rules.js';
 import * as xiangqi from '../games/xiangqi/rules.js';
 import * as minesweeper from '../games/minesweeper/rules.js';
@@ -7,7 +8,7 @@ import * as checkers from '../games/checkers/rules.js';
 import * as botRules from './bots.js';
 
 export const rulesByGame = new Map([
-  ['gomoku', gomoku], ['doudizhu', doudizhu], ['xiangqi', xiangqi],
+  ['gomoku', gomoku], ['go', go], ['doudizhu', doudizhu], ['xiangqi', xiangqi],
   ['minesweeper', minesweeper], ['guess-number', guessNumber],
   ['checkers', checkers],
 ]);
