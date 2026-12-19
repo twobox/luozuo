@@ -15,7 +15,7 @@ export function CheckersView({ room, connected, send, confirm, invite }) {
       {!active && host && <button className="button button-primary" disabled={!connected || !ready || pending} onClick={() => send('match:start')}>{result ? <><Play size={16}/>再来一局</> : <><Play size={16}/>开始游戏</>}</button>}
       {active && own && <button className="button button-outline" onClick={() => confirm({ title: '确定认输？', text: '这局将结束。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16}/>认输</button>}</header>
     <div className="checkers-players"><Users size={16}/>{(state?.players ?? room.seats.map(s => s.id)).map(p => <span key={p} className={state?.turn === p ? 'current' : ''}>{seats.find(s => s.id === p)?.label ?? p}</span>)}</div>
-    <div className="checkers-board">{Array.from({ length: size * size }, (_, i) => cells.includes(i) ? <button key={i} className={`checkers-cell ${state?.board[i] ?? ''} ${selected === i ? 'selected' : ''}`} disabled={!active || state.turn !== own?.id} onClick={() => { if (selected != null && selected !== i) { play({ from: selected, to: i }); setFrom(null); } else setFrom(i); }}>{state?.board[i] && <i/>}</button> : <span key={i}/>)}</div>
+    <div className="checkers-board">{Array.from({ length: size * size }, (_, i) => cells.includes(i) ? <button key={i} className={`checkers-cell ${state?.board[i] ?? ''} ${selected === i ? 'selected' : ''}`} disabled={!active || state.turn !== own?.id} onClick={() => { if (selected != null && selected !== i) { play({ from: selected, to: i, continueJump: true }); setFrom(null); } else setFrom(i); }}>{state?.board[i] && <i/>}</button> : <span key={i}/>)}</div>
     {!active && <button className="text-button" onClick={invite}>邀请朋友加入</button>}
   </section>;
 }

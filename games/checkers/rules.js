@@ -23,6 +23,14 @@ const triangles = [
 // Keep the familiar six 10-hole camps, adding camp holes to the star mask.
 triangles.flat().forEach(([r, c]) => cellSet.add(key(r, c)));
 for (const [r, c] of [[4, 7], [4, 8], [4, 9], [5, 6], [5, 7], [5, 8], [5, 9], [5, 10], [11, 6], [11, 7], [11, 8], [11, 9], [11, 10], [12, 7], [12, 8], [12, 9], [6, 5], [6, 6], [6, 10], [6, 11], [7, 5], [7, 11], [9, 5], [9, 11], [10, 5], [10, 6], [10, 10], [10, 11]]) cellSet.add(key(r, c));
+// The standard Chinese-checkers board has 121 holes. Fill the central hex deterministically.
+for (let radius = 0; cellSet.size < 121 && radius < size; radius++) {
+  for (let r = 8 - radius; r <= 8 + radius && cellSet.size < 121; r++) {
+    for (let c = 8 - radius; c <= 8 + radius && cellSet.size < 121; c++) {
+      if (r >= 0 && r < size && c >= 0 && c < size) cellSet.add(key(r, c));
+    }
+  }
+}
 export const playable = [...cellSet].sort((a, b) => a - b);
 const camps = [triangles[0], triangles[1], triangles[2], triangles[3], triangles[4], triangles[5]];
 const campFor = seat => camps[seats.findIndex(s => s.id === seat) % camps.length];
@@ -61,7 +69,8 @@ export function play(state, seat, action = {}) {
   if (state.board[action.from] !== seat || !canReach(state.board, action.from, action.to)) throw new Error('不能这样移动棋子');
   const board = state.board.slice(); board[action.from] = null; board[action.to] = seat;
   const won = state.players.every(p => state.board.every((v, i) => v !== p || inGoal(i, p))) || inGoal(action.to, seat) && board.filter((v, i) => v === seat && inGoal(i, seat)).length === campFor(seat).length;
-  const next = state.players[(state.players.indexOf(seat) + 1) % state.players.length];
+  const jumping = Math.abs(action.to - action.from) >= size - 1;
+  const next = action.continueJump && jumping ? seat : state.players[(state.players.indexOf(seat) + 1) % state.players.length];
   return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
 }
 export function forfeit(state, seat) { return { winner: state.players.find(p => p !== seat), reason: 'forfeit' }; }
