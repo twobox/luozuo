@@ -26,6 +26,17 @@
 }
 .dd-tools { gap: 3px; }
 .dd-tools .icon-button { min-width: 44px; min-height: 44px; }
+.dd-bgm-btn { position: relative; }
+.dd-bgm-off { opacity: 0.48; }
+.dd-bgm-off::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 1.8px;
+  background: currentColor;
+  transform: rotate(-45deg);
+  border-radius: 2px;
+}
 .dd-table {
   position: relative;
   isolation: isolate;

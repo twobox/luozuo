@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Play, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, Play, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
 import { cardNotes, doudizhuActionNotes, doudizhuActionSpeech } from './sounds.js';
@@ -201,6 +202,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
     actionSpeech: doudizhuActionSpeech,
     won: match?.result?.scores?.[ownSeat?.id] > 0, previewNotes: cardNotes,
   });
+  const bgm = useGameBgm({ src: '/voices/doudizhu/bgm.mp3', active: true });
   const [rulesOpen, setRulesOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState({ turnId: null, cards: [] });
@@ -276,6 +278,11 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
           {state?.highest && <span className="dd-stake">{state.highest.points} 分{state.landlord && ' · ' + multiplier + ' 倍'}</span>}
         </div>
         <div className="dd-tools">
+          <button className={'icon-button dd-bgm-btn' + (bgm.enabled ? '' : ' dd-bgm-off')} type="button"
+            aria-label={bgm.enabled ? '关闭背景音乐' : '开启背景音乐'} aria-pressed={bgm.enabled}
+            title={bgm.enabled ? '关闭背景音乐' : '开启背景音乐'} onClick={bgm.toggle}>
+            <Music size={18} aria-hidden="true" />
+          </button>
           <button className="icon-button" type="button" aria-label="游戏音效" aria-pressed={sound.enabled}
             title={sound.enabled ? '关闭游戏音效' : '开启游戏音效'} onClick={sound.toggle}>
             {sound.enabled ? <Volume2 size={19} aria-hidden="true" /> : <VolumeX size={19} aria-hidden="true" />}
