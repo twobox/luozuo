@@ -98,11 +98,6 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
           </div>
         )}
       </div>
-      {botGames.has(room.game) && room.hostId === room.selfId && !active &&
-        room.seats.some(seat => !seat.playerId) &&
-        <button className="button button-small bot-add-button" disabled={!connected} onClick={() => onAddBot(null)}>
-          <Bot size={15} /> 添加机器人
-        </button>}
     </section>
   );
 }

@@ -45,16 +45,6 @@ export function play(state, seat, action) {
   return { ...next, state: { ...next.state, version: state.version + 1 } };
 }
 
-export function turnLimit() {
-  return 20_000;
-}
-
-export function onTimeout(state) {
-  const value = Math.floor((state.min + state.max) / 2);
-  const seat = state.players.find(player => player !== state.lastSeat) ?? state.players[0];
-  return play(state, seat, { id: state.id, version: state.version, type: 'guess', value });
-}
-
 export function forfeit(state, seat) {
   const winner = state.players.find(player => player !== seat);
   return { winner, reason: 'forfeit' };
