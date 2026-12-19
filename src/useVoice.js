@@ -43,7 +43,9 @@ export function useVoice({ members, connected, notify }) {
 
   const attachTrack = useCallback(track => {
     if (track.kind !== Track.Kind.Audio) return;
-    for (const element of track.attach()) {
+    const attached = track.attach();
+    const elements = Array.isArray(attached) ? attached : [attached];
+    for (const element of elements) {
       element.autoplay = true;
       element.playsInline = true;
       element.hidden = true;
