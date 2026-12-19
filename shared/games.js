@@ -11,7 +11,7 @@ const entries = [
   ['draw-guess', '你画我猜', 'party', '3–8 人', '用画笔出题，看看谁能猜中。', 'draw'],
   ['ludo', '飞行棋', 'casual', '2–4 人', '掷骰起飞，率先抵达终点。', 'ludo'],
   ['go', '围棋', 'board', '2 人', '黑白落子，在方寸之间围出天地。', 'gomoku'],
-  ['checkers', '跳棋', 'board', '2–6 人', '借棋跳跃，把棋子送到对面。', 'ludo'],
+  ['checkers', '跳棋', 'board', '2–6 人', '借棋跳跃，把棋子送到对面。', 'ludo', true],
   ['paodekuai', '跑得快', 'cards', '3 人', '抢先出牌，争取第一个跑完。', 'cards'],
   ['guandan', '掼蛋', 'cards', '4 人', '两两组队，配合出牌与升级。', 'cards'],
   ['guangdong-mahjong', '广东麻将', 'mahjong', '4 人', '碰杠胡，四人围桌比牌技。', 'mahjong'],
