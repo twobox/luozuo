@@ -589,7 +589,9 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         : room.game === 'guess-number' ? {
           seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
         } : undefined;
-      room.match = { state: rules.createState(stateOptions), result: null, players };
+      let state = rules.createState(stateOptions);
+      if (rules.setup) state = rules.setup(state, room.seats.map(seat => seat.id));
+      room.match = { state, result: null, players };
       room.seats.forEach((seat, index) => { seat.playerId = players[index]; });
       publish(room);
     });
