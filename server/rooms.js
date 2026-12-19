@@ -21,7 +21,7 @@ function nickname(value) {
 function makeSeats(game, settings = {}) {
   const rules = rulesByGame.get(game);
   const source = rules?.createSeats ? rules.createSeats(settings.players) : rules?.seats ?? [];
-  return source.map(seat => ({ ...seat, playerId: null }));
+  return source.map(seat => ({ ...seat, playerId: null, ready: false }));
 }
 
 function defaultSettings(game) {
@@ -217,6 +217,28 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     clock.timer.unref();
   }
 
+  function startMatch(room) {
+    const rules = rulesByGame.get(room.game);
+    if (!rules) throw new Error('这个游戏还在筹备中');
+    if (active(room)) throw new Error('对局正在进行');
+    if (!allSeatedOnline(room)) throw new Error('等玩家入座并上线后再开局');
+    const currentPlayers = room.seats.map(seat => seat.playerId);
+    const players = rules.rematchPlayers?.(room.match?.players, currentPlayers) ?? currentPlayers;
+    const stateOptions = rules.stateOptions
+      ? rules.stateOptions(room)
+      : room.game === 'guess-number' ? {
+        seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
+      } : undefined;
+    let state = rules.createState(stateOptions);
+    if (rules.setup) state = rules.setup(state, room.seats.map(seat => seat.id));
+    room.match = { state, result: null, players };
+    room.seats.forEach((seat, index) => {
+      seat.playerId = players[index];
+      seat.ready = Boolean(room.members.get(seat.playerId)?.bot);
+    });
+    publish(room);
+  }
+
   function finish(room, result) {
     stopClock(room.match);
     const player = room.members.get(room.seats.find(seat => seat.id === result.winner)?.playerId);
@@ -228,6 +250,9 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
           room.scores.set(playerId, (room.scores.get(playerId) ?? 0) + delta);
         }
       });
+    }
+    for (const seat of room.seats) {
+      seat.ready = Boolean(room.members.get(seat.playerId)?.bot);
     }
     room.match.result = { ...result, winnerId: player?.id, winnerName: player?.name };
   }
@@ -245,6 +270,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     if (seat) {
       if (active(room)) forfeitMatch(room, seat, member, cause);
       seat.playerId = null;
+      seat.ready = false;
     }
     room.members.delete(member.id);
     if (member.bot) stopBot(room);
@@ -300,7 +326,10 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       room.hostId ??= member.id;
     }
     const seat = !observe && !active(room) && room.seats.find(item => !item.playerId);
-    if (seat) seat.playerId = member.id;
+    if (seat) {
+      seat.playerId = member.id;
+      seat.ready = false;
+    }
     addMessage(room, { kind: 'system', text: member.name + ' 加入了房间' });
     return associate(socket, room, member);
   }
@@ -316,7 +345,12 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     const bot = botRules.createBot(room.game, difficulty);
     room.members.set(bot.id, bot);
     seat.playerId = bot.id;
+    seat.ready = true;
     addMessage(room, { kind: 'system', text: member.name + ' 添加了' + bot.name });
+    if (rulesByGame.get(room.game)?.requireReady && !active(room) && allSeatedOnline(room) && room.seats.every(item => item.ready)) {
+      startMatch(room);
+      return;
+    }
     publish(room);
   }
 
@@ -324,7 +358,10 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     const bot = room.members.get(botId);
     if (!bot?.bot) throw new Error('未找到机器人');
     const seat = room.seats.find(item => item.playerId === bot.id);
-    if (seat) seat.playerId = null;
+    if (seat) {
+      seat.playerId = null;
+      seat.ready = false;
+    }
     room.members.delete(bot.id);
     stopBot(room);
     addMessage(room, { kind: 'system', text: member.name + ' 移除了' + bot.name });
@@ -541,8 +578,26 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       if (seatId !== null && (!seat || (seat.playerId && seat.playerId !== member.id))) {
         throw new Error('这个座位暂不可用');
       }
-      if (current) current.playerId = null;
-      if (seat) seat.playerId = member.id;
+      if (current) {
+        current.playerId = null;
+        current.ready = false;
+      }
+      if (seat) {
+        seat.playerId = member.id;
+        seat.ready = false;
+      }
+      publish(room);
+    });
+
+    inRoom('room:ready', (room, member, { ready } = {}) => {
+      if (active(room)) throw new Error('对局正在进行中');
+      const seat = room.seats.find(item => item.playerId === member.id);
+      if (!seat) throw new Error('请先入座再准备');
+      seat.ready = typeof ready === 'boolean' ? ready : !seat.ready;
+      if (rulesByGame.get(room.game)?.requireReady && allSeatedOnline(room) && room.seats.every(item => item.ready)) {
+        startMatch(room);
+        return;
+      }
       publish(room);
     });
 
@@ -579,21 +634,14 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     inRoom('match:start', (room, member) => {
       requireHost(room, member);
       const rules = rulesByGame.get(room.game);
-      if (!rules) throw new Error('这个游戏还在筹备中');
-      if (active(room)) throw new Error('对局正在进行');
-      if (!allSeatedOnline(room)) throw new Error('等玩家入座并上线后再开局');
-      const currentPlayers = room.seats.map(seat => seat.playerId);
-      const players = rules.rematchPlayers?.(room.match?.players, currentPlayers) ?? currentPlayers;
-      const stateOptions = rules.stateOptions
-        ? rules.stateOptions(room)
-        : room.game === 'guess-number' ? {
-          seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
-        } : undefined;
-      let state = rules.createState(stateOptions);
-      if (rules.setup) state = rules.setup(state, room.seats.map(seat => seat.id));
-      room.match = { state, result: null, players };
-      room.seats.forEach((seat, index) => { seat.playerId = players[index]; });
-      publish(room);
+      if (rules?.requireReady) {
+        const hostSeat = room.seats.find(seat => seat.playerId === member.id);
+        if (hostSeat) hostSeat.ready = true;
+        if (!room.seats.every(seat => seat.ready)) {
+          throw new Error('请等待所有入座玩家点击准备');
+        }
+      }
+      startMatch(room);
     });
 
     inRoom('match:play', (room, member, action) => {

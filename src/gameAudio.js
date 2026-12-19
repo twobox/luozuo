@@ -1,16 +1,20 @@
 const preference = 'luozuo.game-sound';
+const bgmPreference = 'luozuo.game-bgm';
 let context;
 let output;
 let activeVoice = null;
 let activeSfx = null;
+let activeBgm = null;
+let desiredBgm = null;
 const audioCache = new Map();
 
-function initialPreference() {
-  try { return localStorage.getItem(preference) !== 'off'; }
+function initialPreference(key = preference) {
+  try { return localStorage.getItem(key) !== 'off'; }
   catch { return true; }
 }
 
-let enabled = initialPreference();
+let enabled = initialPreference(preference);
+let bgmEnabled = initialPreference(bgmPreference);
 
 export function gameAudioEnabled() {
   return enabled;
@@ -52,11 +56,15 @@ export async function unlockGameAudio() {
 }
 
 export function enableGameAudioOnInteraction() {
-  window.addEventListener('click', unlockGameAudio);
-  window.addEventListener('keydown', unlockGameAudio);
+  const resume = () => {
+    void unlockGameAudio();
+    resumeGameBgm();
+  };
+  window.addEventListener('click', resume);
+  window.addEventListener('keydown', resume);
   return () => {
-    window.removeEventListener('click', unlockGameAudio);
-    window.removeEventListener('keydown', unlockGameAudio);
+    window.removeEventListener('click', resume);
+    window.removeEventListener('keydown', resume);
   };
 }
 
@@ -155,5 +163,58 @@ export function playGameVoice(src, fallbackText) {
     }
   } catch {
     if (fallbackText) speakGameText(fallbackText);
+  }
+}
+
+export function gameBgmEnabled() {
+  return bgmEnabled;
+}
+
+export function setGameBgmEnabled(value) {
+  bgmEnabled = value;
+  try { localStorage.setItem(bgmPreference, value ? 'on' : 'off'); }
+  catch { /* The setting still applies in this tab. */ }
+  if (!value) {
+    if (activeBgm) {
+      try { activeBgm.pause(); } catch { /* ignore */ }
+    }
+  } else {
+    resumeGameBgm();
+  }
+}
+
+export function startGameBgm(src, volume = 0.28) {
+  desiredBgm = { src, volume };
+  if (!bgmEnabled || !src || typeof Audio === 'undefined') return;
+  if (activeBgm && activeBgm.dataset?.src === src) {
+    activeBgm.volume = volume;
+    if (activeBgm.paused) {
+      const p = activeBgm.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+    return;
+  }
+  if (activeBgm) {
+    try { activeBgm.pause(); activeBgm.currentTime = 0; } catch { /* ignore */ }
+  }
+  const audio = cachedAudio(src);
+  audio.dataset.src = src;
+  audio.loop = true;
+  audio.volume = volume;
+  activeBgm = audio;
+  const p = audio.play();
+  if (p && typeof p.catch === 'function') p.catch(() => {});
+}
+
+export function resumeGameBgm() {
+  if (!bgmEnabled || !desiredBgm) return;
+  startGameBgm(desiredBgm.src, desiredBgm.volume);
+}
+
+export function stopGameBgm() {
+  desiredBgm = null;
+  if (activeBgm) {
+    try { activeBgm.pause(); activeBgm.currentTime = 0; } catch { /* ignore */ }
+    activeBgm = null;
   }
 }

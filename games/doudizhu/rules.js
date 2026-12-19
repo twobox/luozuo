@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { classify, deck, sortCards } from './cards.js';
 
+export const requireReady = true;
+
 export const seats = ['一号位', '二号位', '三号位'].map((label, index) => ({
   id: 'seat' + (index + 1), label, detail: '三人牌桌',
 }));
