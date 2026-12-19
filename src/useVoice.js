@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { request } from './socket.js';
 
-function removeAttachedAudio(audioElements) {
+function removeAttachedAudio(audioElements, attachedAudioByTrack) {
   for (const element of audioElements) element.remove();
   audioElements.clear();
+  attachedAudioByTrack.clear();
 }
 
 export function useVoice({ members, connected, notify }) {
   const roomRef = useRef(null);
   const audioElements = useRef(new Set());
+  const attachedAudioByTrack = useRef(new Map());
   const mounted = useRef(false);
   const intentionalDisconnect = useRef(false);
   const operation = useRef(0);
@@ -21,7 +23,7 @@ export function useVoice({ members, connected, notify }) {
     intentionalDisconnect.current = true;
     roomRef.current?.disconnect();
     roomRef.current = null;
-    removeAttachedAudio(audioElements.current);
+    removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
   }, []);
 
   useEffect(() => {
@@ -43,8 +45,17 @@ export function useVoice({ members, connected, notify }) {
 
   const attachTrack = useCallback(track => {
     if (track.kind !== Track.Kind.Audio) return;
+    const trackKey = track.sid ?? track.mediaStreamTrack?.id ?? track;
+    const previous = attachedAudioByTrack.current.get(trackKey);
+    if (previous) {
+      for (const element of previous) {
+        audioElements.current.delete(element);
+        element.remove();
+      }
+    }
     const attached = track.attach();
     const elements = Array.isArray(attached) ? attached : [attached];
+    attachedAudioByTrack.current.set(trackKey, elements);
     for (const element of elements) {
       element.autoplay = true;
       element.playsInline = true;
@@ -58,17 +69,19 @@ export function useVoice({ members, connected, notify }) {
     const room = new Room({ adaptiveStream: false, dynacast: false });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
     room.on(RoomEvent.TrackUnsubscribed, track => {
+      const trackKey = track.sid ?? track.mediaStreamTrack?.id ?? track;
       const detached = track.detach();
       const elements = Array.isArray(detached) ? detached : [detached];
       for (const element of elements) {
         audioElements.current.delete(element);
         element.remove();
       }
+      attachedAudioByTrack.current.delete(trackKey);
     });
     room.on(RoomEvent.Disconnected, () => {
       if (intentionalDisconnect.current || !mounted.current) return;
       roomRef.current = null;
-      removeAttachedAudio(audioElements.current);
+      removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
       setEnabled(false);
       setMuted(false);
       notify('房间语音连接已断开，请重新加入');
