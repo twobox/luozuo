@@ -37,9 +37,9 @@
 .go-board-stone.white.last-move::after { border-color: #9b522d; }
 .go-board-stone.winning { outline: 2px solid #38624b; outline-offset: -2px; }
 .go-board-stone.black.winning { outline-color: #8bb89b; }
-.go-board-stone.ghost { opacity: 0; }
-.go-intersection:focus-visible .ghost { opacity: .45; }
-@media (hover: hover) { .go-intersection:hover .ghost { opacity: .47; } }
+.go-board-stone.go-ghost { opacity: 0; }
+.go-intersection:focus-visible .go-ghost { opacity: .45; }
+@media (hover: hover) { .go-intersection:hover .go-ghost { opacity: .47; } }
 .go-board-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 14px; min-height: 41px; color: #536359; font-size: 12px; }
 .go-board-footer .text-button { font-size: 12px; }
 .go-board-footer-actions { display: flex; align-items: center; gap: 4px; }
@@ -51,5 +51,5 @@
   .go-board-footer-actions .icon-button { min-height: 44px; }
 }
 @media (max-width: 340px) {
-  .go-board-footer .board-rule { font-size: 11px; }
+  .go-board-footer .go-board-rule { font-size: 11px; }
 }

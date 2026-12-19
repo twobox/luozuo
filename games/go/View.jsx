@@ -42,7 +42,7 @@ function Board({ state, enabled, side, onPlay }) {
               onClick={() => { if (!blocked) onPlay(index); }}>
               {stone
                 ? <span className={'board-stone go-board-stone ' + stone + (state.last === index ? ' last-move' : '') + (line ? ' winning' : '')} />
-                : <>{stars.includes(index) && <i className="go-board-star" />}{!blocked && <i className={'board-stone go-board-stone ghost ' + side} />}</>}
+                : <>{stars.includes(index) && <i className="go-board-star" />}{!blocked && <i className={'board-stone go-board-stone go-ghost ' + side} />}</>}
             </button>
           );
         })}
@@ -121,7 +121,7 @@ export function GoView({ room, connected, send, confirm, invite }) {
       </div>
       <div className="go-board-footer">
         {!active && <span>19 × 19 棋盘</span>}
-        {active || canStart ? <span className="board-rule">围地取势 · 黑棋先手</span>
+        {active || canStart ? <span className="go-board-rule">围地取势 · 黑棋先手</span>
           : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
         <div className="go-board-footer-actions">
           {active && ownSeat && <button className="icon-button" type="button"
