@@ -26,28 +26,23 @@ function Board({ state, enabled, side, onPlay }) {
   }
 
   return (
-    <div className="board-frame">
-      <div className="board-intersections" aria-label="十五路五子棋棋盘，方向键移动选点" ref={boardRef}>
+    <div className="gomoku-board-frame">
+      <div className="gomoku-board-intersections" aria-label="十五路五子棋棋盘，方向键移动选点" ref={boardRef}>
         {board.map((stone, index) => {
           const blocked = !enabled || Boolean(stone);
           const column = index % size;
           const row = Math.floor(index / size);
           const line = state?.line.includes(index);
-          let classes = 'intersection';
-          if (column === 0) classes += ' first-col';
-          if (column === size - 1) classes += ' last-col';
-          if (row === 0) classes += ' first-row';
-          if (row === size - 1) classes += ' last-row';
           return (
-            <button key={index} type="button" className={classes}
+            <button key={index} type="button" className="gomoku-intersection"
               tabIndex={index === focused ? 0 : -1}
               aria-label={String.fromCharCode(65 + column) + (row + 1) + (stone === 'black' ? ' 黑棋' : stone === 'white' ? ' 白棋' : ' 空位')}
               aria-disabled={blocked} onFocus={() => setFocused(index)}
               onKeyDown={event => moveFocus(event, index)}
               onClick={() => { if (!blocked) onPlay(index); }}>
               {stone
-                ? <span className={'board-stone ' + stone + (state.last === index ? ' last-move' : '') + (line ? ' winning' : '')} />
-                : <>{stars.includes(index) && <i className="board-star" />}{!blocked && <i className={'board-stone ghost ' + side} />}</>}
+                ? <span className={'board-stone gomoku-board-stone ' + stone + (state.last === index ? ' last-move' : '') + (line ? ' winning' : '')} />
+                : <>{stars.includes(index) && <i className="gomoku-board-star" />}{!blocked && <i className={'board-stone gomoku-board-stone gomoku-ghost ' + side} />}</>}
             </button>
           );
         })}
@@ -120,14 +115,14 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
         })}><Flag size={16} />认输</button>)}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={turn} />
-      <div className="board-stage">
+      <div className="gomoku-board-stage">
         <Board state={state} enabled={enabled} side={ownSeat?.id} onPlay={index => act('move', { index })} />
       </div>
-      <div className="board-footer">
+      <div className="gomoku-board-footer">
         {!active && <span>15 × 15 棋盘</span>}
-        {active || canStart ? <span className="board-rule">五子连珠 · 黑棋先手</span>
+        {active || canStart ? <span className="gomoku-board-rule">五子连珠 · 黑棋先手</span>
           : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
-        <div className="board-footer-actions">
+        <div className="gomoku-board-footer-actions">
           {active && ownSeat && <button className="icon-button" type="button"
             disabled={!available || pending || offer || !canUndo(state, ownSeat.id)}
             onClick={() => act('undo')}><Undo2 size={18} aria-hidden="true" />悔棋</button>}
