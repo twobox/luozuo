@@ -310,15 +310,15 @@
 .dd-review-row { display: grid; gap: 5px; padding: 7px 0; overflow-wrap: anywhere; }
 .dd-review-row .dd-cards { justify-content: start; }
 
-.seat-marker:is(.seat1, .seat2, .seat3) {
+.dd-panel .seat-marker:is(.seat1, .seat2, .seat3) {
   width: 18px;
   height: 24px;
   border-radius: 4px;
   border: 1px solid #cbb78e;
   background: #f3e3c3;
 }
-.seat-marker.seat2 { background: #e6efe4; border-color: #b6cbb4; }
-.seat-marker.seat3 { background: #f2e3dc; border-color: #d4b3a6; }
+.dd-panel .seat-marker.seat2 { background: #e6efe4; border-color: #b6cbb4; }
+.dd-panel .seat-marker.seat3 { background: #f2e3dc; border-color: #d4b3a6; }
 
 @container (max-width: 570px) {
   .dd-table { padding: 12px; gap: 7px; min-height: 375px; grid-template-rows: auto minmax(134px, 1fr) auto; }

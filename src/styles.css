@@ -80,7 +80,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .button:disabled { opacity: .46; }
 .button-small { background: var(--subtle); color: var(--pine-dark); min-height: 36px; padding: 0 10px; font-size: 13px; }
 .button-small:hover:not(:disabled) { background: #dfe8dc; }
-.bot-add-button { width: 100%; margin: 5px 0 3px; }
 .bot-picker { display: grid; gap: 7px; margin-top: 12px; }
 .bot-picker button { display: grid; gap: 4px; padding: 11px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); }
 .bot-picker button:hover { background: var(--subtle); border-color: #b8c8b9; }
