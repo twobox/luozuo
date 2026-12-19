@@ -32,7 +32,7 @@ function Board({ state, enabled, side, onPlay }) {
           const blocked = !enabled || Boolean(stone);
           const column = index % size;
           const row = Math.floor(index / size);
-          const line = state?.line.includes(index);
+          const line = state?.line?.includes(index) ?? false;
           let classes = 'intersection';
           if (column === 0) classes += ' first-col';
           if (column === size - 1) classes += ' last-col';
@@ -118,6 +118,7 @@ export function GoView({ room, connected, send, confirm, invite }) {
           : <button className="button button-outline resign-button" disabled={!connected} onClick={() => confirm({
           title: '确定认输？', text: '这局将结束，对方获胜。', label: '认输', action: () => send('match:forfeit'),
         })}><Flag size={16} />认输</button>)}
+        {active && ownSeat && !offer && <button className="button button-outline" disabled={!enabled || pending} onClick={() => act('pass')}>停着</button>}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={turn} />
       <div className="board-stage">
