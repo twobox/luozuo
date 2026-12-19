@@ -8,6 +8,14 @@ function removeAttachedAudio(audioElements, attachedAudioByTrack) {
   attachedAudioByTrack.clear();
 }
 
+function removeDetachedAudio(audioElements) {
+  for (const element of audioElements) {
+    if (element.isConnected && element.srcObject?.getAudioTracks().length) continue;
+    element.remove();
+    audioElements.delete(element);
+  }
+}
+
 function audioTrackKey(track, participant) {
   return participant?.identity ?? track.sid ?? track.mediaStreamTrack?.id ?? track;
 }
@@ -49,6 +57,7 @@ export function useVoice({ members, connected, notify }) {
 
   const attachTrack = useCallback((track, _publication, participant) => {
     if (track.kind !== Track.Kind.Audio) return;
+    removeDetachedAudio(audioElements.current);
     const trackKey = audioTrackKey(track, participant);
     const previous = attachedAudioByTrack.current.get(trackKey);
     if (previous) {
