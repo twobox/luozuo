@@ -24,15 +24,19 @@ npm start
 
 ```bash
 install -d -m 700 data
-docker compose build
 read -rsp '初始访问口令: ' luozuo_password
 printf '\n'
 printf '%s' "$luozuo_password" | docker compose run --rm -T app node server/init-auth.js
 unset luozuo_password
+docker compose run --rm app npm ci --no-audit --no-fund
+docker compose run --rm app npm run build
+docker compose run --rm app npm prune --omit=dev --no-audit --no-fund
 docker compose up -d --wait
 ```
 
-默认监听 `127.0.0.1:4186`。公网部署可在私有的 `.env` 中通过 `LUOZUO_BIND_IP` 和 `LUOZUO_PORT` 设置反向代理可访问的地址，启用 `LUOZUO_SECURE_COOKIES=1`，并把 `LUOZUO_TRUST_PROXY` 设为可信代理的来源 IP。更新源码后运行 `docker compose up -d --build --wait`，认证数据保存在 `data/`。
+默认监听 `127.0.0.1:4186`。公网部署可在私有的 `.env` 中通过 `LUOZUO_BIND_IP` 和 `LUOZUO_PORT` 设置反向代理可访问的地址，启用 `LUOZUO_SECURE_COOKIES=1`，并把 `LUOZUO_TRUST_PROXY` 设为可信代理的来源 IP。认证数据保存在 `data/`。
+
+Compose 使用通用的 Node Docker 镜像作为运行环境，项目源码通过挂载进入 `/app`。更新源码后，在项目目录重新执行依赖安装和生产构建，再运行 `docker compose up -d --wait`。依赖目录和构建产物保存在项目目录中，认证数据保存在 `data/`。
 
 ## 访问与管理
 
