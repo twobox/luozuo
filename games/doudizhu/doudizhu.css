@@ -307,24 +307,24 @@
 @keyframes dd-deal-hand {
   0% {
     opacity: 0;
-    transform: translateY(-110px) scale(0.72) rotate(-6deg);
+    transform: translateX(calc(var(--deal-offset, 0) * -28px)) scale(0.92);
   }
-  70% {
+  18% {
     opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1) rotate(0deg);
+    transform: translateX(0) scale(1);
   }
 }
 @keyframes dd-deal-bottom {
   0% {
     opacity: 0;
-    transform: translateY(36px) scale(0.75);
+    transform: translateX(calc(var(--deal-offset, 0) * -36px)) scale(0.9);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateX(0) scale(1);
   }
 }
 @keyframes dd-bottom-flip {
@@ -338,23 +338,16 @@
   }
 }
 .dd-hand.dd-dealing .dd-card {
-  animation: dd-deal-hand 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--card-index, 0) * 45ms);
+  animation: dd-deal-hand 3.3s cubic-bezier(0.25, 0.85, 0.35, 1) backwards;
+  animation-duration: 3.3s !important;
 }
 .dd-bottom.dd-dealing .dd-card {
-  animation: dd-deal-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--card-index, 0) * 90ms);
+  animation: dd-deal-bottom 3.3s cubic-bezier(0.25, 0.85, 0.35, 1) backwards;
+  animation-duration: 3.3s !important;
 }
 .dd-bottom.dd-bottom-revealed .dd-card {
-  animation: dd-bottom-flip 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--card-index, 0) * 70ms);
-}
-@media (prefers-reduced-motion: reduce) {
-  .dd-hand.dd-dealing .dd-card,
-  .dd-bottom.dd-dealing .dd-card,
-  .dd-bottom.dd-bottom-revealed .dd-card {
-    animation: none;
-  }
+  animation: dd-bottom-flip 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-duration: 0.32s !important;
 }
 .dd-back {
   border-color: #b0996c;

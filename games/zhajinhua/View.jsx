@@ -394,7 +394,7 @@ export function ZhajinhuaView({ room, connected, send, invite }) {
                 </div>
               </div>
               {state && (
-                <div className="zjh-own-hand" aria-label="你的手牌">
+                <div key={state.id} className="zjh-own-hand card-deal-anim zjh-deal-anim" aria-label="你的手牌">
                   {(ownCards ?? [null, null, null]).map((card, index) => (
                     <Card
                       key={card ?? 'own-back-' + index}

@@ -4,6 +4,7 @@ import {
   Spade, Sparkles, Trophy, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { playCardSelectSound } from '../../src/gameAudio.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, interpretations, suggestPlays } from './cards.js';
 import { cardNotes, paodekuaiActionNotes, paodekuaiActionSpeech } from './sounds.js';
@@ -91,7 +92,7 @@ function HandCards({ cards, chosen, onSelect, onSetSelected, disabled }) {
 
   return (
     <div
-      className="pdk-hand"
+      className="pdk-hand card-deal-anim pdk-deal-anim"
       role="group"
       aria-label="你的手牌"
       onPointerMove={onSelect ? moveDrag : undefined}
@@ -262,6 +263,8 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
 
   function toggleCard(card) {
     setHint({ turnId, index: -1 });
+    const willSelect = !chosen.includes(card);
+    playCardSelectSound(willSelect);
     setSelection(prev => {
       const current = prev.turnId === turnId ? prev.cards : [];
       return { turnId, cards: current.includes(card) ? current.filter(item => item !== card) : [...current, card] };
@@ -273,8 +276,14 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
     setSelection(prev => {
       const current = prev.turnId === turnId ? prev.cards : [];
       const has = current.includes(card);
-      if (selected && !has) return { turnId, cards: [...current, card] };
-      if (!selected && has) return { turnId, cards: current.filter(item => item !== card) };
+      if (selected && !has) {
+        playCardSelectSound(true);
+        return { turnId, cards: [...current, card] };
+      }
+      if (!selected && has) {
+        playCardSelectSound(false);
+        return { turnId, cards: current.filter(item => item !== card) };
+      }
       return prev;
     });
   }
@@ -286,6 +295,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
     const next = suggestions[index];
     setSelection({ turnId, cards: next.cards });
     setPickedComboKey(next.combo.key);
+    playCardSelectSound(true);
   }
 
   let selectionLabel = '';
@@ -551,6 +561,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
 
             {active && !drawing && (
               <HandCards
+                key={state.id}
                 cards={hand}
                 chosen={chosen}
                 disabled={!enabled}

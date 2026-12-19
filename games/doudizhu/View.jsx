@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { playCardSelectSound } from '../../src/gameAudio.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, classify, combinationNames, suggestPlays } from './cards.js';
@@ -11,8 +12,8 @@ const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
 const sideName = side => side === 'landlord' ? '地主' : '农民';
 const undoNotices = { accept: '已悔棋', decline: '悔棋请求被拒绝', cancel: '悔棋请求已撤回', expired: '悔棋请求已超时' };
 
-function Card({ card, selected, onSelect, onDragStart, disabled, index }) {
-  const style = index !== undefined ? { '--card-index': index } : undefined;
+function Card({ card, selected, onSelect, onDragStart, disabled, dealOffset }) {
+  const style = dealOffset !== undefined ? { '--deal-offset': dealOffset } : undefined;
   if (card === undefined) return <span className="dd-card dd-back" style={style} aria-hidden="true" />;
   const { face, suit, label, red } = cardFace(card);
   const classes = 'dd-card' + (red ? ' dd-red' : '') + (card >= 52 ? ' dd-joker' : '');
@@ -71,8 +72,10 @@ function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSe
       onPointerMove={onSelect ? moveDrag : undefined}>
       {rows.map((row, index) => {
         const rowOffset = index === 0 ? 0 : split;
+        const center = (cards.length - 1) / 2;
         return <div className="dd-card-row" key={index} style={{ '--cards': row.length }}>
-          {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card} index={rowOffset + offset}
+          {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card}
+            dealOffset={Number(((rowOffset + offset) - center).toFixed(2))}
             selected={chosen?.includes(card)} onDragStart={onSelect ? startDrag : undefined}
             {...{ onSelect, disabled }} />)}
         </div>;
@@ -211,22 +214,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState({ turnId: null, cards: [] });
   const [hint, setHint] = useState({ turnId: null, index: -1 });
-  const [dealing, setDealing] = useState(false);
   const dealSig = active ? `${match.players.join(',')}:${state.deal}` : null;
-  const prevDealSig = useRef(null);
-  useEffect(() => {
-    if (!dealSig) {
-      prevDealSig.current = null;
-      setDealing(false);
-      return;
-    }
-    if (dealSig !== prevDealSig.current) {
-      prevDealSig.current = dealSig;
-      setDealing(true);
-      const timer = setTimeout(() => setDealing(false), 1150);
-      return () => clearTimeout(timer);
-    }
-  }, [dealSig]);
   const turnId = match?.clock?.id;
   const hand = state?.hand ?? [];
   const chosen = turnId === selection.turnId ? selection.cards : [];
@@ -271,6 +259,8 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
 
   function toggleCard(card) {
     setHint({ turnId, index: -1 });
+    const willSelect = !chosen.includes(card);
+    playCardSelectSound(willSelect);
     setSelection(prev => {
       const current = prev.turnId === turnId ? prev.cards : [];
       return { turnId, cards: current.includes(card) ? current.filter(item => item !== card) : [...current, card] };
@@ -282,8 +272,14 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
     setSelection(prev => {
       const current = prev.turnId === turnId ? prev.cards : [];
       const has = current.includes(card);
-      if (selected && !has) return { turnId, cards: [...current, card] };
-      if (!selected && has) return { turnId, cards: current.filter(item => item !== card) };
+      if (selected && !has) {
+        playCardSelectSound(true);
+        return { turnId, cards: [...current, card] };
+      }
+      if (!selected && has) {
+        playCardSelectSound(false);
+        return { turnId, cards: current.filter(item => item !== card) };
+      }
       return prev;
     });
   }
@@ -292,10 +288,11 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
     const index = hint.turnId !== turnId ? 0 : (hint.index + 1) % suggestions.length;
     setHint({ turnId, index });
     setSelection({ turnId, cards: suggestions[index] });
+    playCardSelectSound(true);
   }
 
   const bottomBlock = (
-    <div className={'dd-bottom' + (dealing ? ' dd-dealing' : '') + (state?.bottom ? ' dd-bottom-revealed' : '')}>
+    <div className={'dd-bottom' + (active && !state?.bottom ? ' dd-dealing' : '') + (state?.bottom ? ' dd-bottom-revealed' : '')}>
       <span>地主牌</span>
       <CardRows
         key={dealSig ? `${dealSig}-${state?.bottom ? 'open' : 'closed'}` : 'idle'}
@@ -406,7 +403,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
                 onClick={() => setSelection({ turnId, cards: [] })}><X size={16} /></button>}
             </div>}
           </div>
-          {active && <CardRows key={dealSig ?? 'hand'} cards={hand} label="你的手牌" className={'dd-hand' + (dealing ? ' dd-dealing' : '')} chosen={chosen}
+          {active && <CardRows key={dealSig ?? 'hand'} cards={hand} label="你的手牌" className="dd-hand dd-dealing" chosen={chosen}
             disabled={!enabled || bidding} onSelect={toggleCard} onSetSelected={setCardSelected} />}
         </div>}
         {!ownSeat && active && <p className="dd-observing">观战中</p>}

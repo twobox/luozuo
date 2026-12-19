@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
+import { chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
 import { botByGame, rulesByGame } from './games.js';
 
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -131,8 +131,11 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       stopBot(room);
       return;
     }
-    const seat = room.match.state.turn ? room.seats.find(item => item.id === room.match.state.turn) :
-      room.seats.find(item => room.members.get(item.playerId)?.bot && room.match.state.lastSeat !== item.id);
+    const rules = rulesByGame.get(room.game);
+    const seat = rules?.botSeat
+      ? rules.botSeat(room.match.state, room)
+      : room.match.state.turn ? room.seats.find(item => item.id === room.match.state.turn)
+        : room.seats.find(item => room.members.get(item.playerId)?.bot && room.match.state.lastSeat !== item.id);
     const member = seat && room.members.get(seat.playerId);
     const botRules = botByGame.get(room.game);
     const offer = room.match.state.offer;
@@ -166,13 +169,17 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     const botWait = fixedBotDelay ?? rulesByGame.get(room.game)?.botDelay?.(room.match.state, seat.id) ?? 500;
     room.botTimer = setTimeout(async () => {
       room.botTimer = null;
-      if (!active(room) || !allSeatedOnline(room) || room.match.state.offer ||
-          (room.match.state.turn !== seat.id && room.match.state.lastSeat === seat.id)) return;
+      const stillExpected = () => {
+        const currentRules = rulesByGame.get(room.game);
+        if (currentRules?.botSeat) return currentRules.botSeat(room.match.state, room)?.id === seat.id;
+        return room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id;
+      };
+      if (!active(room) || !allSeatedOnline(room) || room.match.state.offer || !stillExpected()) return;
       room.botThinking = true;
       let action;
       try {
-        const rules = rulesByGame.get(room.game);
-        const playerView = rules.view ? rules.view(room.match.state, seat.id, room.match.result) : room.match.state;
+        const currentRules = rulesByGame.get(room.game);
+        const playerView = currentRules.view ? currentRules.view(room.match.state, seat.id, room.match.result) : room.match.state;
         action = await botRules.chooseBotAction({
           game: room.game, seat: seat.id, difficulty: member.botDifficulty, view: playerView,
         });
@@ -181,8 +188,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       }
       if (!action) return;
       action.turnId = room.match.clock?.id;
-      if (active(room) && allSeatedOnline(room) && !room.match.state.offer &&
-          (room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id)) {
+      if (active(room) && allSeatedOnline(room) && !room.match.state.offer && stillExpected()) {
         advanceMatch(room, rulesByGame.get(room.game).play(room.match.state, seat.id, action));
       }
     }, botWait);
@@ -668,8 +674,20 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       publish(room);
     });
 
-    inRoom('chat:send', (room, member, { text, reaction }) => {
+    inRoom('chat:send', (room, member, { text, reaction, voice }) => {
       const now = Date.now();
+      if (voice !== undefined) {
+        if (now - (member.lastVoiceChat ?? 0) < 3_000) throw new Error('语音发送太快，请 3 秒后再试');
+        const item = chatVoiceById.get(voice);
+        if (!item) throw new Error('请从面板选择语音');
+        member.lastVoiceChat = now;
+        member.lastChat = now;
+        addMessage(room, {
+          kind: 'voice', from: member.id, name: member.name, voice: item.id, src: item.src, text: item.text,
+        });
+        publish(room);
+        return;
+      }
       if (now - (member.lastChat ?? 0) < 450) throw new Error('发送太快，请稍等');
       if (reaction !== undefined) {
         if (!reactions.includes(reaction)) throw new Error('请从面板选择表情');

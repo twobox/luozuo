@@ -4,6 +4,7 @@ let context;
 let output;
 let activeVoice = null;
 let activeSfx = null;
+let activeSfxTimer = null;
 let activeBgm = null;
 let desiredBgm = null;
 const audioCache = new Map();
@@ -24,6 +25,10 @@ export function setGameAudioEnabled(value) {
   enabled = value;
   if (output) output.gain.setValueAtTime(value ? 1 : 0, context.currentTime);
   if (!value) {
+    if (activeSfxTimer) {
+      clearTimeout(activeSfxTimer);
+      activeSfxTimer = null;
+    }
     for (const player of [activeVoice, activeSfx]) {
       if (player) {
         try { player.pause(); player.currentTime = 0; } catch { /* ignore */ }
@@ -92,6 +97,19 @@ export function playGameNotes(notes, delay = 0) {
   }
 }
 
+export function playCardSelectSound(selected = true) {
+  if (!enabled) return;
+  const notes = selected
+    ? [
+      { type: 'triangle', frequency: 980, endFrequency: 620, duration: 0.032, volume: 0.14 },
+      { type: 'sine', frequency: 1680, endFrequency: 920, duration: 0.018, volume: 0.055 },
+    ]
+    : [
+      { type: 'triangle', frequency: 660, endFrequency: 400, duration: 0.03, volume: 0.11 },
+    ];
+  playGameNotes(notes);
+}
+
 export function speakGameText(text) {
   if (!enabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
@@ -122,9 +140,13 @@ function cachedAudio(src) {
   return audio;
 }
 
-export function playGameSfx(src, volume = 0.72) {
+export function playGameSfx(src, volume = 0.72, durationMs = 0) {
   if (!enabled || !src || typeof Audio === 'undefined') return;
   try {
+    if (activeSfxTimer) {
+      clearTimeout(activeSfxTimer);
+      activeSfxTimer = null;
+    }
     if (activeSfx) {
       activeSfx.pause();
       activeSfx.currentTime = 0;
@@ -135,6 +157,28 @@ export function playGameSfx(src, volume = 0.72) {
     activeSfx = audio;
     const promise = audio.play();
     if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+    if (durationMs > 0) {
+      const fadeMs = Math.min(110, Math.floor(durationMs * 0.25));
+      const fadeStart = Math.max(40, durationMs - fadeMs);
+      activeSfxTimer = setTimeout(() => {
+        if (activeSfx !== audio) return;
+        const steps = 5;
+        let step = 0;
+        const stepInterval = Math.max(12, Math.floor(fadeMs / steps));
+        const fade = () => {
+          if (activeSfx !== audio) return;
+          step += 1;
+          if (step >= steps) {
+            try { audio.pause(); audio.currentTime = 0; audio.volume = volume; } catch { /* ignore */ }
+            activeSfxTimer = null;
+            return;
+          }
+          audio.volume = Math.max(0, volume * (1 - step / steps));
+          activeSfxTimer = setTimeout(fade, stepInterval);
+        };
+        fade();
+      }, fadeStart);
+    }
   } catch {
     // Ignore playback blocks
   }

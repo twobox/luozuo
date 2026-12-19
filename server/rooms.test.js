@@ -486,3 +486,140 @@ test('斗地主支持准备阶段：机器人自动准备，全员准备后自�
     await env.cleanup();
   }
 });
+
+test('奉新麻将支持准备自动发牌、真人出牌与三机器人联动推进', async () => {
+  const wait = async (check, timeoutMs = 4000) => {
+    const start = Date.now();
+    while (!check()) {
+      if (Date.now() - start > timeoutMs) throw new Error('等待超时');
+      await new Promise(r => setTimeout(r, 30));
+    }
+  };
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40, botDelay: 120 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', { name: '东家', game: 'fengxin-mahjong' });
+    assert.equal(created.ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'south' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'west' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'north' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:ready', { ready: true })).ok, true);
+    assert.ok(latest.match);
+    assert.equal(latest.match.state.turn, 'east');
+    assert.ok(latest.match.clock?.id);
+
+    // 真人出第一张牌
+    const tile1 = latest.match.state.hands.east[0];
+    const play1 = await client.timeout(1500).emitWithAck('match:play', {
+      type: 'discard',
+      tile: tile1,
+      version: latest.match.state.version,
+      turnId: latest.match.clock.id,
+    });
+    assert.equal(play1.ok, true, `第一手出牌应成功: ${play1.error}`);
+
+    // 等待三个机器人行动完再次轮到东家（或有吃碰杠胡响应）
+    await wait(() => latest.match.result || latest.match.state.turn === 'east' || latest.match.state.myClaim, 4000);
+    if (!latest.match.result && latest.match.state.myClaim) {
+      const claimRes = await client.timeout(1500).emitWithAck('match:play', {
+        type: 'claim',
+        choice: 'pass',
+        version: latest.match.state.version,
+        turnId: latest.match.clock.id,
+      });
+      assert.equal(claimRes.ok, true, `响应过应成功: ${claimRes.error}`);
+      await wait(() => latest.match.result || latest.match.state.turn === 'east', 4000);
+    }
+    if (!latest.match.result && latest.match.state.turn === 'east') {
+      const tile2 = latest.match.state.hands.east[0];
+      const play2 = await client.timeout(1500).emitWithAck('match:play', {
+        type: 'discard',
+        tile: tile2,
+        version: latest.match.state.version,
+        turnId: latest.match.clock.id,
+      });
+      assert.equal(play2.ok, true, `第二手出牌应成功: ${play2.error}`);
+    }
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('房间聊天支持快捷语音广播并限制 3 秒发送频率', async () => {
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40 });
+  try {
+    const cookie = await env.loginCookie();
+    const host = await env.connectClient(cookie);
+    const guest = await env.connectClient(cookie);
+    let guestLatest = null;
+    guest.on('room:update', room => { guestLatest = room; });
+
+    const created = await host.timeout(1500).emitWithAck('room:create', { name: '房主', game: 'doudizhu' });
+    assert.equal(created.ok, true);
+    const joined = await guest.timeout(1500).emitWithAck('room:join', { name: '牌友', code: created.room.code });
+    assert.equal(joined.ok, true);
+
+    const first = await host.timeout(1500).emitWithAck('chat:send', { voice: 'hurry-up' });
+    assert.equal(first.ok, true);
+    const deadline = Date.now() + 1500;
+    while (guestLatest?.messages?.at(-1)?.kind !== 'voice' && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 20));
+    }
+    const voiceMsg = guestLatest.messages.at(-1);
+    assert.equal(voiceMsg.kind, 'voice');
+    assert.equal(voiceMsg.text, '搞快点，搞快点');
+    assert.equal(voiceMsg.src, '/voices/chat/hurry-up.mp3');
+
+    // 3 秒内再次发送应被拦截
+    const tooFast = await host.timeout(1500).emitWithAck('chat:send', { voice: 'sorry' });
+    assert.ok(!tooFast.ok);
+    assert.match(tooFast.error, /3 秒/);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('德州扑克支持房间设置、全员准备自动发牌与机器人联动完成整局', async () => {
+  const wait = async (check, timeoutMs = 4000) => {
+    const start = Date.now();
+    while (!check()) {
+      if (Date.now() - start > timeoutMs) throw new Error('等待超时');
+      await new Promise(r => setTimeout(r, 25));
+    }
+  };
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40, botDelay: 80 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', { name: '房主', game: 'texas-holdem' });
+    assert.equal(created.ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:settings', { players: 3, smallBlind: 10, startingStack: 1000 })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'standard', seatId: 'seat2' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'hard', seatId: 'seat3' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:ready', { ready: true })).ok, true);
+    assert.ok(latest.match);
+    assert.equal(latest.match.state.bigBlind, 20);
+    assert.equal(latest.match.state.turn, 'seat1');
+
+    // 真人全下推动直接摊牌或对手弃牌结算
+    const res = await client.timeout(1500).emitWithAck('match:play', {
+      type: 'allin',
+      version: latest.match.state.version,
+      turnId: latest.match.clock.id,
+    });
+    assert.equal(res.ok, true, `全下应成功: ${res.error}`);
+    await wait(() => Boolean(latest.match.result), 4000);
+    assert.ok(latest.match.result);
+    const sum = Object.values(latest.match.result.scores).reduce((a, b) => a + b, 0);
+    assert.equal(sum, 0);
+  } finally {
+    await env.cleanup();
+  }
+});

@@ -15,9 +15,10 @@ const entries = [
   ['paodekuai', '跑得快', 'cards', '2–6 人', '抽牌定庄、癞子百搭、紧邻压牌，先出完手牌获胜。', 'cards', true],
   ['guandan', '掼蛋', 'cards', '4 人', '两两组队，配合出牌与升级。', 'cards'],
   ['zhajinhua', '炸金花', 'cards', '2–6 人', '三张牌比大小，看牌、跟注、比牌拼胆识。', 'cards', true],
+  ['texas-holdem', '德州扑克', 'cards', '2–6 人', '两张底牌配五张公共牌，翻牌下注与心理博弈。', 'cards', true],
   ['niuniu', '牛牛', 'cards', '2–6 人', '五张牌凑十比牛，节奏明快的经典牌局。', 'cards', true],
   ['guangdong-mahjong', '广东麻将', 'mahjong', '4 人', '碰杠胡，四人围桌比牌技。', 'mahjong'],
-  ['fengxin-mahjong', '奉新麻将', 'mahjong', '4 人', '江西奉新的本地麻将玩法。', 'mahjong'],
+  ['fengxin-mahjong', '奉新麻将', 'mahjong', '4 人', '字可成顺、正副精百搭、冲关霸王精与同一首歌下精。', 'mahjong', true],
   ['undercover', '谁是卧底', 'party', '4–10 人', '轮流描述词语，投票找出卧底。', 'party'],
   ['werewolf', '狼人杀', 'party', '6–12 人', '白天发言，夜晚行动，找出隐藏的狼人。', 'party'],
   ['minesweeper', '扫雷对战', 'casual', '2 人', '轮流揭开方格，安全区域和得分决定胜负。', 'ludo', true],
@@ -31,5 +32,16 @@ export const games = entries.map(([id, name, category, players, description, art
 export const gameById = new Map(games.map(game => [game.id, game]));
 export const defaultGame = games[0];
 export const reactions = ['👏', '👍', '😂', '🔥', '❤️', '🎉'];
+export const chatVoices = [
+  { id: 'ready-play', text: '准备准备，打牌喽', src: '/voices/chat/ready-play.mp3' },
+  { id: 'hurry-up', text: '搞快点，搞快点', src: '/voices/chat/hurry-up.mp3' },
+  { id: 'sorry', text: '哈哈哈抱歉喽', src: '/voices/chat/sorry.mp3' },
+  { id: 'cant-hold', text: '这谁顶得住啊', src: '/voices/chat/cant-hold.mp3' },
+  { id: 'good-good', text: '好好好好好好', src: '/voices/chat/good-good.mp3' },
+  { id: 'just-this', text: '就这？', src: '/voices/chat/just-this.mp3' },
+  { id: 'seventeen', text: '十七张牌你能秒我', src: '/voices/chat/seventeen.mp3' },
+  { id: 'da-da', text: '打打打打打打打', src: '/voices/chat/da-da.mp3' },
+];
+export const chatVoiceById = new Map(chatVoices.map(item => [item.id, item]));
 export const normalizeCode = value => String(value ?? '').trim().toUpperCase();
 export const validCode = value => /^[23456789A-HJ-NP-Z]{6}$/.test(value);

@@ -369,7 +369,7 @@ export function NiuniuView({ room, connected, send, invite }) {
                 </div>
               </div>
               {state && (
-                <div className="nn-own-hand" aria-label="你的手牌">
+                <div key={state.id} className="nn-own-hand card-deal-anim nn-deal-anim" aria-label="你的手牌">
                   <HandCards cards={ownCards} info={ownInfo} />
                 </div>
               )}

@@ -3,7 +3,7 @@ import {
   Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle, Settings2,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
-import { categories, defaultGame, gameById, games, reactions } from '../../shared/games.js';
+import { categories, chatVoices, defaultGame, gameById, games, reactions } from '../../shared/games.js';
 import { gameViews } from '../gameViews.js';
 import { request } from '../socket.js';
 import { useVoice } from '../useVoice.js';
@@ -11,9 +11,25 @@ import { Avatar, Dialog, InviteDialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 
-const botGames = new Set(['gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai']);
-const configurableGames = new Set(['guess-number', 'zhajinhua', 'niuniu', 'paodekuai']);
+const botGames = new Set(['gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai', 'fengxin-mahjong', 'texas-holdem']);
+const configurableGames = new Set(['guess-number', 'zhajinhua', 'niuniu', 'paodekuai', 'fengxin-mahjong', 'texas-holdem']);
 const botPresetsByGame = {
+  'texas-holdem': {
+    prefix: '德州小落',
+    levels: [
+      ['easy', '休闲', '偏稳健跟注与过牌，适合熟悉德州节奏。'],
+      ['standard', '标准', '结合起手牌力与底池赔率理性加注和弃牌。'],
+      ['hard', '挑战', '积极施压并结合适度诈唬，对抗更刺激。'],
+    ],
+  },
+  'fengxin-mahjong': {
+    prefix: '麻将小落',
+    levels: [
+      ['easy', '休闲', '稳健留精与基础碰杠，适合熟悉奉新麻将。'],
+      ['standard', '标准', '懂得听牌选张、合理吃碰与副精杠。'],
+      ['hard', '挑战', '积极冲关听大口，吃碰杠胡节奏更紧凑。'],
+    ],
+  },
   doudizhu: {
     prefix: '斗地主小落',
     levels: [
@@ -105,10 +121,55 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
 function RoomChat({ room, connected, send }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showVoices, setShowVoices] = useState(false);
+  const [voiceCooldown, setVoiceCooldown] = useState(0);
   const [pending, setPending] = useState(false);
   const messages = useRef(null);
+  const seenVoiceIds = useRef(null);
+  const activeAudio = useRef(null);
   const lastId = room.messages.at(-1)?.id;
+
   useEffect(() => { messages.current.scrollTop = messages.current.scrollHeight; }, [lastId]);
+
+  function playChatAudio(src) {
+    if (!src) return;
+    try {
+      if (activeAudio.current) {
+        activeAudio.current.pause();
+        activeAudio.current.currentTime = 0;
+      }
+      const audio = new Audio(src);
+      audio.volume = 0.9;
+      activeAudio.current = audio;
+      void audio.play().catch(() => {});
+    } catch { /* ignore autoplay restriction */ }
+  }
+
+  useEffect(() => {
+    if (seenVoiceIds.current === null) {
+      seenVoiceIds.current = new Set(room.messages.filter(m => m.kind === 'voice').map(m => m.id));
+      return;
+    }
+    const fresh = room.messages.filter(m => m.kind === 'voice' && !seenVoiceIds.current.has(m.id));
+    if (!fresh.length) return;
+    for (const item of fresh) seenVoiceIds.current.add(item.id);
+    playChatAudio(fresh.at(-1).src);
+  }, [room.messages]);
+
+  useEffect(() => () => {
+    if (activeAudio.current) {
+      activeAudio.current.pause();
+      activeAudio.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (voiceCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setVoiceCooldown(prev => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [voiceCooldown > 0]);
 
   async function submit(event) {
     event.preventDefault();
@@ -117,6 +178,14 @@ function RoomChat({ room, connected, send }) {
     setPending(true);
     if (await send('chat:send', { text: value })) setText(current => current.trim() === value ? '' : current);
     setPending(false);
+  }
+
+  async function sendVoice(item) {
+    if (!connected || voiceCooldown > 0) return;
+    setShowVoices(false);
+    if (await send('chat:send', { voice: item.id })) {
+      setVoiceCooldown(3);
+    }
   }
 
   return (
@@ -128,7 +197,13 @@ function RoomChat({ room, connected, send }) {
           : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
             <Avatar name={message.name} />
             <div><span className="message-name">{message.name}</span>
-              <p className={'message-text' + (message.kind === 'reaction' ? ' reaction' : '')}>{message.text}</p></div>
+              {message.kind === 'voice'
+                ? <button type="button" className="message-text voice-msg" title="点击重听"
+                  onClick={() => playChatAudio(message.src)}>
+                  <Volume2 size={14} aria-hidden="true" /><span>{message.text}</span>
+                </button>
+                : <p className={'message-text' + (message.kind === 'reaction' ? ' reaction' : '')}>{message.text}</p>}
+            </div>
           </div>)}
       </div>
       <form className="chat-form" onSubmit={submit}>
@@ -138,8 +213,18 @@ function RoomChat({ room, connected, send }) {
             void send('chat:send', { reaction: emoji });
           }}>{emoji}</button>)}
         </div>}
+        {showVoices && <div className="voice-picker" aria-label="选择快捷语音">
+          {chatVoices.map(item => <button type="button" key={item.id} disabled={voiceCooldown > 0}
+            onClick={() => void sendVoice(item)}>
+            <Volume2 size={13} aria-hidden="true" /><span>{item.text}</span>
+          </button>)}
+          {voiceCooldown > 0 && <p className="voice-cooldown-tip">发送冷却中（{voiceCooldown}s）</p>}
+        </div>}
         <button type="button" className="icon-button" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
-          onClick={() => setShowEmoji(current => !current)}><Smile size={19} /></button>
+          onClick={() => { setShowVoices(false); setShowEmoji(current => !current); }}><Smile size={19} /></button>
+        <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
+          aria-expanded={showVoices} disabled={!connected}
+          onClick={() => { setShowEmoji(false); setShowVoices(current => !current); }}><Volume2 size={19} /></button>
         <input aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text} onChange={event => setText(event.target.value)} />
         <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
       </form>
@@ -250,9 +335,13 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
       })()}
       {settingsDialog && (room.game === 'zhajinhua'
         ? <ZhajinhuaSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />
-        : (room.game === 'niuniu' || room.game === 'paodekuai')
-          ? <BaseScoreSettingsDialog title={room.game === 'paodekuai' ? '跑得快设置' : '牛牛设置'} room={room} send={send} onClose={() => setSettingsDialog(false)} />
-          : <GuessSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />)}
+        : room.game === 'fengxin-mahjong'
+          ? <FengxinMahjongSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />
+          : room.game === 'texas-holdem'
+            ? <TexasHoldemSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />
+            : (room.game === 'niuniu' || room.game === 'paodekuai')
+              ? <BaseScoreSettingsDialog title={room.game === 'paodekuai' ? '跑得快设置' : '牛牛设置'} room={room} send={send} onClose={() => setSettingsDialog(false)} />
+              : <GuessSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />)}
     </main>
   );
 }
@@ -331,6 +420,78 @@ function BaseScoreSettingsDialog({ title, room, send, onClose }) {
         </label>
         <label className="field">底分
           <select value={base} onChange={event => setBase(Number(event.target.value))}>{[1, 2, 5, 10].map(value => <option key={value} value={value}>{value} 分</option>)}</select>
+        </label>
+      </div>
+      <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
+    </form>
+  </Dialog>;
+}
+
+function FengxinMahjongSettingsDialog({ room, send, onClose }) {
+  const [baseScore, setBaseScore] = useState(room.settings?.baseScore ?? 1);
+  const [smallSevenMult, setSmallSevenMult] = useState(room.settings?.smallSevenMult ?? 4);
+  const [sameSong, setSameSong] = useState(room.settings?.sameSong ?? true);
+  const [pending, setPending] = useState(false);
+  async function save(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    try { if (await send('room:settings', { baseScore, smallSevenMult, sameSong })) onClose(); }
+    finally { setPending(false); }
+  }
+  return <Dialog title="奉新麻将设置" icon={Settings2} onClose={onClose}>
+    <p className="dialog-description">开局前可调整底分、小七对倍数与同一首歌下精，当前对局结束后也能修改。</p>
+    <form className="entry-form" onSubmit={save}>
+      <div className="settings-range">
+        <label className="field">底分
+          <select value={baseScore} onChange={event => setBaseScore(Number(event.target.value))}>{[1, 2, 5].map(v => <option key={v} value={v}>{v} 分</option>)}</select>
+        </label>
+        <label className="field">小七对倍数
+          <select value={smallSevenMult} onChange={event => setSmallSevenMult(Number(event.target.value))}>
+            <option value={4}>×4（默认）</option>
+            <option value={2}>×2</option>
+          </select>
+        </label>
+      </div>
+      <label className="field">同一首歌（下精）
+        <select value={sameSong ? '1' : '0'} onChange={event => setSameSong(event.target.value === '1')}>
+          <option value="1">开启（局末翻下精算分）</option>
+          <option value="0">关闭</option>
+        </select>
+      </label>
+      <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
+    </form>
+  </Dialog>;
+}
+
+function TexasHoldemSettingsDialog({ room, send, onClose }) {
+  const [players, setPlayers] = useState(room.settings?.players ?? room.seats.length);
+  const [smallBlind, setSmallBlind] = useState(room.settings?.smallBlind ?? 5);
+  const [startingStack, setStartingStack] = useState(room.settings?.startingStack ?? 500);
+  const [pending, setPending] = useState(false);
+  async function save(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    try { if (await send('room:settings', { players, smallBlind, startingStack })) onClose(); }
+    finally { setPending(false); }
+  }
+  return <Dialog title="德州扑克设置" icon={Settings2} onClose={onClose}>
+    <p className="dialog-description">开局前可调整人数、盲注和起始筹码，当前对局结束后也能修改。</p>
+    <form className="entry-form" onSubmit={save}>
+      <label className="field">参与人数
+        <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6].map(v => <option key={v} value={v}>{v} 人</option>)}</select>
+      </label>
+      <div className="settings-range">
+        <label className="field">盲注（小/大）
+          <select value={smallBlind} onChange={event => setSmallBlind(Number(event.target.value))}>
+            {[1, 2, 5, 10].map(v => <option key={v} value={v}>{v} / {v * 2}</option>)}
+          </select>
+        </label>
+        <label className="field">起始筹码
+          <select value={startingStack} onChange={event => setStartingStack(Number(event.target.value))}>
+            {[200, 500, 1000, 2000].map(v => <option key={v} value={v}>{v}</option>)}
+          </select>
         </label>
       </div>
       <button className="button button-primary form-button" disabled={pending}>保存设置 <Settings2 size={17} /></button>
