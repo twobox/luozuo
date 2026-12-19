@@ -28,9 +28,9 @@ read -rsp '初始访问口令: ' luozuo_password
 printf '\n'
 printf '%s' "$luozuo_password" | docker compose run --rm -T app node server/init-auth.js
 unset luozuo_password
-docker compose run --rm app npm ci --no-audit --no-fund
-docker compose run --rm app npm run build
-docker compose run --rm app npm prune --omit=dev --no-audit --no-fund
+docker compose run --rm -T -e NODE_ENV=development app npm ci --no-audit --no-fund
+docker compose run --rm -T -e NODE_ENV=development app npm run build
+docker compose run --rm -T app npm prune --omit=dev --no-audit --no-fund
 docker compose up -d --wait
 ```
 
