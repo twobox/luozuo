@@ -7,7 +7,6 @@ import { authFile, readAuthFile } from './auth-store.js';
 import { installRooms } from './rooms.js';
 
 export async function createApp({
-  iceServers = [{ urls: 'stun:stun.l.google.com:19302' }],
   file = authFile,
   secureCookies = process.env.LUOZUO_SECURE_COOKIES === '1',
   trustProxy = process.env.LUOZUO_TRUST_PROXY || false,
@@ -58,7 +57,7 @@ export async function createApp({
     socket.on('disconnect', () => clearTimeout(timer));
   });
 
-  rooms = installRooms(io, iceServers, roomGrant, roomTimings, {
+  rooms = installRooms(io, roomGrant, roomTimings, {
     url: process.env.LIVEKIT_CONTROL_URL,
     appId: process.env.LIVEKIT_APP_ID,
     secret: process.env.LIVEKIT_APP_SECRET,
@@ -76,8 +75,7 @@ export async function createApp({
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const iceServers = process.env.ICE_SERVERS_JSON ? JSON.parse(process.env.ICE_SERVERS_JSON) : undefined;
-    const { server } = await createApp({ iceServers });
+    const { server } = await createApp();
     server.listen(Number(process.env.PORT ?? 4186), process.env.HOST ?? '0.0.0.0', () => {
       console.log('落座 running on port ' + server.address().port);
     });

@@ -45,7 +45,6 @@ export default function App({ accessRoom }) {
   const [game, setGame] = useState(gameFromPath);
   const route = useRef(code);
   const [room, setRoom] = useState(null);
-  const [iceServers, setIceServers] = useState([]);
   const joinedSocket = useRef(null);
   const replacedCode = useRef(null);
   const [name, setName] = useState(savedName);
@@ -92,7 +91,6 @@ export default function App({ accessRoom }) {
     updateRecent({ code: response.room.code, title: response.room.title, game: response.room.game, token: response.token });
     replacedCode.current = null;
     setRoom(response.room);
-    setIceServers(response.iceServers);
   }, [updateRecent]);
 
   useEffect(() => {
@@ -327,7 +325,7 @@ export default function App({ accessRoom }) {
           setError('');
           setEntry({ mode: 'join', fixedCode, observe });
         }} />}
-      {code && room && <Room key={room.code} {...{ room, connected, iceServers, send, notify, leave }} confirm={setConfirmation} />}
+      {code && room && <Room key={room.code} {...{ room, connected, send, notify, leave }} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
         {restoring ? <p role="status"><LoaderCircle className="spinning" size={22} /> 正在恢复房间…</p>
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}

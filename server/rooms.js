@@ -36,7 +36,7 @@ function roomSettings(game, settings = {}) {
   return { ...defaultSettings(game), ...settings };
 }
 
-export function installRooms(io, iceServers, roomGrant, timings = {}, voiceConfig = {}) {
+export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   const reconnectWindow = timings.reconnectWindow ?? defaultReconnectWindow;
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
   const inviteLifetime = timings.inviteLifetime ?? defaultInviteLifetime;
@@ -321,7 +321,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}, voiceConfi
     member.disconnectedAt = null;
     room.emptySince = null;
     publish(room);
-    return { room: view(room, member), token: member.token, iceServers };
+    return { room: view(room, member), token: member.token };
   }
 
   function addMember(socket, room, name, observe) {
@@ -752,17 +752,6 @@ export function installRooms(io, iceServers, roomGrant, timings = {}, voiceConfi
         throw new Error(result?.error || '语音服务暂时不可用');
       }
       return result;
-    });
-
-    inRoom('voice:signal', (room, member, { to, description, candidate }) => {
-      const peer = room.members.get(to);
-      if (!member.voice || !peer?.voice || !peer.socketId) return;
-      if (description && ['offer', 'answer'].includes(description.type) &&
-          typeof description.sdp === 'string' && description.sdp.length <= 30_000) {
-        io.to(peer.socketId).emit('voice:signal', { from: member.id, description });
-      } else if (candidate && typeof candidate.candidate === 'string' && candidate.candidate.length <= 2000) {
-        io.to(peer.socketId).emit('voice:signal', { from: member.id, candidate });
-      }
     });
 
     socket.on('disconnect', () => {

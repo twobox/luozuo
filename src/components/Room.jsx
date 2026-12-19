@@ -174,8 +174,8 @@ function RoomChat({ room, connected, send }) {
   );
 }
 
-function VoicePanel({ room, connected, iceServers, notify }) {
-  const voice = useVoice({ ...room, connected, iceServers, notify });
+function VoicePanel({ room, connected, notify }) {
+  const voice = useVoice({ ...room, connected, notify });
   return (
     <section className="side-panel voice-panel" aria-label="房间语音">
       <span className="voice-icon"><Volume2 size={20} /></span>
@@ -189,7 +189,7 @@ function VoicePanel({ room, connected, iceServers, notify }) {
   );
 }
 
-export function Room({ room, connected, iceServers, send, notify, leave, confirm }) {
+export function Room({ room, connected, send, notify, leave, confirm }) {
   const game = gameById.get(room.game);
   const GameView = gameViews.get(room.game);
   const [choose, setChoose] = useState(false);
@@ -244,7 +244,7 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
           <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
           <RoomChat {...{ room, connected, send }} />
-          <VoicePanel {...{ room, connected, iceServers, notify }} />
+          <VoicePanel {...{ room, connected, notify }} />
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
       </div>
