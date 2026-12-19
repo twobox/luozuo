@@ -8,6 +8,10 @@ function removeAttachedAudio(audioElements, attachedAudioByTrack) {
   attachedAudioByTrack.clear();
 }
 
+function audioTrackKey(track, participant) {
+  return participant?.identity ?? track.sid ?? track.mediaStreamTrack?.id ?? track;
+}
+
 export function useVoice({ members, connected, notify }) {
   const roomRef = useRef(null);
   const audioElements = useRef(new Set());
@@ -43,9 +47,9 @@ export function useVoice({ members, connected, notify }) {
     setBusy(false);
   }, [connected, disconnect]);
 
-  const attachTrack = useCallback(track => {
+  const attachTrack = useCallback((track, _publication, participant) => {
     if (track.kind !== Track.Kind.Audio) return;
-    const trackKey = track.sid ?? track.mediaStreamTrack?.id ?? track;
+    const trackKey = audioTrackKey(track, participant);
     const previous = attachedAudioByTrack.current.get(trackKey);
     if (previous) {
       for (const element of previous) {
@@ -68,8 +72,8 @@ export function useVoice({ members, connected, notify }) {
   const createRoom = useCallback(() => {
     const room = new Room({ adaptiveStream: false, dynacast: false });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
-    room.on(RoomEvent.TrackUnsubscribed, track => {
-      const trackKey = track.sid ?? track.mediaStreamTrack?.id ?? track;
+    room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
+      const trackKey = audioTrackKey(track, participant);
       const detached = track.detach();
       const elements = Array.isArray(detached) ? detached : [detached];
       for (const element of elements) {
