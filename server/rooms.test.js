@@ -447,3 +447,42 @@ test('牛牛支持动态设置、机器人抢庄下注亮牌、断线重连与�
     await env.cleanup();
   }
 });
+
+test('斗地主支持准备阶段：机器人自动准备，全员准备后自动开局，局后重置真人准备状态', async () => {
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40, botDelay: 250 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', { name: '房主', game: 'doudizhu' });
+    assert.equal(created.ok, true);
+    assert.equal(created.room.seats[0].ready, false);
+
+    // 添加两个机器人后均自动处于已准备状态，此时真人尚未准备所以不自动开局
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'seat2' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'standard', seatId: 'seat3' })).ok, true);
+    assert.equal(latest.seats[1].ready, true);
+    assert.equal(latest.seats[2].ready, true);
+    assert.equal(latest.match, null);
+
+    // 真人点击准备 -> 三家全员已准备 -> 自动开局
+    assert.equal((await client.timeout(1500).emitWithAck('room:ready', { ready: true })).ok, true);
+    assert.ok(latest.match);
+    assert.equal(latest.match.result, null);
+
+    // 认输结束后，真人重置为未准备，机器人保持已准备
+    assert.equal((await client.timeout(1500).emitWithAck('match:forfeit', {})).ok, true);
+    assert.ok(latest.match.result);
+    assert.equal(latest.seats[0].ready, false);
+    assert.equal(latest.seats[1].ready, true);
+    assert.equal(latest.seats[2].ready, true);
+
+    // 真人再次准备 -> 自动开始下一局
+    assert.equal((await client.timeout(1500).emitWithAck('room:ready', { ready: true })).ok, true);
+    assert.equal(latest.match.result, null);
+  } finally {
+    await env.cleanup();
+  }
+});

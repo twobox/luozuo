@@ -12,8 +12,7 @@
   padding: 8px 14px;
   background: #fbfaf5;
 }
-.dd-stakes, .dd-bottom, .dd-tools { display: flex; align-items: center; gap: 8px; }
-.dd-bottom { font-size: 13px; font-weight: 700; color: var(--muted); }
+.dd-stakes, .dd-tools { display: flex; align-items: center; gap: 8px; }
 .dd-stake {
   color: #785320;
   border: 1px solid #eaddc3;
@@ -23,6 +22,11 @@
   font-size: 12px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+}
+.dd-stake-idle {
+  color: var(--muted);
+  border-color: #e4e1d6;
+  background: #f4f1e8;
 }
 .dd-tools { gap: 3px; }
 .dd-tools .icon-button { min-width: 44px; min-height: 44px; }
@@ -36,6 +40,11 @@
   background: currentColor;
   transform: rotate(-45deg);
   border-radius: 2px;
+}
+.dd-seat-ready {
+  background: #16a34a3d;
+  color: #86efac;
+  border-color: #4ade8077;
 }
 .dd-table {
   position: relative;
@@ -64,6 +73,33 @@
   justify-content: space-between;
   align-items: start;
   gap: 7px;
+}
+.dd-opponents-with-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.dd-opponents-with-bottom > .dd-seat:last-child { justify-self: end; }
+.dd-top-observer {
+  display: grid;
+  gap: 8px;
+}
+.dd-top-observer > .dd-bottom { justify-self: center; }
+.dd-bottom {
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 10px 7px;
+  border-radius: 11px;
+  background: #12362ac2;
+  border: 1px solid #dac79555;
+  box-shadow: 0 2px 10px #0d261e45;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--dd-gold);
+  letter-spacing: 0.04em;
 }
 .dd-seat { display: grid; gap: 4px; min-width: 0; justify-items: start; }
 .dd-opponents > .dd-seat { width: min(100%, 185px); flex-shrink: 1; }
@@ -260,10 +296,66 @@
 .dd-card-corner span { font-size: 16px; }
 .dd-joker .dd-card-corner { gap: 2px; }
 .dd-joker .dd-card-corner span, .dd-joker .dd-card-corner strong { font-size: 14px; font-weight: 800; }
-.dd-bottom .dd-cards { --card-width: 23px; --stride: 26px; }
-.dd-bottom .dd-card { border-radius: 4px; }
+.dd-bottom .dd-cards { --card-width: 32px; --stride: 36px; }
+.dd-bottom .dd-card { border-radius: 5px; }
 .dd-bottom .dd-card-corner { top: 3px; left: 3px; gap: 1px; }
-.dd-bottom .dd-card-corner strong, .dd-bottom .dd-card-corner span { font-size: 11px; }
+.dd-bottom .dd-card-corner strong { font-size: 13px; }
+.dd-bottom .dd-card-corner span { font-size: 12px; }
+.dd-bottom .dd-joker .dd-card-corner strong,
+.dd-bottom .dd-joker .dd-card-corner span { font-size: 10px; }
+
+@keyframes dd-deal-hand {
+  0% {
+    opacity: 0;
+    transform: translateY(-110px) scale(0.72) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+@keyframes dd-deal-bottom {
+  0% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes dd-bottom-flip {
+  0% {
+    transform: scaleX(0.12) translateY(-4px);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scaleX(1) translateY(0);
+    opacity: 1;
+  }
+}
+.dd-hand.dd-dealing .dd-card {
+  animation: dd-deal-hand 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 45ms);
+}
+.dd-bottom.dd-dealing .dd-card {
+  animation: dd-deal-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 90ms);
+}
+.dd-bottom.dd-bottom-revealed .dd-card {
+  animation: dd-bottom-flip 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 70ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-hand.dd-dealing .dd-card,
+  .dd-bottom.dd-dealing .dd-card,
+  .dd-bottom.dd-bottom-revealed .dd-card {
+    animation: none;
+  }
+}
 .dd-back {
   border-color: #b0996c;
   background: repeating-linear-gradient(45deg, #8d6949 0 1px, transparent 1px 3px), #6f4934;
@@ -354,7 +446,11 @@
     display: flex;
     --stride: min(40px, calc((100cqw - 25px - var(--card-width)) / max(1, var(--cards) - 1)));
   }
-  .dd-bottom .dd-card-row { --stride: 26px; }
+  .dd-bottom { padding: 5px 8px 6px; gap: 3px; }
+  .dd-bottom .dd-cards { --card-width: 27px; --stride: 30px; }
+  .dd-bottom .dd-card-row { --stride: 30px; }
+  .dd-bottom .dd-card-corner strong { font-size: 11px; }
+  .dd-bottom .dd-card-corner span { font-size: 10px; }
   .dd-trick .dd-card-row, .dd-review .dd-card-row { --stride: 21px; }
   .dd-review .dd-card-row { justify-content: start; }
   .dd-card-row + .dd-card-row .dd-card:first-child { margin-inline-start: 0; }
@@ -363,6 +459,16 @@
   .dd-hand .dd-card-corner strong { font-size: 16px; }
   .dd-hand .dd-card-corner span { font-size: 15px; }
   .dd-hand .dd-joker .dd-card-corner strong, .dd-hand .dd-joker .dd-card-corner span { font-size: 13px; }
+}
+@container (max-width: 480px) {
+  .dd-opponents-with-bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .dd-opponents-with-bottom > .dd-bottom {
+    grid-column: 1 / -1;
+    order: -1;
+  }
 }
 @container (max-width: 358px) {
   .dd-opponents:has(> :nth-child(3)) .avatar { display: none; }

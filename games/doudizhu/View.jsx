@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, Play, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
@@ -11,16 +11,17 @@ const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
 const sideName = side => side === 'landlord' ? '地主' : '农民';
 const undoNotices = { accept: '已悔棋', decline: '悔棋请求被拒绝', cancel: '悔棋请求已撤回', expired: '悔棋请求已超时' };
 
-function Card({ card, selected, onSelect, onDragStart, disabled }) {
-  if (card === undefined) return <span className="dd-card dd-back" aria-hidden="true" />;
+function Card({ card, selected, onSelect, onDragStart, disabled, index }) {
+  const style = index !== undefined ? { '--card-index': index } : undefined;
+  if (card === undefined) return <span className="dd-card dd-back" style={style} aria-hidden="true" />;
   const { face, suit, label, red } = cardFace(card);
   const classes = 'dd-card' + (red ? ' dd-red' : '') + (card >= 52 ? ' dd-joker' : '');
   const content = <span className="dd-card-corner" aria-hidden="true">
     <strong>{face}</strong><span>{suit}</span>
   </span>;
-  if (!onSelect) return <span className={classes} role="img" aria-label={label}>{content}</span>;
+  if (!onSelect) return <span className={classes} style={style} role="img" aria-label={label}>{content}</span>;
   return (
-    <button type="button" data-card={card} className={classes + (selected ? ' dd-selected' : '')}
+    <button type="button" data-card={card} style={style} className={classes + (selected ? ' dd-selected' : '')}
       aria-label={label} aria-pressed={selected} disabled={disabled}
       onPointerDown={event => {
         if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -68,23 +69,27 @@ function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSe
   return (
     <div className={className} role="group" aria-label={label} style={{ '--cards': cards.length }}
       onPointerMove={onSelect ? moveDrag : undefined}>
-      {rows.map((row, index) => <div className="dd-card-row" key={index} style={{ '--cards': row.length }}>
-        {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card}
-          selected={chosen?.includes(card)} onDragStart={onSelect ? startDrag : undefined}
-          {...{ onSelect, disabled }} />)}
-      </div>)}
+      {rows.map((row, index) => {
+        const rowOffset = index === 0 ? 0 : split;
+        return <div className="dd-card-row" key={index} style={{ '--cards': row.length }}>
+          {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card} index={rowOffset + offset}
+            selected={chosen?.includes(card)} onDragStart={onSelect ? startDrag : undefined}
+            {...{ onSelect, disabled }} />)}
+        </div>;
+      })}
     </div>
   );
 }
 
-function Seat({ seat, state, turn, self, totalScore }) {
-  const { id, label, member } = seat;
+function Seat({ seat, state, turn, self, totalScore, showReady }) {
+  const { id, label, member, ready } = seat;
   const name = member?.name;
   const acting = turn === id;
   const landlord = state?.landlord === id;
   const bid = state?.bids[id];
   let action = bid === undefined ? null : bid ? '叫 ' + bid + ' 分' : '不叫';
   if (state?.phase === 'play') action = state.actions[id]?.type === 'pass' ? '不出' : null;
+  if (showReady && member) action = ready ? '已准备' : '未准备';
 
   return (
     <div className={'dd-seat' + (acting ? ' dd-acting' : '') + (!name ? ' dd-vacant' : '') + (self ? ' dd-self' : '')}
@@ -103,7 +108,7 @@ function Seat({ seat, state, turn, self, totalScore }) {
         {state && <span className={'dd-count' + (state.counts[id] === 1 ? ' dd-last-card' : '')}
           aria-label={'剩 ' + state.counts[id] + ' 张牌'}>{state.counts[id]}<small>张</small></span>}
       </div>
-      {action && <span className="dd-seat-action">{action}</span>}
+      {action && <span className={'dd-seat-action' + (showReady && ready ? ' dd-seat-ready' : '')}>{action}</span>}
     </div>
   );
 }
@@ -190,7 +195,6 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const ownSeat = seats[ownIndex];
   const otherSeats = ownSeat ? [seats[(ownIndex + 2) % 3], seats[(ownIndex + 1) % 3]] : seats;
   const active = Boolean(match && !match.result);
-  const host = room.hostId === room.selfId;
   const canStart = room.seats.every(seat => memberFor(seat.playerId)?.online);
   const turn = active ? state.turn : null;
   const myTurn = Boolean(ownSeat && turn === ownSeat.id);
@@ -207,6 +211,22 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const [pending, setPending] = useState(false);
   const [selection, setSelection] = useState({ turnId: null, cards: [] });
   const [hint, setHint] = useState({ turnId: null, index: -1 });
+  const [dealing, setDealing] = useState(false);
+  const dealSig = active ? `${match.players.join(',')}:${state.deal}` : null;
+  const prevDealSig = useRef(null);
+  useEffect(() => {
+    if (!dealSig) {
+      prevDealSig.current = null;
+      setDealing(false);
+      return;
+    }
+    if (dealSig !== prevDealSig.current) {
+      prevDealSig.current = dealSig;
+      setDealing(true);
+      const timer = setTimeout(() => setDealing(false), 1150);
+      return () => clearTimeout(timer);
+    }
+  }, [dealSig]);
   const turnId = match?.clock?.id;
   const hand = state?.hand ?? [];
   const chosen = turnId === selection.turnId ? selection.cards : [];
@@ -218,7 +238,12 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const enabled = available && myTurn && !pending && !offer;
   const canUndo = available && !pending && !offer && Boolean(ownSeat && state.undoFrom === ownSeat.id);
 
-  let status = canStart ? (host ? '三位玩家已就绪' : '等待房主开局') : '等待玩家入座';
+  const readyCount = room.seats.filter(seat => seat.playerId && seat.ready).length;
+  const ownReady = Boolean(ownSeat && room.seats[ownIndex]?.ready);
+
+  let status = canStart
+    ? (ownSeat ? (ownReady ? `已准备，等待其他玩家（${readyCount}/3）` : `请点击准备（${readyCount}/3）`) : `等待玩家准备（${readyCount}/3）`)
+    : `等待玩家入座（${room.seats.filter(seat => seat.playerId).length}/3）`;
   if (active) {
     if (match.paused || !connected) status = '等待玩家重连';
     else if (offer) {
@@ -269,13 +294,24 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
     setSelection({ turnId, cards: suggestions[index] });
   }
 
+  const bottomBlock = (
+    <div className={'dd-bottom' + (dealing ? ' dd-dealing' : '') + (state?.bottom ? ' dd-bottom-revealed' : '')}>
+      <span>地主牌</span>
+      <CardRows
+        key={dealSig ? `${dealSig}-${state?.bottom ? 'open' : 'closed'}` : 'idle'}
+        cards={state?.bottom ?? Array(3).fill(undefined)}
+        label={state?.bottom ? '地主底牌' : '三张底牌未公开'}
+      />
+    </div>
+  );
+
   return (
     <section className="play-panel dd-panel" aria-label="斗地主对局">
       <div className="dd-toolbar">
         <div className="dd-stakes">
-          <div className="dd-bottom"><span>底牌</span><CardRows cards={state?.bottom ?? Array(3).fill(undefined)}
-            label={state?.bottom ? '地主底牌' : '三张底牌未公开'} /></div>
-          {state?.highest && <span className="dd-stake">{state.highest.points} 分{state.landlord && ' · ' + multiplier + ' 倍'}</span>}
+          {state?.highest
+            ? <span className="dd-stake">{state.highest.points} 分{state.landlord && ' · ' + multiplier + ' 倍'}</span>
+            : <span className="dd-stake dd-stake-idle">斗地主</span>}
         </div>
         <div className="dd-tools">
           <button className={'icon-button dd-bgm-btn' + (bgm.enabled ? '' : ' dd-bgm-off')} type="button"
@@ -295,7 +331,18 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
       </div>
 
       <div className="dd-table">
-        <div className="dd-opponents">{otherSeats.map(seat => <Seat key={seat.id} {...{ seat, state, turn }} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined} />)}</div>
+        {ownSeat ? (
+          <div className="dd-opponents dd-opponents-with-bottom">
+            <Seat key={otherSeats[0].id} seat={otherSeats[0]} {...{ state, turn }} showReady={!active} totalScore={otherSeats[0].member ? room.scores?.[otherSeats[0].member.id] : undefined} />
+            {bottomBlock}
+            <Seat key={otherSeats[1].id} seat={otherSeats[1]} {...{ state, turn }} showReady={!active} totalScore={otherSeats[1].member ? room.scores?.[otherSeats[1].member.id] : undefined} />
+          </div>
+        ) : (
+          <div className="dd-top-observer">
+            {bottomBlock}
+            <div className="dd-opponents">{otherSeats.map(seat => <Seat key={seat.id} {...{ seat, state, turn }} showReady={!active} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined} />)}</div>
+          </div>
+        )}
         <div className="dd-center">
           {match?.result ? <Settlement result={match.result} {...{ state, seats, ownSeat, match, room }} /> : active ? <>
             <div className="dd-trick">
@@ -318,12 +365,20 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
           </> : <div className="dd-waiting">
             <span className="dd-waiting-mark"><Spade size={36} aria-hidden="true" /></span>
             <h2 role="status">{status}</h2>
-            {!canStart && <p>三人入座后，由房主开局。</p>}
+            {!canStart && <p>三人入座并全部准备后自动发牌。</p>}
             {!canStart && <button type="button" className="dd-invite" onClick={invite}>邀请朋友加入</button>}
           </div>}
-          {!active && host && <button type="button" className="button dd-primary dd-start" disabled={!connected || !canStart || pending}
-            onClick={() => submit('match:start')}>{match?.result ? <RotateCcw size={17} /> : <Play size={17} />}
-            {match?.result ? '再来一局' : '开始游戏'}</button>}
+          {!active && ownSeat && (
+            <button
+              type="button"
+              className={'button dd-start ' + (ownReady ? 'dd-secondary' : 'dd-primary')}
+              disabled={!connected || pending}
+              onClick={() => submit('room:ready', { ready: !ownReady })}
+            >
+              {ownReady ? <X size={17} /> : match?.result ? <RotateCcw size={17} /> : <Check size={17} />}
+              {ownReady ? '取消准备' : match?.result ? '准备下一局' : '准备'}
+            </button>
+          )}
         </div>
 
         {ownSeat && !match?.result && <div className="dd-player-area">
@@ -344,14 +399,14 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             </div>
           )}
           <div className="dd-hand-heading">
-            <Seat seat={ownSeat} {...{ state, turn }} self totalScore={ownSeat.member ? room.scores?.[ownSeat.member.id] : undefined} />
+            <Seat seat={ownSeat} {...{ state, turn }} self showReady={!active} totalScore={ownSeat.member ? room.scores?.[ownSeat.member.id] : undefined} />
             {active && !bidding && <div className="dd-selection">
               <span role="status">{selectionLabel}</span>
               {chosen.length > 0 && <button type="button" className="icon-button" aria-label="清空选牌" title="清空选牌"
                 onClick={() => setSelection({ turnId, cards: [] })}><X size={16} /></button>}
             </div>}
           </div>
-          {active && <CardRows cards={hand} label="你的手牌" className="dd-hand" chosen={chosen}
+          {active && <CardRows key={dealSig ?? 'hand'} cards={hand} label="你的手牌" className={'dd-hand' + (dealing ? ' dd-dealing' : '')} chosen={chosen}
             disabled={!enabled || bidding} onSelect={toggleCard} onSetSelected={setCardSelected} />}
         </div>}
         {!ownSeat && active && <p className="dd-observing">观战中</p>}
