@@ -302,6 +302,32 @@ test('猜数字机器人等待真人先猜，不会在开局后自动生成记�
   }
 });
 
+test('跳棋两名玩家可以开局并保留六方棋盘座位', async () => {
+  const env = await startRuntime();
+  try {
+    const cookieA = await env.loginCookie();
+    const cookieB = await env.loginCookie();
+    const clientA = await env.connectClient(cookieA);
+    const clientB = await env.connectClient(cookieB);
+    let latest = null;
+    clientA.on('room:update', room => { latest = room; });
+
+    const created = await clientA.timeout(1500).emitWithAck('room:create', { name: '房主', game: 'checkers' });
+    assert.equal(created.ok, true);
+    assert.equal(created.room.seats.length, 6);
+    const joined = await clientB.timeout(1500).emitWithAck('room:join', { code: created.room.code, name: '玩家乙' });
+    assert.equal(joined.ok, true);
+    assert.equal(joined.room.seats.filter(seat => seat.playerId).length, 2);
+
+    const started = await clientA.timeout(1500).emitWithAck('match:start', {});
+    assert.equal(started.ok, true, started.error);
+    assert.deepEqual(latest.match.state.players, ['red', 'yellow']);
+    assert.equal(latest.match.state.board.filter(Boolean).length, 20);
+  } finally {
+    await env.cleanup();
+  }
+});
+
 test('炸金花支持动态设置、机器人行动、断线重连恢复与沿用设置再来一局', async () => {
   const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40, botDelay: 250 });
   try {

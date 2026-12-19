@@ -44,6 +44,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   const fixedBotDelay = timings.botDelay;
   const rooms = new Map();
   const humanMembers = room => [...room.members.values()].filter(player => !player.bot);
+  const occupiedSeats = room => room.seats.filter(seat => seat.playerId);
 
   function view(room, member) {
     const match = room.match;
@@ -81,10 +82,16 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   }
 
   function allSeatedOnline(room) {
-    return room.seats.length > 0 && room.seats.every(seat => {
+    const occupied = occupiedSeats(room);
+    return occupied.length > 0 && occupied.every(seat => {
       const member = room.members.get(seat.playerId);
       return member?.bot || member?.socketId;
     });
+  }
+
+  function canStart(room) {
+    const minimum = rulesByGame.get(room.game)?.minPlayers ?? room.seats.length;
+    return occupiedSeats(room).length >= minimum && allSeatedOnline(room);
   }
 
   const active = room => room.match && !room.match.result;
@@ -221,7 +228,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     const rules = rulesByGame.get(room.game);
     if (!rules) throw new Error('这个游戏还在筹备中');
     if (active(room)) throw new Error('对局正在进行');
-    if (!allSeatedOnline(room)) throw new Error('等玩家入座并上线后再开局');
+    if (!canStart(room)) throw new Error('等玩家入座并上线后再开局');
     const currentPlayers = room.seats.map(seat => seat.playerId);
     const players = rules.rematchPlayers?.(room.match?.players, currentPlayers) ?? currentPlayers;
     const stateOptions = rules.stateOptions
@@ -230,7 +237,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         seatIds: room.seats.map(seat => seat.id), min: room.settings.min, max: room.settings.max,
       } : undefined;
     let state = rules.createState(stateOptions);
-    if (rules.setup) state = rules.setup(state, room.seats.map(seat => seat.id));
+    if (rules.setup) state = rules.setup(state, room.seats.filter(seat => seat.playerId).map(seat => seat.id));
     room.match = { state, result: null, players };
     room.seats.forEach((seat, index) => {
       seat.playerId = players[index];

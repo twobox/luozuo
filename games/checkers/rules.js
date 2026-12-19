@@ -5,6 +5,7 @@ export const seats = [
   { id: 'green', label: '绿方', detail: '向左上' }, { id: 'blue', label: '蓝方', detail: '向上' },
   { id: 'purple', label: '紫方', detail: '向右上' }, { id: 'orange', label: '橙方', detail: '向右下' },
 ];
+export const minPlayers = 2;
 const dirs = [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0]];
 const key = (r, c) => r * size + c;
 const inRange = (r, c) => r >= 0 && r < size && c >= 0 && c < size;
@@ -69,7 +70,9 @@ export function play(state, seat, action = {}) {
   if (state.board[action.from] !== seat || !canReach(state.board, action.from, action.to)) throw new Error('不能这样移动棋子');
   const board = state.board.slice(); board[action.from] = null; board[action.to] = seat;
   const won = state.players.every(p => state.board.every((v, i) => v !== p || inGoal(i, p))) || inGoal(action.to, seat) && board.filter((v, i) => v === seat && inGoal(i, seat)).length === campFor(seat).length;
-  const jumping = Math.abs(action.to - action.from) >= size - 1;
+  const fr = Math.floor(action.from / size), fc = action.from % size;
+  const tr = Math.floor(action.to / size), tc = action.to % size;
+  const jumping = Math.abs(tr - fr) === 2 || Math.abs(tc - fc) === 2;
   const next = action.continueJump && jumping ? seat : state.players[(state.players.indexOf(seat) + 1) % state.players.length];
   return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
 }
