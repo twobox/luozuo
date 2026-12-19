@@ -18,6 +18,8 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 4186
+      HOME: /tmp
+      NPM_CONFIG_CACHE: /tmp/npm-cache
       LUOZUO_AUTH_FILE: /data/auth.json
       LUOZUO_SECURE_COOKIES: "${LUOZUO_SECURE_COOKIES:-0}"
       LUOZUO_TRUST_PROXY: "${LUOZUO_TRUST_PROXY:-}"
@@ -31,6 +33,8 @@ services:
         target: /data
         bind:
           create_host_path: false
+    tmpfs:
+      - /tmp
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4186/api/health').then(r => { if (!r.ok) process.exitCode = 1 })"]
       interval: 30s
