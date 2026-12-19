@@ -4,20 +4,25 @@
   background: repeating-linear-gradient(2deg, transparent 0 7px, #77502715 8px, #ffedcc31 11px, transparent 15px), linear-gradient(145deg, #f2d498, #daad75 70%, #c58b50);
   box-shadow: inset 0 0 0 1px #8e693c5c, inset 0 -2px 0 #9569417a, 0 4px 0 #916b46, 0 9px 19px #3b2c2649;
 }
-.board-intersections { display: grid; width: 100%; height: 100%; grid-template-columns: repeat(15, minmax(0, 1fr)); grid-template-rows: repeat(15, minmax(0, 1fr)); }
+.board-intersections {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-rows: repeat(15, minmax(0, 1fr));
+  background-image:
+    linear-gradient(to right, #64452bbb 0 1px, transparent 1px 100%),
+    linear-gradient(to bottom, #64452bbb 0 1px, transparent 1px 100%);
+  background-size: calc(100% / 14) 100%, 100% calc(100% / 14);
+  background-repeat: repeat, repeat;
+}
 .intersection {
   position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; background: none; padding: 0;
+  appearance: none; -webkit-appearance: none;
   border-radius: 2px; color: #654328; cursor: crosshair; touch-action: manipulation;
 }
 .intersection[aria-disabled="true"] { cursor: default; }
 .intersection:focus-visible { z-index: 2; outline-offset: -1px; outline: 2px solid #27553d; }
-.intersection::before, .intersection::after { content: ""; position: absolute; pointer-events: none; background: #64452bbb; }
-.intersection::before { width: calc(100% + 1px); height: 1px; top: calc(50% - .5px); left: 0; }
-.intersection::after { height: calc(100% + 1px); width: 1px; left: calc(50% - .5px); top: 0; }
-.intersection.first-col::before { left: 50%; width: calc(50% + 1px); }
-.intersection.last-col::before { width: 50%; }
-.intersection.first-row::after { top: 50%; height: calc(50% + 1px); }
-.intersection.last-row::after { height: 50%; }
 .board-star { position: absolute; z-index: 1; width: 18%; aspect-ratio: 1; border-radius: 50%; background: currentColor; pointer-events: none; }
 .board-stone { position: absolute; z-index: 2; width: 83%; pointer-events: none; }
 .board-stone.last-move::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; border: 1px solid #df976a; }

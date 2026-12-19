@@ -33,13 +33,8 @@ function Board({ state, enabled, side, onPlay }) {
           const column = index % size;
           const row = Math.floor(index / size);
           const line = state?.line?.includes(index) ?? false;
-          let classes = 'intersection';
-          if (column === 0) classes += ' first-col';
-          if (column === size - 1) classes += ' last-col';
-          if (row === 0) classes += ' first-row';
-          if (row === size - 1) classes += ' last-row';
           return (
-            <button key={index} type="button" className={classes}
+            <button key={index} type="button" className="intersection"
               tabIndex={index === focused ? 0 : -1}
               aria-label={String.fromCharCode(65 + column) + (row + 1) + (stone === 'black' ? ' 黑棋' : stone === 'white' ? ' 白棋' : ' 空位')}
               aria-disabled={blocked} onFocus={() => setFocused(index)}
