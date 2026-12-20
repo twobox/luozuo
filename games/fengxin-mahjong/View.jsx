@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, Flag, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useGameSound } from '../../src/useGameSound.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
+import { VolumeControl } from '../../src/components/VolumeControl.jsx';
 import { playCardSelectSound, playGameSfx, playGameVoice } from '../../src/gameAudio.js';
 import { playerLabel } from '../../src/playerLabel.js';
 import { kindLabel, kindShort, tileKind } from './tiles.js';
@@ -263,26 +264,8 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
               <Clock size={14} /> {seconds}s
             </span>
           )}
-          <button
-            type="button"
-            className={'icon-button mj-audio-btn' + (bgm.enabled ? '' : ' muted')}
-            aria-label={bgm.enabled ? '关闭背景音乐' : '开启背景音乐'}
-            aria-pressed={bgm.enabled}
-            title={bgm.enabled ? '关闭背景音乐' : '开启背景音乐'}
-            onClick={bgm.toggle}
-          >
-            <Music size={17} />
-          </button>
-          <button
-            type="button"
-            className={'icon-button mj-audio-btn' + (sound.enabled ? '' : ' muted')}
-            aria-label={sound.enabled ? '静音音效与语音' : '开启音效与语音'}
-            aria-pressed={sound.enabled}
-            title={sound.enabled ? '静音音效与语音' : '开启音效与语音'}
-            onClick={sound.toggle}
-          >
-            {sound.enabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-          </button>
+          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
+          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
           {active && selfSeat && (
             <button type="button" className="button button-small button-outline" disabled={!connected} onClick={forfeit}>
               <Flag size={14} /> 认输

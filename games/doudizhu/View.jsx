@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
-import { playCardSelectSound } from '../../src/gameAudio.js';
+import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
@@ -11,7 +12,14 @@ import './doudizhu.css';
 
 const roleName = (state, seat) => state.landlord === seat ? '地主' : '农民';
 const sideName = side => side === 'landlord' ? '地主' : '农民';
-const undoNotices = { accept: '已悔棋', decline: '悔棋请求被拒绝', cancel: '悔棋请求已撤回', expired: '悔棋请求已超时' };
+const undoNotices = {
+  accept: '已悔棋',
+  decline: '悔棋请求被拒绝',
+  cancel: '悔棋请求已撤回',
+  expired: '悔棋请求已超时',
+  surrender_decline: '队友拒绝了投降，继续战斗！',
+  surrender_cancel: '已撤回投降请求',
+};
 
 function Card({ card, selected, onSelect, onDragStart, disabled, dealOffset }) {
   const style = dealOffset !== undefined ? { '--deal-offset': dealOffset } : undefined;
@@ -27,6 +35,7 @@ function Card({ card, selected, onSelect, onDragStart, disabled, dealOffset }) {
       aria-label={label} aria-pressed={selected} disabled={disabled}
       onPointerDown={event => {
         if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        event.preventDefault();
         onDragStart?.(card, event);
       }}
       onClick={event => {
@@ -35,8 +44,9 @@ function Card({ card, selected, onSelect, onDragStart, disabled, dealOffset }) {
   );
 }
 
-function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSetSelected, disabled }) {
+function CardRows({ cards, label, className = 'dd-cards', chosen = [], onSelect, onReplaceSelected, disabled }) {
   const drag = useRef(null);
+  const containerRef = useRef(null);
   const split = cards.length > 10 ? Math.ceil(cards.length / 2) : cards.length;
   const rows = [cards.slice(0, split), cards.slice(split)].filter(row => row.length);
 
@@ -50,11 +60,34 @@ function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSe
     };
   }, []);
 
-  function startDrag(card) {
-    const mode = !chosen?.includes(card);
-    drag.current = { mode, visited: new Set([card]) };
-    if (onSetSelected) onSetSelected(card, mode);
-    else onSelect?.(card);
+  function applySweep(endIndex) {
+    const state = drag.current;
+    if (!state || state.lastIndex === endIndex) return;
+    state.lastIndex = endIndex;
+    const lo = Math.min(state.startIndex, endIndex);
+    const hi = Math.max(state.startIndex, endIndex);
+    const next = new Set(state.baseSet);
+    for (let i = lo; i <= hi; i += 1) {
+      const c = cards[i];
+      if (state.mode) next.add(c);
+      else next.delete(c);
+    }
+    const nextArr = cards.filter(c => next.has(c));
+    if (nextArr.length !== state.lastCount) {
+      playCardSelectSound(nextArr.length > state.lastCount);
+      state.lastCount = nextArr.length;
+    }
+    onReplaceSelected?.(nextArr);
+  }
+
+  function startDrag(card, event) {
+    const startIndex = cards.indexOf(card);
+    if (startIndex < 0) return;
+    const mode = !chosen.includes(card);
+    const baseSet = new Set(chosen);
+    drag.current = { startIndex, lastIndex: -1, mode, baseSet, lastCount: chosen.length };
+    try { containerRef.current?.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+    applySweep(startIndex);
   }
 
   function moveDrag(event) {
@@ -62,22 +95,20 @@ function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSe
     const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-card]');
     if (!hit) return;
     const card = Number(hit.dataset.card);
-    if (!Number.isInteger(card) || drag.current.visited.has(card)) return;
-    drag.current.visited.add(card);
-    if (onSetSelected) onSetSelected(card, drag.current.mode);
-    else onSelect?.(card);
+    const idx = cards.indexOf(card);
+    if (idx >= 0) applySweep(idx);
   }
 
   return (
-    <div className={className} role="group" aria-label={label} style={{ '--cards': cards.length }}
-      onPointerMove={onSelect ? moveDrag : undefined}>
+    <div ref={containerRef} className={className} role="group" aria-label={label} style={{ '--cards': cards.length }}
+      onPointerMove={onReplaceSelected ? moveDrag : undefined}>
       {rows.map((row, index) => {
         const rowOffset = index === 0 ? 0 : split;
         const center = (cards.length - 1) / 2;
         return <div className="dd-card-row" key={index} style={{ '--cards': row.length }}>
           {row.map((card, offset) => <Card key={card ?? 'back-' + offset} card={card}
             dealOffset={Number(((rowOffset + offset) - center).toFixed(2))}
-            selected={chosen?.includes(card)} onDragStart={onSelect ? startDrag : undefined}
+            selected={chosen.includes(card)} onDragStart={onReplaceSelected ? startDrag : undefined}
             {...{ onSelect, disabled }} />)}
         </div>;
       })}
@@ -85,7 +116,40 @@ function CardRows({ cards, label, className = 'dd-cards', chosen, onSelect, onSe
   );
 }
 
-function Seat({ seat, state, turn, self, totalScore, showReady }) {
+function TurnClock({ remaining, running, beepOnLow = false }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil(remaining / 1000));
+  const lastBeepRef = useRef(null);
+
+  useEffect(() => {
+    lastBeepRef.current = null;
+    const end = performance.now() + remaining;
+    function tick() {
+      const next = Math.ceil(Math.max(0, running ? end - performance.now() : remaining) / 1000);
+      setSeconds(next);
+    }
+    tick();
+    if (!running) return undefined;
+    const timer = setInterval(tick, 150);
+    return () => clearInterval(timer);
+  }, [remaining, running]);
+
+  useEffect(() => {
+    if (!running || !beepOnLow) return;
+    if (seconds > 0 && seconds <= 3 && lastBeepRef.current !== seconds) {
+      lastBeepRef.current = seconds;
+      playCountdownBeep(seconds);
+    }
+  }, [seconds, running, beepOnLow]);
+
+  return (
+    <span className={'dd-timer' + (running && seconds <= 3 ? ' dd-timer-urgent' : running && seconds <= 5 ? ' dd-timer-low' : '')}
+      role="timer" aria-label={'剩余 ' + seconds + ' 秒'}>
+      <Clock3 size={13} aria-hidden="true" />{seconds}s
+    </span>
+  );
+}
+
+function Seat({ seat, state, turn, self, totalScore, showReady, clock, clockRunning, turnId }) {
   const { id, label, member, ready } = seat;
   const name = member?.name;
   const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
@@ -93,7 +157,7 @@ function Seat({ seat, state, turn, self, totalScore, showReady }) {
   const landlord = state?.landlord === id;
   const bid = state?.bids[id];
   let action = bid === undefined ? null : bid ? '叫 ' + bid + ' 分' : '不叫';
-  if (state?.phase === 'play') action = state.actions[id]?.type === 'pass' ? '不出' : null;
+  if (state?.phase === 'play') action = null;
   if (showReady && member) action = ready ? '已准备' : '未准备';
 
   return (
@@ -113,6 +177,9 @@ function Seat({ seat, state, turn, self, totalScore, showReady }) {
             {member && !member.online ? ' · 离线' : ''}
           </span>
         </div>
+        {acting && clock && (
+          <TurnClock key={turnId} remaining={clock.remaining} running={clockRunning} beepOnLow />
+        )}
         {state && <span className={'dd-count' + (state.counts[id] === 1 ? ' dd-last-card' : '')}
           aria-label={'剩 ' + state.counts[id] + ' 张牌'}>{state.counts[id]}<small>张</small></span>}
       </div>
@@ -121,20 +188,19 @@ function Seat({ seat, state, turn, self, totalScore, showReady }) {
   );
 }
 
-function TurnClock({ remaining, running }) {
-  const [seconds, setSeconds] = useState(() => Math.ceil(remaining / 1000));
-  useEffect(() => {
-    const end = performance.now() + remaining;
-    function tick() {
-      setSeconds(Math.ceil(Math.max(0, running ? end - performance.now() : remaining) / 1000));
-    }
-    tick();
-    if (!running) return;
-    const timer = setInterval(tick, 150);
-    return () => clearInterval(timer);
-  }, [remaining, running]);
-  return <span className={'dd-timer' + (running && seconds <= 5 ? ' dd-timer-low' : '')} role="timer"
-    aria-label={'剩余 ' + seconds + ' 秒'}><Clock3 size={16} aria-hidden="true" />{seconds} 秒</span>;
+function SeatPlayed({ action, align = 'center' }) {
+  if (!action) return null;
+  if (action.type === 'pass') {
+    return <div className={`dd-seat-played dd-played-${align}`}><span className="dd-pass-bubble">不出</span></div>;
+  }
+  if (action.type === 'play' && action.cards?.length) {
+    return (
+      <div className={`dd-seat-played dd-played-${align}`}>
+        <CardRows cards={action.cards} className="dd-cards dd-played-cards" label="已打出的牌" />
+      </div>
+    );
+  }
+  return null;
 }
 
 function Rules({ onClose }) {
@@ -143,16 +209,16 @@ function Rules({ onClose }) {
       <ol className="guide-list">
         <li><strong>叫分定地主</strong><span>每人发 17 张。轮到你时可以不叫，或报出高于当前叫分的 1–3 分。叫 3 分即成为地主，否则一轮后分数最高者拿底牌并先出。都不叫就重新发牌。</span></li>
         <li><strong>出牌与跟牌</strong><span>领出可以打任意有效牌型。跟牌须用同牌型、同张数且点数更大的牌，或用炸弹、王炸。连续两人不出后，由最后出牌的人重新领出。</span></li>
+        <li><strong>认输规则</strong><span>地主可直接认输；两名真人农民认输需两人同时同意投降（队友为机器人时自动同意）。</span></li>
         <li><strong>悔棋</strong><span>打出牌后，下家行动前可以申请撤回。其余两位玩家须在 15 秒内同意，牌会回到你的手中，由你重新出牌。</span></li>
-        <li><strong>牌型</strong><span>单张、对子、三张、三带一、三带二、顺子（至少五张）、连对（至少三对）、飞机（至少两组连续三张，可带等量单牌或不同点数的对子）、四带两单、四带两对。单牌作配牌时可以拆对子，2 和大小王不参加连牌。四张同点是炸弹，两张王是王炸。</span></li>
-        <li><strong>获胜与记分</strong><span>地主出完地主赢，任一农民出完则两位农民同赢。叫分为底分，炸弹和王炸每打一次翻倍。地主赢且农民一次没出牌是春天，农民赢且地主只出过一次是反春，都再翻倍。地主得失两份，每名农民得失一份。</span></li>
-        <li><strong>超时与离开</strong><span>叫分限时 15 秒，出牌限时 30 秒。超时自动不叫、不出，或在领出时打一张最小牌。定地主后认输或离房，所在一方判负。</span></li>
+        <li><strong>牌型</strong><span>单张、对子、三张、三带一、三带二、顺子（至少五张）、连对（至少三对）、飞机（至少两组连续三张，可带等量单牌或不同点数的对子）、四带两单、四带两对。四张同点是炸弹，两张王是王炸。</span></li>
+        <li><strong>获胜与记分</strong><span>地主出完地主赢，任一农民出完则两位农民同赢。叫分为底分，炸弹和王炸每打一次翻倍；春天/反春再翻倍。</span></li>
       </ol>
     </Dialog>
   );
 }
 
-function Settlement({ result, state, seats, ownSeat, match, room }) {
+function Settlement({ result, state, seats, ownSeat, match, room, ownReady, connected, pending, onToggleReady }) {
   const { winningSide, forfeit, scores, multiplier, spring } = result;
   const ownRole = ownSeat && (state.landlord === ownSeat.id ? 'landlord' : 'farmers');
   const ending = { left: '离开房间', timedOut: '重连超时', resigned: '认输' };
@@ -179,6 +245,17 @@ function Settlement({ result, state, seats, ownSeat, match, room }) {
           })}
         </ul>
       </>}
+      {ownSeat && (
+        <button
+          type="button"
+          className={'button dd-start ' + (ownReady ? 'dd-secondary' : 'dd-primary')}
+          disabled={!connected || pending}
+          onClick={onToggleReady}
+        >
+          {ownReady ? <X size={17} /> : <RotateCcw size={17} />}
+          {ownReady ? '取消准备' : '准备下一局'}
+        </button>
+      )}
     </div>
   );
 }
@@ -216,6 +293,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const bidding = state?.phase === 'bid';
   const available = active && connected && !match.paused;
   const offer = state?.offer;
+  const surrender = state?.surrender;
   const sound = useGameSound({
     match, connected, myTurn: available && myTurn && !offer, actionNotes: doudizhuActionNotes,
     actionSpeech: doudizhuActionSpeech,
@@ -238,6 +316,31 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   const enabled = available && myTurn && !pending && !offer;
   const canUndo = available && !pending && !offer && Boolean(ownSeat && state.undoFrom === ownSeat.id);
 
+  // 切换回合提示音（非自己回合也给温和错峰提示，与出牌播报拉开 720ms 间隔）
+  const prevTurnRef = useRef(null);
+  useEffect(() => {
+    if (!available || !turn) {
+      prevTurnRef.current = null;
+      return;
+    }
+    if (prevTurnRef.current && prevTurnRef.current !== turn && turn !== ownSeat?.id) {
+      playTurnSwitchSound(0.72);
+    }
+    prevTurnRef.current = turn;
+  }, [available, turn, ownSeat?.id]);
+
+  // 吃不起牌时随机 3-5 秒自动选择不要
+  const cannotBeat = Boolean(enabled && !bidding && target && suggestions.length === 0 && !surrender);
+  const actRef = useRef(null);
+  useEffect(() => {
+    if (!cannotBeat || !turnId) return undefined;
+    const waitMs = 3000 + Math.floor(Math.random() * 2001);
+    const timer = setTimeout(() => {
+      void actRef.current?.('pass');
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [cannotBeat, turnId]);
+
   const readyCount = room.seats.filter(seat => seat.playerId && seat.ready).length;
   const ownReady = Boolean(ownSeat && room.seats[ownIndex]?.ready);
 
@@ -257,7 +360,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   if (chosen.length) {
     if (!combo) selectionLabel = '所选牌型不成立';
     else selectionLabel = combinationNames[combo.kind] + (allowed ? '' : ' · 压不过桌面牌');
-  } else if (myTurn && target && !suggestions.length && available && !offer) selectionLabel = '没有能压过的牌';
+  } else if (cannotBeat) selectionLabel = '要不起，即将自动不出…';
 
   async function submit(event, payload) {
     if (pending) return;
@@ -268,6 +371,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
   function act(type, payload) {
     return submit('match:play', { type, turnId, ...payload });
   }
+  actRef.current = act;
 
   function toggleCard(card) {
     setHint({ turnId, index: -1 });
@@ -279,21 +383,9 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
     });
   }
 
-  function setCardSelected(card, selected) {
+  function replaceSelected(nextCards) {
     setHint({ turnId, index: -1 });
-    setSelection(prev => {
-      const current = prev.turnId === turnId ? prev.cards : [];
-      const has = current.includes(card);
-      if (selected && !has) {
-        playCardSelectSound(true);
-        return { turnId, cards: [...current, card] };
-      }
-      if (!selected && has) {
-        playCardSelectSound(false);
-        return { turnId, cards: current.filter(item => item !== card) };
-      }
-      return prev;
-    });
+    setSelection({ turnId, cards: nextCards });
   }
 
   function showHint() {
@@ -302,6 +394,10 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
     setSelection({ turnId, cards: suggestions[index] });
     playCardSelectSound(true);
   }
+
+  const isFarmer = Boolean(state?.landlord && ownSeat && state.landlord !== ownSeat.id);
+  const farmerTeammate = isFarmer ? seats.find(s => s.id !== state.landlord && s.id !== ownSeat.id)?.member : null;
+  const needsTeammateAgree = Boolean(isFarmer && farmerTeammate && !farmerTeammate.bot);
 
   const bottomBlock = (
     <div className={'dd-bottom' + (active && !state?.bottom ? ' dd-dealing' : '') + (state?.bottom ? ' dd-bottom-revealed' : '')}>
@@ -323,71 +419,106 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             : <span className="dd-stake dd-stake-idle">斗地主</span>}
         </div>
         <div className="dd-tools">
-          <button className={'icon-button dd-bgm-btn' + (bgm.enabled ? '' : ' dd-bgm-off')} type="button"
-            aria-label={bgm.enabled ? '关闭背景音乐' : '开启背景音乐'} aria-pressed={bgm.enabled}
-            title={bgm.enabled ? '关闭背景音乐' : '开启背景音乐'} onClick={bgm.toggle}>
-            <Music size={18} aria-hidden="true" />
-          </button>
-          <button className="icon-button" type="button" aria-label="游戏音效" aria-pressed={sound.enabled}
-            title={sound.enabled ? '关闭游戏音效' : '开启游戏音效'} onClick={sound.toggle}>
-            {sound.enabled ? <Volume2 size={19} aria-hidden="true" /> : <VolumeX size={19} aria-hidden="true" />}
-          </button>
+          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
+          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
           <button className="icon-button" type="button" aria-label="斗地主玩法" title="斗地主玩法" onClick={() => setRulesOpen(true)}><CircleHelp size={19} /></button>
           {active && ownSeat && <button className="icon-button" type="button" disabled={!connected} aria-label="认输" title="认输"
-            onClick={() => confirm({ title: '确定认输？', text: state.landlord ? '认输后，你所在的一方判负。' : '本局结束，不计分。',
-              label: '认输', action: () => send('match:forfeit') })}><Flag size={17} /></button>}
+            onClick={() => confirm({
+              title: needsTeammateAgree ? '向队友发起投降？' : '确定认输？',
+              text: !state.landlord
+                ? '本局结束，不计分。'
+                : needsTeammateAgree
+                  ? '农民认输需要另一位农民同意，双方均同意后判地主获胜。'
+                  : '认输后，你所在的一方立即判负。',
+              label: needsTeammateAgree ? '发起投降' : '认输',
+              action: () => send('match:forfeit'),
+            })}><Flag size={17} /></button>}
         </div>
       </div>
 
       <div className="dd-table">
         {ownSeat ? (
           <div className="dd-opponents dd-opponents-with-bottom">
-            <Seat key={otherSeats[0].id} seat={otherSeats[0]} {...{ state, turn }} showReady={!active} totalScore={otherSeats[0].member ? room.scores?.[otherSeats[0].member.id] : undefined} />
+            <div className="dd-seat-col dd-col-left">
+              <Seat key={otherSeats[0].id} seat={otherSeats[0]} {...{ state, turn, turnId }}
+                clock={match?.clock} clockRunning={available}
+                showReady={!active} totalScore={otherSeats[0].member ? room.scores?.[otherSeats[0].member.id] : undefined} />
+              {active && !bidding && <SeatPlayed action={state?.actions?.[otherSeats[0].id]} align="left" />}
+            </div>
             {bottomBlock}
-            <Seat key={otherSeats[1].id} seat={otherSeats[1]} {...{ state, turn }} showReady={!active} totalScore={otherSeats[1].member ? room.scores?.[otherSeats[1].member.id] : undefined} />
+            <div className="dd-seat-col dd-col-right">
+              <Seat key={otherSeats[1].id} seat={otherSeats[1]} {...{ state, turn, turnId }}
+                clock={match?.clock} clockRunning={available}
+                showReady={!active} totalScore={otherSeats[1].member ? room.scores?.[otherSeats[1].member.id] : undefined} />
+              {active && !bidding && <SeatPlayed action={state?.actions?.[otherSeats[1].id]} align="right" />}
+            </div>
           </div>
         ) : (
           <div className="dd-top-observer">
             {bottomBlock}
-            <div className="dd-opponents">{otherSeats.map(seat => <Seat key={seat.id} {...{ seat, state, turn }} showReady={!active} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined} />)}</div>
+            <div className="dd-opponents">{otherSeats.map(seat => (
+              <div className="dd-seat-col" key={seat.id}>
+                <Seat {...{ seat, state, turn, turnId }} clock={match?.clock} clockRunning={available}
+                  showReady={!active} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined} />
+                {active && !bidding && <SeatPlayed action={state?.actions?.[seat.id]} align="center" />}
+              </div>
+            ))}</div>
           </div>
         )}
+
         <div className="dd-center">
-          {match?.result ? <Settlement result={match.result} {...{ state, seats, ownSeat, match, room }} /> : active ? <>
-            <div className="dd-trick">
-              {state.trick ? <>
-                <span>{nameBySeat(state.trick.seat)} · {combinationNames[target.kind]}</span>
-                <CardRows cards={state.trick.cards} label="桌面上的牌" />
-              </> : bidding ? <>
-                <Crown size={29} aria-hidden="true" />
-                <span>{state.highest ? '最高叫分 ' + state.highest.points + ' 分' : state.deal > 1 ? '无人叫分，已重新发牌' : '叫分定地主'}</span>
-              </> : <>
-                <Spade size={29} aria-hidden="true" />
-                <span>{state.passes === 2 ? '两家不出，重新领牌' : '地主先出牌'}</span>
-              </>}
+          {match?.result ? (
+            <Settlement
+              result={match.result}
+              {...{ state, seats, ownSeat, match, room, ownReady, connected, pending }}
+              onToggleReady={() => submit('room:ready', { ready: !ownReady })}
+            />
+          ) : active ? <>
+            {surrender && ownSeat && (surrender.from === ownSeat.id || surrender.target === ownSeat.id) && (
+              <div className="dd-surrender-bar" role="alert">
+                {surrender.target === ownSeat.id ? <>
+                  <span>农民队友请求共同投降</span>
+                  <button type="button" className="button button-small dd-secondary" disabled={pending}
+                    onClick={() => act('surrender_decline')}>拒绝</button>
+                  <button type="button" className="button button-small dd-primary" disabled={pending}
+                    onClick={() => act('surrender_accept')}>同意投降</button>
+                </> : <>
+                  <span>已发起投降，等待队友同意…</span>
+                  <button type="button" className="button button-small dd-secondary" disabled={pending}
+                    onClick={() => act('surrender_cancel')}>撤回</button>
+                </>}
+              </div>
+            )}
+            <div className="dd-center-status">
+              {bidding ? <>
+                <Crown size={24} aria-hidden="true" />
+                <strong>{state.highest ? '最高叫分 ' + state.highest.points + ' 分' : state.deal > 1 ? '无人叫分，已重新发牌' : '叫分定地主'}</strong>
+              </> : !state.trick ? <>
+                <Spade size={22} aria-hidden="true" />
+                <strong>{state.passes === 2 ? '两家不出，重新领牌' : '地主先出牌'}</strong>
+              </> : (
+                <strong role="status" className="dd-status-pill">{status}</strong>
+              )}
+              {state.notice && <span className="dd-undo-note" role="status">{undoNotices[state.notice]}</span>}
             </div>
-            <div className="dd-turn">
-              <strong role="status">{status}</strong>
-              {match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} />}
-            </div>
-            {state.notice && <span className="dd-undo-note" role="status">{undoNotices[state.notice]}</span>}
+            {ownSeat && !bidding && <SeatPlayed action={state?.actions?.[ownSeat.id]} align="center" />}
           </> : <div className="dd-waiting">
             <span className="dd-waiting-mark"><Spade size={36} aria-hidden="true" /></span>
             <h2 role="status">{status}</h2>
             {!canStart && <p>三人入座并全部准备后自动发牌。</p>}
             {!canStart && <button type="button" className="dd-invite" onClick={invite}>邀请朋友加入</button>}
+            {ownSeat && (
+              <button
+                type="button"
+                className={'button dd-start ' + (ownReady ? 'dd-secondary' : 'dd-primary')}
+                disabled={!connected || pending}
+                onClick={() => submit('room:ready', { ready: !ownReady })}
+              >
+                {ownReady ? <X size={17} /> : <Check size={17} />}
+                {ownReady ? '取消准备' : '准备'}
+              </button>
+            )}
           </div>}
-          {!active && ownSeat && (
-            <button
-              type="button"
-              className={'button dd-start ' + (ownReady ? 'dd-secondary' : 'dd-primary')}
-              disabled={!connected || pending}
-              onClick={() => submit('room:ready', { ready: !ownReady })}
-            >
-              {ownReady ? <X size={17} /> : match?.result ? <RotateCcw size={17} /> : <Check size={17} />}
-              {ownReady ? '取消准备' : match?.result ? '准备下一局' : '准备'}
-            </button>
-          )}
         </div>
 
         {ownSeat && !match?.result && <div className="dd-player-area">
@@ -408,7 +539,8 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             </div>
           )}
           <div className="dd-hand-heading">
-            <Seat seat={ownSeat} {...{ state, turn }} self showReady={!active} totalScore={ownSeat.member ? room.scores?.[ownSeat.member.id] : undefined} />
+            <Seat seat={ownSeat} {...{ state, turn, turnId }} self clock={match?.clock} clockRunning={available}
+              showReady={!active} totalScore={ownSeat.member ? room.scores?.[ownSeat.member.id] : undefined} />
             {active && !bidding && <div className="dd-selection">
               <span role="status">{selectionLabel}</span>
               {chosen.length > 0 && <button type="button" className="icon-button" aria-label="清空选牌" title="清空选牌"
@@ -416,7 +548,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             </div>}
           </div>
           {active && <CardRows key={dealSig ?? 'hand'} cards={hand} label="你的手牌" className="dd-hand dd-dealing" chosen={chosen}
-            disabled={!enabled || bidding} onSelect={toggleCard} onSetSelected={setCardSelected} />}
+            disabled={!enabled || bidding} onSelect={toggleCard} onReplaceSelected={replaceSelected} />}
         </div>}
         {!ownSeat && active && <p className="dd-observing">观战中</p>}
       </div>

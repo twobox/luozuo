@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { gameBgmEnabled, setGameBgmEnabled, startGameBgm, stopGameBgm } from './gameAudio.js';
+import { gameBgmLevel, setGameBgmLevel, startGameBgm, stopGameBgm } from './gameAudio.js';
 
 export function useGameBgm({ src, active = true, volume = 0.28 }) {
-  const [enabled, setEnabled] = useState(gameBgmEnabled);
+  const [level, setLevelState] = useState(gameBgmLevel);
+  const enabled = level > 0;
 
   useEffect(() => {
     if (active && src) startGameBgm(src, volume);
@@ -10,12 +11,16 @@ export function useGameBgm({ src, active = true, volume = 0.28 }) {
     return () => stopGameBgm();
   }, [active, src, volume]);
 
-  function toggle() {
-    const next = !enabled;
-    setGameBgmEnabled(next);
-    setEnabled(next);
-    if (next && active && src) startGameBgm(src, volume);
+  function setLevel(nextLevel) {
+    setGameBgmLevel(nextLevel);
+    const updated = gameBgmLevel();
+    setLevelState(updated);
+    if (updated > 0 && active && src) startGameBgm(src, volume);
   }
 
-  return { enabled, toggle };
+  function toggle() {
+    setLevel(enabled ? 0 : 2);
+  }
+
+  return { enabled, level, setLevel, toggle };
 }

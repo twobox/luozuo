@@ -1,5 +1,7 @@
 const preference = 'luozuo.game-sound';
 const bgmPreference = 'luozuo.game-bgm';
+const soundLevelKey = 'luozuo.game-sound-level';
+const bgmLevelKey = 'luozuo.game-bgm-level';
 let context;
 let output;
 let activeVoice = null;
@@ -9,22 +11,40 @@ let activeBgm = null;
 let desiredBgm = null;
 const audioCache = new Map();
 
-function initialPreference(key = preference) {
-  try { return localStorage.getItem(key) !== 'off'; }
-  catch { return true; }
+function clampLevel(value, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(4, Math.round(n)));
 }
 
-let enabled = initialPreference(preference);
-let bgmEnabled = initialPreference(bgmPreference);
+function initialLevel(levelKey, legacyKey, defaultOnLevel) {
+  try {
+    const saved = localStorage.getItem(levelKey);
+    if (saved !== null) return clampLevel(saved, defaultOnLevel);
+    return localStorage.getItem(legacyKey) === 'off' ? 0 : defaultOnLevel;
+  } catch {
+    return defaultOnLevel;
+  }
+}
+
+let soundLevel = initialLevel(soundLevelKey, preference, 4);
+let bgmLevel = initialLevel(bgmLevelKey, bgmPreference, 2);
+let enabled = soundLevel > 0;
+let bgmEnabled = bgmLevel > 0;
+
+export function gameAudioLevel() {
+  return soundLevel;
+}
 
 export function gameAudioEnabled() {
   return enabled;
 }
 
-export function setGameAudioEnabled(value) {
-  enabled = value;
-  if (output) output.gain.setValueAtTime(value ? 1 : 0, context.currentTime);
-  if (!value) {
+export function setGameAudioLevel(value) {
+  soundLevel = clampLevel(value, 4);
+  enabled = soundLevel > 0;
+  if (output && context) output.gain.setValueAtTime(soundLevel / 4, context.currentTime);
+  if (!enabled) {
     if (activeSfxTimer) {
       clearTimeout(activeSfxTimer);
       activeSfxTimer = null;
@@ -40,8 +60,14 @@ export function setGameAudioEnabled(value) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
     }
   }
-  try { localStorage.setItem(preference, value ? 'on' : 'off'); }
-  catch { /* The setting still applies in this tab. */ }
+  try {
+    localStorage.setItem(soundLevelKey, String(soundLevel));
+    localStorage.setItem(preference, enabled ? 'on' : 'off');
+  } catch { /* The setting still applies in this tab. */ }
+}
+
+export function setGameAudioEnabled(value) {
+  setGameAudioLevel(value ? (soundLevel || 4) : 0);
 }
 
 export async function unlockGameAudio() {
@@ -52,6 +78,7 @@ export async function unlockGameAudio() {
       if (!AudioContext) return;
       context = new AudioContext();
       output = context.createGain();
+      output.gain.setValueAtTime(soundLevel / 4, context.currentTime);
       output.connect(context.destination);
     }
     await context.resume();
@@ -110,6 +137,23 @@ export function playCardSelectSound(selected = true) {
   playGameNotes(notes);
 }
 
+export function playTurnSwitchSound(delay = 0.68) {
+  if (!enabled) return;
+  playGameNotes([
+    { type: 'sine', frequency: 660, duration: 0.08, volume: 0.085 },
+    { type: 'sine', frequency: 880, at: 0.065, duration: 0.11, volume: 0.075 },
+  ], delay);
+}
+
+export function playCountdownBeep(secondsLeft = 3) {
+  if (!enabled) return;
+  const freq = secondsLeft <= 1 ? 1175 : 932;
+  playGameNotes([
+    { type: 'triangle', frequency: freq, duration: 0.13, volume: 0.38 },
+    { type: 'sine', frequency: freq * 1.5, duration: 0.1, volume: 0.22 },
+  ]);
+}
+
 export function speakGameText(text) {
   if (!enabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
@@ -152,8 +196,9 @@ export function playGameSfx(src, volume = 0.72, durationMs = 0) {
       activeSfx.currentTime = 0;
     }
     const audio = cachedAudio(src);
+    const scaledVol = Math.max(0, Math.min(1, volume * (soundLevel / 4)));
     audio.currentTime = 0;
-    audio.volume = volume;
+    audio.volume = scaledVol;
     activeSfx = audio;
     const promise = audio.play();
     if (promise && typeof promise.catch === 'function') promise.catch(() => {});
@@ -169,11 +214,11 @@ export function playGameSfx(src, volume = 0.72, durationMs = 0) {
           if (activeSfx !== audio) return;
           step += 1;
           if (step >= steps) {
-            try { audio.pause(); audio.currentTime = 0; audio.volume = volume; } catch { /* ignore */ }
+            try { audio.pause(); audio.currentTime = 0; audio.volume = scaledVol; } catch { /* ignore */ }
             activeSfxTimer = null;
             return;
           }
-          audio.volume = Math.max(0, volume * (1 - step / steps));
+          audio.volume = Math.max(0, scaledVol * (1 - step / steps));
           activeSfxTimer = setTimeout(fade, stepInterval);
         };
         fade();
@@ -197,7 +242,7 @@ export function playGameVoice(src, fallbackText) {
     }
     const audio = cachedAudio(src);
     audio.currentTime = 0;
-    audio.volume = 0.95;
+    audio.volume = Math.max(0, Math.min(1, 0.95 * (soundLevel / 4)));
     activeVoice = audio;
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.catch === 'function') {
@@ -210,28 +255,43 @@ export function playGameVoice(src, fallbackText) {
   }
 }
 
+export function gameBgmLevel() {
+  return bgmLevel;
+}
+
 export function gameBgmEnabled() {
   return bgmEnabled;
 }
 
-export function setGameBgmEnabled(value) {
-  bgmEnabled = value;
-  try { localStorage.setItem(bgmPreference, value ? 'on' : 'off'); }
-  catch { /* The setting still applies in this tab. */ }
-  if (!value) {
+export function setGameBgmLevel(value) {
+  bgmLevel = clampLevel(value, 2);
+  bgmEnabled = bgmLevel > 0;
+  try {
+    localStorage.setItem(bgmLevelKey, String(bgmLevel));
+    localStorage.setItem(bgmPreference, bgmEnabled ? 'on' : 'off');
+  } catch { /* The setting still applies in this tab. */ }
+  if (!bgmEnabled) {
     if (activeBgm) {
       try { activeBgm.pause(); } catch { /* ignore */ }
     }
   } else {
+    if (activeBgm && desiredBgm) {
+      activeBgm.volume = Math.max(0, Math.min(1, desiredBgm.volume * (bgmLevel / 2)));
+    }
     resumeGameBgm();
   }
+}
+
+export function setGameBgmEnabled(value) {
+  setGameBgmLevel(value ? (bgmLevel || 2) : 0);
 }
 
 export function startGameBgm(src, volume = 0.28) {
   desiredBgm = { src, volume };
   if (!bgmEnabled || !src || typeof Audio === 'undefined') return;
+  const scaled = Math.max(0, Math.min(1, volume * (bgmLevel / 2)));
   if (activeBgm && activeBgm.dataset?.src === src) {
-    activeBgm.volume = volume;
+    activeBgm.volume = scaled;
     if (activeBgm.paused) {
       const p = activeBgm.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -244,7 +304,7 @@ export function startGameBgm(src, volume = 0.28) {
   const audio = cachedAudio(src);
   audio.dataset.src = src;
   audio.loop = true;
-  audio.volume = volume;
+  audio.volume = scaled;
   activeBgm = audio;
   const p = audio.play();
   if (p && typeof p.catch === 'function') p.catch(() => {});
