@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  CircleHelp, Clock3, Crown, Flag, Layers, Lightbulb, Play, RotateCcw,
+  Bot, CircleHelp, Clock3, Crown, Flag, Layers, Lightbulb, Maximize2, Minimize2, Play, RotateCcw,
   Spade, Sparkles, Trophy, X,
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
@@ -220,7 +220,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
   );
 }
 
-export function PaodekuaiView({ room, connected, send, confirm, invite }) {
+export function PaodekuaiView({ room, connected, send, confirm, invite, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -391,6 +391,17 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
           {state && <span className="pdk-stake">{multiplier} 倍{state.bombs > 0 ? ` · 炸弹 ${state.bombs}` : ''}</span>}
         </div>
         <div className="pdk-tools">
+          {fullscreen && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={fullscreen.isFullscreen ? '退出全屏' : '牌桌全屏'}
+              title={fullscreen.isFullscreen ? '退出全屏' : '牌桌全屏'}
+              onClick={() => void fullscreen.toggleFullscreen()}
+            >
+              {fullscreen.isFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+            </button>
+          )}
           <FloatingSoundControl
             bgmLevel={bgm.level}
             soundLevel={sound.level}
@@ -400,6 +411,19 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
           <button type="button" className="icon-button" aria-label="跑得快玩法" title="跑得快玩法" onClick={() => setRulesOpen(true)}>
             <CircleHelp size={19} />
           </button>
+          {active && ownSeat && (
+            <button
+              type="button"
+              className={'icon-button pdk-manage-tool' + (managed ? ' pdk-managing' : '')}
+              disabled={!connected || pending}
+              aria-label={managed ? '取消托管' : '托管'}
+              aria-pressed={managed}
+              title={managed ? '取消托管' : '托管'}
+              onClick={() => submit('match:manage', { enabled: !managed })}
+            >
+              <Bot size={18} />
+            </button>
+          )}
           {active && ownSeat && (
             <button type="button" className="icon-button" disabled={!connected} aria-label="认输" title="认输"
               onClick={() => confirm({
@@ -637,16 +661,6 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
                 )}
               </div>
               <div className="pdk-self-tools">
-                {active && (
-                  <button
-                    type="button"
-                    className={'button pdk-manage-button' + (managed ? ' pdk-managing' : '')}
-                    disabled={!connected || pending}
-                    onClick={() => submit('match:manage', { enabled: !managed })}
-                  >
-                    {managed ? '取消托管' : '托管'}
-                  </button>
-                )}
                 {active && (
                   <div className="pdk-selection-info">
                     <span role="status">{managed ? '托管中' : selectionLabel}</span>

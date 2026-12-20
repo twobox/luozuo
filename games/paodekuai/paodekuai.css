@@ -794,26 +794,13 @@ button.pdk-card {
   min-width: 0;
 }
 
-.pdk-manage-button {
-  min-height: 36px;
-  padding-inline: 10px;
-  font-size: 12px;
-  background: #143b2e;
-  border-color: #b3d3be52;
-  color: var(--pdk-cream);
-}
-
-.pdk-manage-button:hover:not(:disabled) {
-  background: #1d4e3d;
-}
-
-.pdk-managing {
+.pdk-manage-tool.pdk-managing {
   background: #f5d190;
   border-color: #f8dbac;
   color: #392716;
 }
 
-.pdk-manage-button.pdk-managing:hover:not(:disabled) {
+.pdk-manage-tool.pdk-managing:hover:not(:disabled) {
   background: #ffe1a8;
   color: #392716;
 }

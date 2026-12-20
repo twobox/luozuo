@@ -751,8 +751,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   background: #10261e;
   display: flex;
   flex-direction: column;
-  padding: 56px 0 0;
+  padding: 0;
   overflow: auto;
+}
+.play-stage.is-fullscreen > .play-panel:not(.pdk-panel) > :is(.dd-toolbar, .zjh-toolbar, .nn-toolbar, .th-toolbar, .mj-toolbar),
+.play-stage:fullscreen > .play-panel:not(.pdk-panel) > :is(.dd-toolbar, .zjh-toolbar, .nn-toolbar, .th-toolbar, .mj-toolbar) {
+  padding-right: 68px;
 }
 .play-stage.is-fullscreen > .play-panel,
 .play-stage:fullscreen > .play-panel {
@@ -770,6 +774,16 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   flex: 1;
   height: auto !important;
   min-height: calc(100dvh - 56px);
+}
+@media (max-width: 740px) {
+  .play-stage.is-fullscreen > .play-panel.pdk-panel > .pdk-toolbar,
+  .play-stage:fullscreen > .play-panel.pdk-panel > .pdk-toolbar {
+    min-height: 96px;
+  }
+  .play-stage.is-fullscreen .pdk-table,
+  .play-stage:fullscreen .pdk-table {
+    min-height: calc(100dvh - 96px);
+  }
 }
 
 /* 5-level volume popover control */

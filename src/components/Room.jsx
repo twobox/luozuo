@@ -256,13 +256,13 @@ function usePlayFullscreen() {
   return { stageRef, isFullscreen, toggleFullscreen };
 }
 
-function PlayStage({ children, fullscreen }) {
+function PlayStage({ children, fullscreen, inlineFullscreen = false }) {
   const { stageRef, isFullscreen, toggleFullscreen } = fullscreen;
 
   return (
     <div ref={stageRef} className={'play-stage' + (isFullscreen ? ' is-fullscreen' : '')}>
       {children}
-      {isFullscreen && (
+      {isFullscreen && !inlineFullscreen && (
         <button
           type="button"
           className="stage-fullscreen-btn"
@@ -316,7 +316,7 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
           </button>}
           {host && configurableGames.has(room.game) && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
-          {!fullscreen.isFullscreen && <button type="button" className="button button-outline room-fullscreen-btn"
+          {!fullscreen.isFullscreen && room.game !== 'paodekuai' && <button type="button" className="button button-outline room-fullscreen-btn"
             aria-label="牌桌全屏" title="牌桌全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
           {room.game === VOICE_ROOM_ID
             ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
@@ -326,8 +326,8 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
         <div className="room-main">
-          <PlayStage fullscreen={fullscreen}>
-            {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice }} />
+          <PlayStage fullscreen={fullscreen} inlineFullscreen={room.game === 'paodekuai'}>
+            {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, fullscreen }} />
               : <section className="play-panel placeholder-panel">
                 <div className="placeholder-art"><GameArt game={game} /></div>
                 <h2>{game.name}还在筹备中</h2>
