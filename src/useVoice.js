@@ -79,7 +79,7 @@ export function useVoice({ members, connected, notify }) {
   }, []);
 
   const createRoom = useCallback(() => {
-    const room = new Room({ adaptiveStream: false, dynacast: false });
+    const room = new Room({ adaptiveStream: false, dynacast: false, webAudioMix: true });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
     room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
       const trackKey = audioTrackKey(track, participant);
