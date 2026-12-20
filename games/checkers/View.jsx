@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Flag, Play, Trophy, Users } from 'lucide-react';
-import { campFor, campNames, minPlayers, positions, seats } from './rules.js';
+import { Check, Flag, Play, Users } from 'lucide-react';
+import { campFor, campNames, jumpTargets, legalTargets, minPlayers, positions, seats } from './rules.js';
 import './checkers.css';
 
 export function CheckersView({ room, connected, send, confirm, invite }) {
@@ -13,24 +13,41 @@ export function CheckersView({ room, connected, send, confirm, invite }) {
   const seated = room.seats.filter(seat => seat.playerId);
   const ready = seated.length >= minPlayers && seated.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
   const [from, setFrom] = useState(null);
-  const selected = state?.selected ?? from;
+  const ownId = own?.id;
+  const myTurn = active && state?.turn === ownId;
+  const selected = state?.jumping ? state.last : from;
+  const destinations = selected != null && myTurn ? legalTargets(state.board, selected) : [];
+  const canEndJump = Boolean(state?.jumping && myTurn && selected != null);
 
-  const play = async payload => {
+  const play = async (payload, keepJumping) => {
     setPending(true);
-    try { await send('match:play', { ...payload, type: 'move', id: state.id, version: state.version }); }
+    try {
+      const ok = await send('match:play', { ...payload, type: 'move', id: state.id, version: state.version });
+      if (ok) setFrom(keepJumping ? payload.to : null);
+    }
     finally { setPending(false); }
   };
+
+  async function endJump() {
+    setPending(true);
+    try {
+      if (await send('match:play', { type: 'end-jump', id: state.id, version: state.version })) setFrom(null);
+    } finally {
+      setPending(false);
+    }
+  }
 
   return <section className="checkers-panel" aria-label="跳棋对局">
     <header className="checkers-status">
       <div>
-        <strong>{result ? (result.winner === own?.id ? '你赢了' : '对局结束') : active ? (state.turn === own?.id ? '轮到你了' : `等待${seats.find(seat => seat.id === state.turn)?.label ?? ''}`) : '等待开局'}</strong>
-        <span>{active ? `${state.moves} 步 · ${state.players.length} 人对战` : '六方星形棋盘，沿线移动或连续跳跃'}</span>
+        <strong>{result ? (result.winner === ownId ? '你赢了' : '对局结束') : active ? (state.jumping && myTurn ? '继续跳跃' : myTurn ? '轮到你了' : `等待${seats.find(seat => seat.id === state.turn)?.label ?? ''}`) : '等待开局'}</strong>
+        <span>{active ? state.jumping && myTurn ? '同一枚棋子继续跳，或结束本回合' : `${state.moves} 步 · ${state.players.length} 人对战` : '六方星形棋盘，沿线移动或连续跳跃'}</span>
       </div>
       {!active && host && <button className="button button-primary" disabled={!connected || !ready || pending} onClick={() => send('match:start')}>
         {result ? <><Play size={16} />再来一局</> : <><Play size={16} />开始游戏</>}
       </button>}
-      {active && own && <button className="button button-outline" onClick={() => confirm({ title: '确定认输？', text: '这局将结束。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16} />认输</button>}
+      {canEndJump && <button className="button button-outline" disabled={pending} onClick={endJump}><Check size={16} />结束连跳</button>}
+      {active && own && <button className="button button-outline" disabled={pending} onClick={() => confirm({ title: '确定认输？', text: '这局将结束。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16} />认输</button>}
     </header>
     <div className="checkers-players"><Users size={16} />{(state?.players ?? room.seats.map(seat => seat.id)).map(player => <span key={player} className={state?.turn === player ? 'current' : ''}>{seats.find(seat => seat.id === player)?.label ?? player}</span>)}</div>
     <div className="checkers-board" aria-label="标准六角星形跳棋棋盘">
@@ -38,18 +55,24 @@ export function CheckersView({ room, connected, send, confirm, invite }) {
         const camp = campFor(index);
         const piece = state?.board[index];
         const campLabel = camp === undefined ? '棋位' : seats[camp].label;
+        const legal = destinations.includes(index);
+        const lastMove = state?.last === index;
         return <button
           key={index}
           type="button"
-          className={`checkers-cell camp-${campNames[camp]} ${piece ?? ''} ${selected === index ? 'selected' : ''}`}
+          className={`checkers-cell camp-${campNames[camp]} ${piece ?? ''} ${selected === index ? 'selected' : ''} ${legal ? 'legal' : ''} ${lastMove ? 'last-move' : ''}`}
           style={{ '--left': `${position.left}%`, '--top': `${position.top}%` }}
-          disabled={!active || state.turn !== own?.id}
-          aria-label={`${campLabel}${piece ? ' · ' + seats.find(seat => seat.id === piece)?.label : ' · 空位'}`}
+          disabled={!active || !myTurn || pending}
+          aria-pressed={selected === index}
+          aria-label={`${campLabel}${piece ? ' · ' + seats.find(seat => seat.id === piece)?.label : ' · 空位'}${legal ? ' · 可落子' : ''}${lastMove ? ' · 上一步' : ''}`}
           onClick={() => {
-            if (selected != null && selected !== index) {
-              play({ from: selected, to: index, continueJump: true });
-              setFrom(null);
-            } else setFrom(index);
+            if (!active || !myTurn || pending) return;
+            if (legal && selected != null) {
+              const jumping = jumpTargets(state.board, selected).includes(index);
+              play({ from: selected, to: index, continueJump: jumping }, jumping);
+            } else if (!state.jumping && piece === ownId) {
+              setFrom(selected === index ? null : index);
+            }
           }}
         >{piece && <i />}</button>;
       })}

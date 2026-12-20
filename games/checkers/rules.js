@@ -78,7 +78,7 @@ const directionMatch = (delta, multiplier = 1) => directions.some(direction =>
 
 export function createState() {
   return { id: globalThis.crypto.randomUUID(), version: 0, board: Array(size).fill(null), turn: null,
-    players: [], moves: 0, selected: null, last: null, notice: null };
+    players: [], moves: 0, selected: null, last: null, jumping: false, notice: null };
 }
 
 export function setup(state, players) {
@@ -86,21 +86,36 @@ export function setup(state, players) {
   if (!chosen || chosen.length < minPlayers) throw new Error('跳棋需要至少两名玩家');
   const board = Array(size).fill(null);
   chosen.forEach(seat => campIndices[seats.findIndex(item => item.id === seat)].forEach(index => { board[index] = seat; }));
-  return { ...state, board, players: chosen, turn: chosen[0], selected: null };
+  return { ...state, board, players: chosen, turn: chosen[0], selected: null, last: null, jumping: false };
 }
 
 export function view(state) { return state; }
+
+function isJump(board, from, to) {
+  const start = coordinateAt(from);
+  const end = coordinateAt(to);
+  if (!start || !end || board[from] == null || board[to] != null) return false;
+  const delta = end.map((value, index) => value - start[index]);
+  if (!directionMatch(delta, 2)) return false;
+  const middle = start.map((value, index) => value + delta[index] / 2);
+  const middleIndex = positionIndex(middle);
+  return middleIndex !== undefined && board[middleIndex] != null;
+}
 
 function canReach(board, from, to) {
   const start = coordinateAt(from);
   const end = coordinateAt(to);
   if (!start || !end || board[from] == null || board[to] != null) return false;
   const delta = end.map((value, index) => value - start[index]);
-  if (directionMatch(delta)) return true;
-  if (!directionMatch(delta, 2)) return false;
-  const middle = start.map((value, index) => value + delta[index] / 2);
-  const middleIndex = positionIndex(middle);
-  return middleIndex !== undefined && board[middleIndex] != null;
+  return directionMatch(delta) || isJump(board, from, to);
+}
+
+export function legalTargets(board, from) {
+  return playable.filter(to => canReach(board, from, to));
+}
+
+export function jumpTargets(board, from) {
+  return playable.filter(to => isJump(board, from, to));
 }
 
 function inGoal(index, seat) {
@@ -111,7 +126,20 @@ export function play(state, seat, action = {}) {
   if (!state.players.includes(seat)) throw new Error('你没有入座');
   if (state.turn !== seat) throw new Error('还没轮到你');
   if (action.id !== state.id || action.version !== state.version) throw new Error('棋局已更新，请重试');
+  if (action.type === 'end-jump') {
+    if (!state.jumping || state.last == null) throw new Error('当前没有可以结束的连续跳跃');
+    return {
+      state: {
+        ...state,
+        turn: state.players[(state.players.indexOf(seat) + 1) % state.players.length],
+        jumping: false,
+        version: state.version + 1,
+      },
+      result: null,
+    };
+  }
   if (action.type !== 'move' || !Number.isInteger(action.from) || !Number.isInteger(action.to)) throw new Error('请选择合法的移动');
+  if (state.jumping && action.from !== state.last) throw new Error('连续跳跃必须使用同一枚棋子');
   if (state.board[action.from] !== seat || !canReach(state.board, action.from, action.to)) throw new Error('不能这样移动棋子');
   const board = state.board.slice(); board[action.from] = null; board[action.to] = seat;
   const won = state.players.every(player => state.board.every((value, index) => value !== player || inGoal(index, player))) ||
@@ -120,8 +148,9 @@ export function play(state, seat, action = {}) {
   const end = coordinateAt(action.to);
   const delta = end.map((value, index) => value - start[index]);
   const jumping = directionMatch(delta, 2);
-  const next = action.continueJump && jumping ? seat : state.players[(state.players.indexOf(seat) + 1) % state.players.length];
-  return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
+  const continueJump = jumping && action.continueJump !== false;
+  const next = continueJump ? seat : state.players[(state.players.indexOf(seat) + 1) % state.players.length];
+  return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to, jumping: !won && continueJump, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
 }
 
 export function forfeit(state, seat) { return { winner: state.players.find(player => player !== seat), reason: 'forfeit' }; }

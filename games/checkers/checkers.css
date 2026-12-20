@@ -39,7 +39,7 @@
   aspect-ratio: 1;
   margin: auto;
   background: linear-gradient(145deg, #e7bd78, #c99352 72%, #b8793e);
-  clip-path: polygon(50% 0, 57% 21%, 100% 21%, 76% 50%, 100% 79%, 57% 79%, 50% 100%, 43% 79%, 0 79%, 24% 50%, 0 21%, 43% 21%);
+  clip-path: polygon(50% -1%, 67% 24%, 101% 24%, 84% 50%, 101% 76%, 67% 76%, 50% 101%, 33% 76%, -1% 76%, 16% 50%, -1% 24%, 33% 24%);
   filter: drop-shadow(0 5px 0 #87562f) drop-shadow(0 10px 16px #5c40263d);
 }
 
@@ -47,7 +47,8 @@
   position: absolute;
   left: var(--left);
   top: var(--top);
-  width: 4.4%;
+  z-index: 1;
+  width: 9%;
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -61,7 +62,7 @@
 
 .checkers-cell::before {
   position: absolute;
-  inset: 0;
+  inset: 25%;
   border-radius: 50%;
   background: #9a6a3d;
   box-shadow: inset 0 1px 1px #fff7, 0 2px 2px #68472580;
@@ -81,6 +82,15 @@
   filter: brightness(1.08);
 }
 
+.checkers-cell.legal::after {
+  position: absolute;
+  inset: 40%;
+  border-radius: 50%;
+  background: #17624b;
+  box-shadow: 0 0 0 3px #17624b33;
+  content: '';
+}
+
 .checkers-cell:disabled {
   cursor: default;
 }
@@ -90,10 +100,15 @@
   outline-offset: 2px;
 }
 
+.checkers-cell.last-move::before {
+  outline: 2px solid #e2b43d;
+  outline-offset: 2px;
+}
+
 .checkers-cell i {
   position: absolute;
   z-index: 1;
-  inset: 4%;
+  inset: 27%;
   border-radius: 50%;
   background: #888;
   box-shadow: inset 2px 2px 3px #fff6, 2px 2px 2px #0005;
