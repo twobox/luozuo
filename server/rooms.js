@@ -677,6 +677,14 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     inRoom('match:forfeit', (room, member) => {
       const seat = room.seats.find(item => item.playerId === member.id);
       if (!active(room) || !seat) throw new Error('当前不能认输');
+      const rules = rulesByGame.get(room.game);
+      if (rules?.requestForfeit) {
+        const outcome = rules.requestForfeit(room.match.state, seat.id, room);
+        if (outcome) {
+          advanceMatch(room, outcome);
+          return;
+        }
+      }
       forfeitMatch(room, seat, member, 'resigned');
       publish(room);
     });

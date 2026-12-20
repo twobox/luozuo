@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, MessageCircle, Settings2,
+  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2, Settings2,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { categories, chatVoices, defaultGame, gameById, games, reactions } from '../../shared/games.js';
@@ -72,12 +72,20 @@ const botPresetsByGame = {
   },
 };
 
-function Players({ room, connected, send, onAddBot, onRemoveBot }) {
+function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, inviting }) {
   const active = Boolean(room.match && !room.match.result);
   const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
   return (
     <section className="side-panel" aria-label="玩家">
-      <div className="side-heading"><h2><Users size={18} /> 房间成员</h2><span>{room.members.filter(member => member.online).length} 人在线</span></div>
+      <div className="side-heading">
+        <h2><Users size={18} /> 房间成员</h2>
+        <div className="side-heading-right">
+          <span>{room.members.filter(member => member.online).length} 人在线</span>
+          <button type="button" className="button button-small button-primary" disabled={!connected || inviting} onClick={onInvite}>
+            <Link2 size={14} /> 邀请好友
+          </button>
+        </div>
+      </div>
       <div className="seats">
         {room.seats.map(seat => {
           const member = room.members.find(item => item.id === seat.playerId);
@@ -232,18 +240,91 @@ function RoomChat({ room, connected, send }) {
   );
 }
 
-function VoicePanel({ room, connected, iceServers, notify }) {
+function VoiceAction({ room, connected, iceServers, notify }) {
   const voice = useVoice({ ...room, connected, iceServers, notify });
+  const count = voice.voiceMembers.length;
   return (
-    <section className="side-panel voice-panel" aria-label="房间语音">
-      <span className="voice-icon"><Volume2 size={20} /></span>
-      <div><h2>房间语音</h2><span>{voice.voiceMembers.length ? voice.voiceMembers.length + ' 人已加入' : '加入后可和好友语音'}</span></div>
-      {voice.enabled && <button className="icon-button" aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}
-        title={voice.muted ? '开启麦克风' : '静音麦克风'} onClick={voice.toggleMute}>{voice.muted ? <MicOff size={17} /> : <Mic size={17} />}</button>}
-      <button className="button button-small" onClick={voice.toggle} disabled={!connected || voice.busy}>
-        {voice.busy ? '连接中…' : voice.enabled ? '退出' : '加入语音'}
+    <div className="voice-header-actions" aria-label="房间语音">
+      {voice.enabled && (
+        <button
+          type="button"
+          className="button button-outline voice-mute-btn"
+          aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}
+          title={voice.muted ? '开启麦克风' : '静音麦克风'}
+          onClick={voice.toggleMute}
+        >
+          {voice.muted ? <MicOff size={17} /> : <Mic size={17} />}
+        </button>
+      )}
+      <button
+        type="button"
+        className={'button ' + (voice.enabled ? 'button-outline' : 'button-primary')}
+        onClick={voice.toggle}
+        disabled={!connected || voice.busy}
+      >
+        <Volume2 size={17} />
+        <span>
+          {voice.busy ? '连接中…' : voice.enabled ? `退出语音${count ? ` (${count})` : ''}` : `加入语音${count ? ` (${count})` : ''}`}
+        </span>
       </button>
-    </section>
+    </div>
+  );
+}
+
+function PlayStage({ children }) {
+  const stageRef = useRef(null);
+  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const isFullscreen = nativeFullscreen || pseudoFullscreen;
+
+  useEffect(() => {
+    const onChange = () => setNativeFullscreen(document.fullscreenElement === stageRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!pseudoFullscreen) return undefined;
+    const onKey = event => { if (event.key === 'Escape') setPseudoFullscreen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pseudoFullscreen]);
+
+  async function toggleFullscreen() {
+    const el = stageRef.current;
+    if (!el) return;
+    if (document.fullscreenElement === el) {
+      try { await document.exitFullscreen(); } catch { setNativeFullscreen(false); }
+      return;
+    }
+    if (pseudoFullscreen) {
+      setPseudoFullscreen(false);
+      return;
+    }
+    if (typeof el.requestFullscreen === 'function') {
+      try {
+        await el.requestFullscreen();
+        return;
+      } catch {
+        // Fallback to CSS fullscreen when native API is blocked (e.g. iOS Safari)
+      }
+    }
+    setPseudoFullscreen(true);
+  }
+
+  return (
+    <div ref={stageRef} className={'play-stage' + (isFullscreen ? ' is-fullscreen' : '')}>
+      {children}
+      <button
+        type="button"
+        className="stage-fullscreen-btn"
+        aria-label={isFullscreen ? '退出全屏' : '牌桌全屏'}
+        title={isFullscreen ? '退出全屏' : '牌桌全屏'}
+        onClick={() => void toggleFullscreen()}
+      >
+        {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+      </button>
+    </div>
   );
 }
 
@@ -284,25 +365,28 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
           </button>}
           {host && configurableGames.has(room.game) && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
-          <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
+          <VoiceAction {...{ room, connected, iceServers, notify }} />
         </div>
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
-        {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite }} />
-          : <section className="play-panel placeholder-panel">
-            <div className="placeholder-art"><GameArt game={game} /></div>
-            <h2>{game.name}还在筹备中</h2>
-            <p>{game.description}</p>
-            {host ? <button className="button button-primary" disabled={!connected}
-              onClick={() => send('room:game', { game: defaultGame.id })}>切换到{defaultGame.name}</button>
-              : <p>等待房主切换游戏。</p>}
-          </section>}
+        <div className="room-main">
+          <PlayStage>
+            {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite }} />
+              : <section className="play-panel placeholder-panel">
+                <div className="placeholder-art"><GameArt game={game} /></div>
+                <h2>{game.name}还在筹备中</h2>
+                <p>{game.description}</p>
+                {host ? <button className="button button-primary" disabled={!connected}
+                  onClick={() => send('room:game', { game: defaultGame.id })}>切换到{defaultGame.name}</button>
+                  : <p>等待房主切换游戏。</p>}
+              </section>}
+          </PlayStage>
+        </div>
         <aside className="room-side">
-          <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
+          <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
           <RoomChat {...{ room, connected, send }} />
-          <VoicePanel {...{ room, connected, iceServers, notify }} />
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
       </div>

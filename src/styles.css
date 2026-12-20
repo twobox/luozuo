@@ -518,9 +518,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .play-panel :is(.dd-table, .pdk-table, .zjh-table, .nn-table, .th-table, .mj-table) {
   position: relative;
   isolation: isolate;
-  height: 560px;
-  min-height: 560px;
-  padding: 16px;
+  height: 600px;
+  min-height: 600px;
+  padding: 14px 16px;
   border-radius: 0;
   box-shadow: none;
   background:
@@ -617,4 +617,185 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .pdk-deal-anim > * {
   animation: card-spread-in 1.25s cubic-bezier(0.25, 0.85, 0.35, 1) backwards;
   animation-duration: 1.25s !important;
+}
+
+/* Top voice bar & universal play-stage fullscreen wrapper */
+.room-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.voice-bar-top {
+  padding: 8px 12px;
+}
+.voice-bar-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.voice-bar-copy h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.voice-bar-copy span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.side-heading-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.side-heading-right > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.voice-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.voice-mute-btn {
+  padding-inline: 10px !important;
+}
+.play-stage {
+  position: relative;
+  min-width: 0;
+}
+.stage-fullscreen-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 32, 26, 0.62);
+  color: #f3f7f4;
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.stage-fullscreen-btn:hover {
+  background: rgba(15, 32, 26, 0.85);
+  transform: scale(1.06);
+}
+.play-stage.is-fullscreen,
+.play-stage:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  width: 100vw;
+  height: 100dvh;
+  background: #10261e;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: auto;
+}
+.play-stage.is-fullscreen > .play-panel,
+.play-stage:fullscreen > .play-panel {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+}
+.play-stage.is-fullscreen :is(.dd-table, .pdk-table, .zjh-table, .nn-table, .th-table, .mj-table),
+.play-stage:fullscreen :is(.dd-table, .pdk-table, .zjh-table, .nn-table, .th-table, .mj-table) {
+  flex: 1;
+  height: auto !important;
+  min-height: calc(100dvh - 56px);
+}
+
+/* 5-level volume popover control */
+.vol-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.vol-trigger.vol-muted {
+  opacity: 0.48;
+}
+.vol-trigger.vol-bgm-off {
+  position: relative;
+}
+.vol-trigger.vol-bgm-off::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 1.8px;
+  background: currentColor;
+  transform: rotate(-45deg);
+  border-radius: 2px;
+}
+.vol-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 140px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  box-shadow: 0 10px 26px rgba(16, 36, 28, 0.22);
+  display: flex;
+  align-items: center;
+}
+.vol-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.vol-popover-head strong {
+  color: var(--pine-dark);
+  font-weight: 800;
+}
+.vol-slider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--pine);
+  cursor: pointer;
+}
+.vol-ticks {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+.vol-tick {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.vol-tick:hover {
+  background: var(--subtle);
+}
+.vol-tick.active {
+  background: var(--subtle);
+  color: var(--pine-dark);
+}
+/* Ensure toolbar popover isn't clipped by play-panel overflow */
+.play-panel:is(.dd-panel, .pdk-panel, .zjh-panel, .nn-panel, .th-panel, .mj-panel) {
+  overflow: visible;
+}
+.play-panel :is(.dd-toolbar, .pdk-toolbar, .zjh-toolbar, .nn-toolbar, .th-toolbar, .mj-toolbar) {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.play-panel :is(.dd-table, .pdk-table, .zjh-table, .nn-table, .th-table, .mj-table) {
+  border-radius: 0 0 var(--radius) var(--radius);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { gameAudioEnabled, playGameNotes, playGameSfx, playGameVoice, setGameAudioEnabled, speakGameText, unlockGameAudio } from './gameAudio.js';
+import { gameAudioLevel, playGameNotes, playGameSfx, playGameVoice, setGameAudioLevel, speakGameText, unlockGameAudio } from './gameAudio.js';
 
 const stone = [
   { type: 'triangle', frequency: 480, endFrequency: 160, duration: 0.062, volume: 0.22 },
@@ -28,7 +28,8 @@ export function useGameSound({
   actionNotes = boardActionNotes, actionSpeech = null,
   won = match?.result?.winnerId === selfId, previewNotes = stone,
 }) {
-  const [enabled, setEnabled] = useState(gameAudioEnabled);
+  const [level, setLevelState] = useState(gameAudioLevel);
+  const enabled = level > 0;
   const previous = useRef(null);
 
   useEffect(() => {
@@ -42,7 +43,8 @@ export function useGameSound({
     const ended = pastMatch && !pastMatch.result && match.result;
     const notes = actionNotes(match.state, starting ? undefined : pastMatch.state);
     const speech = actionSpeech?.(match.state, starting ? undefined : pastMatch.state, match.result);
-    const delay = notes ? Math.max(...notes.map(note => (note.at ?? 0) + note.duration)) + 0.023 : 0;
+    const hasSpeech = Boolean(speech && (typeof speech === 'string' || speech.voice || speech.text));
+    const delay = hasSpeech ? 0.72 : (notes ? Math.max(...notes.map(note => (note.at ?? 0) + note.duration)) + 0.16 : 0.25);
     if (speech) {
       if (typeof speech === 'string') {
         if (notes) playGameNotes(notes);
@@ -59,12 +61,16 @@ export function useGameSound({
     else if (myTurn && (starting || notes)) playGameNotes(yourTurn, delay);
   }, [actionNotes, actionSpeech, connected, match, myTurn, won]);
 
-  function toggle() {
-    const next = !enabled;
-    setGameAudioEnabled(next);
-    setEnabled(next);
-    if (next) void unlockGameAudio().then(() => playGameNotes(previewNotes));
+  function setLevel(nextLevel) {
+    setGameAudioLevel(nextLevel);
+    const updated = gameAudioLevel();
+    setLevelState(updated);
+    if (updated > 0) void unlockGameAudio().then(() => playGameNotes(previewNotes));
   }
 
-  return { enabled, toggle };
+  function toggle() {
+    setLevel(enabled ? 0 : 4);
+  }
+
+  return { enabled, level, setLevel, toggle };
 }

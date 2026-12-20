@@ -3,6 +3,8 @@ import {
   CircleHelp, Clock3, Coins, Eye, Flame, Play, RotateCcw, Spade, Swords, Trophy, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { callCost, cardFace, compareCost, raiseCost } from './cards.js';
 import { chipNotes, zhajinhuaActionNotes, zhajinhuaActionSpeech } from './sounds.js';
@@ -180,6 +182,7 @@ export function ZhajinhuaView({ room, connected, send, invite }) {
   const allReady = room.seats.length >= 2 && room.seats.every(seat => Boolean(memberFor(seat.playerId)?.online));
 
   const isOwnTurn = Boolean(active && !match.paused && ownSeat && state?.turn === ownSeat.id);
+  const bgm = useGameBgm({ src: '/voices/doudizhu/bgm.mp3', active: true, volume: 0.24 });
   const sound = useGameSound({
     match,
     connected,
@@ -256,10 +259,8 @@ export function ZhajinhuaView({ room, connected, send, invite }) {
           <span className="zjh-stake">{state ? `第 ${state.round}/${maxRounds} 轮` : `封顶 ${maxRounds} 轮`}</span>
         </div>
         <div className="zjh-tools">
-          <button type="button" className="icon-button" aria-label={sound.enabled ? '关闭音效与播报' : '开启音效与播报'}
-            title={sound.enabled ? '关闭音效与播报' : '开启音效与播报'} onClick={sound.toggle}>
-            {sound.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
-          </button>
+          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
+          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
           <button type="button" className="icon-button" aria-label="玩法规则" title="玩法规则" onClick={() => setShowRules(true)}>
             <CircleHelp size={19} />
           </button>

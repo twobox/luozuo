@@ -50,9 +50,9 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto minmax(225px, 1fr) auto;
-  padding: 16px;
-  gap: 12px;
+  grid-template-rows: auto minmax(90px, 1fr) auto;
+  padding: 12px 16px 14px;
+  gap: 8px;
   min-height: 490px;
   background:
     radial-gradient(ellipse at 50% 36%, #3a765d 0%, transparent 72%),
@@ -468,4 +468,114 @@
   .dd-opponents:has(> :nth-child(3)) .dd-seat-id { padding-inline: 4px; }
   .dd-opponents:has(> :nth-child(3)) .dd-count small { display: none; }
   .dd-controls .button { min-width: 57px; padding-inline: 7px; }
+}
+
+/* Enhanced turn highlight, avatar countdown, per-seat played cards, and farmer surrender bar */
+@keyframes dd-turn-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.78), 0 0 18px rgba(250, 204, 21, 0.42); }
+  50% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 1), 0 0 26px rgba(250, 204, 21, 0.68); }
+}
+@keyframes dd-timer-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+.dd-acting .dd-seat-id {
+  border-color: #facc15 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(20, 58, 47, 0.92)) !important;
+  animation: dd-turn-glow 1.5s ease-in-out infinite;
+  animation-duration: 1.5s !important;
+}
+.dd-seat-id .dd-timer {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.dd-seat-id .dd-timer.dd-timer-urgent {
+  background: rgba(220, 38, 38, 0.88);
+  border-color: #fca5a5;
+  color: #fff;
+  animation: dd-timer-pulse 0.65s ease-in-out infinite;
+  animation-duration: 0.65s !important;
+}
+.dd-seat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dd-col-left { align-items: flex-start; }
+.dd-col-right { align-items: flex-end; }
+.dd-seat-played {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+.dd-played-left { justify-content: flex-start; padding-left: 4px; }
+.dd-played-right { justify-content: flex-end; padding-right: 4px; }
+.dd-played-center { justify-content: center; }
+.dd-played-cards {
+  --card-width: clamp(32px, 6.5cqw, 44px);
+  --stride: clamp(16px, 3.2cqw, 22px);
+}
+.dd-played-cards .dd-card-corner { top: 3px; left: 3px; gap: 1px; }
+.dd-played-cards .dd-card-corner strong { font-size: 13px; }
+.dd-played-cards .dd-card-corner span { font-size: 12px; }
+.dd-pass-bubble {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 36, 29, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #d6e4dc;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dd-center-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--dd-muted);
+  font-size: 13px;
+}
+.dd-status-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  color: #fef3c7;
+  font-size: 13px;
+}
+.dd-surrender-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(120, 53, 15, 0.85);
+  border: 1px solid #fbbf24;
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dd-self { width: min(56%, 245px); }
+@container (max-width: 570px) {
+  .dd-played-cards {
+    --card-width: 30px;
+    --stride: 15px;
+  }
+  .dd-played-cards .dd-card-corner strong { font-size: 11px; }
+  .dd-played-cards .dd-card-corner span { font-size: 10px; }
+  .dd-self { width: auto; max-width: 100%; }
 }
