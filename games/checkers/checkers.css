@@ -38,16 +38,49 @@
   width: min(100%, 560px);
   aspect-ratio: 1;
   margin: auto;
-  background: linear-gradient(145deg, #e7bd78, #c99352 72%, #b8793e);
-  clip-path: polygon(50% 0, 57% 21%, 100% 21%, 76% 50%, 100% 79%, 57% 79%, 50% 100%, 43% 79%, 0 79%, 24% 50%, 0 21%, 43% 21%);
+  background:
+    repeating-linear-gradient(4deg, #fff2 0 2px, #0001 2px 4px, transparent 4px 11px),
+    linear-gradient(145deg, #edc984, #d2a05b 72%, #b97b40);
+  clip-path: polygon(50% -1%, 67% 24%, 101% 24%, 84% 50%, 101% 76%, 67% 76%, 50% 101%, 33% 76%, -1% 76%, 16% 50%, -1% 24%, 33% 24%);
+  box-shadow: inset 0 0 22px #6a452533;
   filter: drop-shadow(0 5px 0 #87562f) drop-shadow(0 10px 16px #5c40263d);
 }
+
+.checkers-lines {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.checkers-lines line {
+  stroke: #76542f;
+  stroke-width: .55;
+  stroke-linecap: round;
+  opacity: .5;
+}
+
+.checkers-camp-fill {
+  stroke: currentColor;
+  stroke-width: .45;
+  opacity: .13;
+}
+
+.checkers-camp-fill.camp-red { fill: #d94c44; color: #d94c44; }
+.checkers-camp-fill.camp-yellow { fill: #e2b42d; color: #e2b42d; }
+.checkers-camp-fill.camp-green { fill: #4f9c68; color: #4f9c68; }
+.checkers-camp-fill.camp-blue { fill: #4d7fbd; color: #4d7fbd; }
+.checkers-camp-fill.camp-purple { fill: #8a60b5; color: #8a60b5; }
+.checkers-camp-fill.camp-orange { fill: #d77836; color: #d77836; }
 
 .checkers-cell {
   position: absolute;
   left: var(--left);
   top: var(--top);
-  width: 4.4%;
+  z-index: 1;
+  width: 9%;
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -61,10 +94,10 @@
 
 .checkers-cell::before {
   position: absolute;
-  inset: 0;
+  inset: 23%;
   border-radius: 50%;
   background: #9a6a3d;
-  box-shadow: inset 0 1px 1px #fff7, 0 2px 2px #68472580;
+  box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #68472580;
   content: '';
 }
 
@@ -81,6 +114,15 @@
   filter: brightness(1.08);
 }
 
+.checkers-cell.legal::after {
+  position: absolute;
+  inset: 40%;
+  border-radius: 50%;
+  background: #17624b;
+  box-shadow: 0 0 0 3px #17624b33, 0 0 8px #17624b99;
+  content: '';
+}
+
 .checkers-cell:disabled {
   cursor: default;
 }
@@ -90,21 +132,32 @@
   outline-offset: 2px;
 }
 
+.checkers-cell.selected i {
+  transform: scale(1.08);
+}
+
+.checkers-cell.last-move::before {
+  outline: 2px solid #e2b43d;
+  outline-offset: 2px;
+}
+
 .checkers-cell i {
   position: absolute;
   z-index: 1;
-  inset: 4%;
+  inset: 20%;
   border-radius: 50%;
   background: #888;
-  box-shadow: inset 2px 2px 3px #fff6, 2px 2px 2px #0005;
+  border: 1px solid #3d2c1d99;
+  box-shadow: inset 2px 2px 3px #fff8, 2px 3px 3px #0006;
+  transition: transform .16s ease, filter .16s ease;
 }
 
-.checkers-cell.red i { background: #c94b43; }
-.checkers-cell.yellow i { background: #e4b52e; }
-.checkers-cell.green i { background: #4c9b65; }
-.checkers-cell.blue i { background: #4d79ba; }
-.checkers-cell.purple i { background: #8a5bb2; }
-.checkers-cell.orange i { background: #d87835; }
+.checkers-cell.red i { background: linear-gradient(145deg, #f06a60, #b83232); }
+.checkers-cell.yellow i { background: linear-gradient(145deg, #f6cf54, #d29719); }
+.checkers-cell.green i { background: linear-gradient(145deg, #78bd83, #388755); }
+.checkers-cell.blue i { background: linear-gradient(145deg, #73a5e3, #396cae); }
+.checkers-cell.purple i { background: linear-gradient(145deg, #bd8ddb, #77489e); }
+.checkers-cell.orange i { background: linear-gradient(145deg, #f2a15e, #bd5d25); }
 
 @media (max-width: 500px) {
   .checkers-panel { padding: 6px; }

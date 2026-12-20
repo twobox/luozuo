@@ -1,159 +1,159 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { request, socket } from './socket.js';
+import { Room, RoomEvent, Track } from 'livekit-client';
+import { request } from './socket.js';
 
-export function useVoice({ selfId, members, iceServers, connected, notify }) {
-  const microphone = useRef(null);
-  const peers = useRef(new Map());
+function removeAttachedAudio(audioElements, attachedAudioByTrack) {
+  for (const element of audioElements) element.remove();
+  audioElements.clear();
+  attachedAudioByTrack.clear();
+}
+
+function removeDetachedAudio(audioElements) {
+  for (const element of audioElements) {
+    if (element.isConnected && element.srcObject?.getAudioTracks().length) continue;
+    element.remove();
+    audioElements.delete(element);
+  }
+}
+
+function audioTrackKey(track, participant) {
+  return participant?.identity ?? track.sid ?? track.mediaStreamTrack?.id ?? track;
+}
+
+export function useVoice({ members, connected, notify }) {
+  const roomRef = useRef(null);
+  const audioElements = useRef(new Set());
+  const attachedAudioByTrack = useRef(new Map());
   const mounted = useRef(false);
+  const intentionalDisconnect = useRef(false);
   const operation = useRef(0);
   const [enabled, setEnabled] = useState(false);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const removePeer = useCallback(id => {
-    const peer = peers.current.get(id);
-    if (!peer) return;
-    peers.current.delete(id);
-    peer.connection.ontrack = null;
-    peer.connection.onicecandidate = null;
-    peer.connection.onconnectionstatechange = null;
-    peer.connection.close();
-    peer.audio.remove();
+  const disconnect = useCallback(() => {
+    intentionalDisconnect.current = true;
+    roomRef.current?.disconnect();
+    roomRef.current = null;
+    removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
   }, []);
-
-  const stop = useCallback(() => {
-    operation.current++;
-    microphone.current?.getTracks().forEach(track => track.stop());
-    microphone.current = null;
-    for (const id of peers.current.keys()) removePeer(id);
-  }, [removePeer]);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      stop();
+      disconnect();
     };
-  }, [stop]);
+  }, [disconnect]);
 
   useEffect(() => {
     if (connected) return;
-    stop();
+    operation.current++;
+    disconnect();
     setEnabled(false);
     setMuted(false);
     setBusy(false);
-  }, [connected, stop]);
+  }, [connected, disconnect]);
 
-  const send = useCallback((to, signal) => {
-    return request('voice:signal', { to, ...signal }).catch(() => {});
+  const attachTrack = useCallback((track, _publication, participant) => {
+    if (track.kind !== Track.Kind.Audio) return;
+    removeDetachedAudio(audioElements.current);
+    const trackKey = audioTrackKey(track, participant);
+    const previous = attachedAudioByTrack.current.get(trackKey);
+    if (previous) {
+      for (const element of previous) {
+        audioElements.current.delete(element);
+        element.remove();
+      }
+    }
+    const attached = track.attach();
+    const elements = Array.isArray(attached) ? attached : [attached];
+    attachedAudioByTrack.current.set(trackKey, elements);
+    for (const element of elements) {
+      element.autoplay = true;
+      element.playsInline = true;
+      element.hidden = true;
+      document.body.append(element);
+      audioElements.current.add(element);
+    }
   }, []);
 
-  const peerFor = useCallback(id => {
-    if (peers.current.has(id)) return peers.current.get(id);
-    const connection = new RTCPeerConnection({ iceServers });
-    const audio = document.createElement('audio');
-    audio.autoplay = true;
-    audio.playsInline = true;
-    audio.hidden = true;
-    document.body.append(audio);
-    const peer = { connection, audio, candidates: [], signals: Promise.resolve() };
-    peers.current.set(id, peer);
-    for (const track of microphone.current.getTracks()) connection.addTrack(track, microphone.current);
-    connection.ontrack = event => { audio.srcObject = event.streams[0]; };
-    connection.onicecandidate = ({ candidate }) => {
-      if (candidate) void send(id, { candidate: candidate.toJSON() });
-    };
-    connection.onconnectionstatechange = () => {
-      if (connection.connectionState === 'failed') notify('有成员的语音连接失败，可以退出语音再试');
-    };
-    return peer;
-  }, [iceServers, notify, send]);
-
-  useEffect(() => {
-    function handleSignal({ from, description, candidate }) {
-      if (!microphone.current) return;
-      const peer = peerFor(from);
-      const connection = peer.connection;
-      peer.signals = peer.signals.then(async () => {
-        if (connection.signalingState === 'closed') return;
-        if (description) {
-          await connection.setRemoteDescription(description);
-          for (const queued of peer.candidates.splice(0)) await connection.addIceCandidate(queued);
-          if (description.type === 'offer') {
-            await connection.setLocalDescription(await connection.createAnswer());
-            await send(from, { description: connection.localDescription.toJSON() });
-          }
-        } else if (candidate) {
-          if (connection.remoteDescription) await connection.addIceCandidate(candidate);
-          else peer.candidates.push(candidate);
-        }
-      }).catch(() => {
-        if (connection.signalingState !== 'closed') notify('语音连接遇到问题，可以退出语音再试');
-      });
-    }
-    socket.on('voice:signal', handleSignal);
-    return () => { socket.off('voice:signal', handleSignal); };
-  }, [notify, peerFor, send]);
+  const createRoom = useCallback(() => {
+    const room = new Room({ adaptiveStream: false, dynacast: false });
+    room.on(RoomEvent.TrackSubscribed, attachTrack);
+    room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
+      const trackKey = audioTrackKey(track, participant);
+      const detached = track.detach();
+      const elements = Array.isArray(detached) ? detached : [detached];
+      for (const element of elements) {
+        audioElements.current.delete(element);
+        element.remove();
+      }
+      attachedAudioByTrack.current.delete(trackKey);
+    });
+    room.on(RoomEvent.Disconnected, () => {
+      if (intentionalDisconnect.current || !mounted.current) return;
+      roomRef.current = null;
+      removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
+      setEnabled(false);
+      setMuted(false);
+      notify('房间语音连接已断开，请重新加入');
+      void request('voice:leave').catch(() => {});
+    });
+    return room;
+  }, [attachTrack, notify]);
 
   const voiceMembers = members.filter(member => member.voice && member.online);
-  const peerIds = voiceMembers.filter(member => member.id !== selfId).map(member => member.id).sort().join(',');
-  useEffect(() => {
-    if (!enabled || !microphone.current) return;
-    const ids = new Set(peerIds ? peerIds.split(',') : []);
-    for (const id of peers.current.keys()) if (!ids.has(id)) removePeer(id);
-    for (const id of ids) {
-      if (selfId > id || peers.current.has(id)) continue;
-      const { connection } = peerFor(id);
-      void (async () => {
-        try {
-          await connection.setLocalDescription(await connection.createOffer());
-          await send(id, { description: connection.localDescription.toJSON() });
-        } catch {
-          if (connection.signalingState !== 'closed') notify('语音连接遇到问题，可以退出语音再试');
-        }
-      })();
-    }
-  }, [enabled, notify, peerFor, peerIds, removePeer, selfId, send]);
 
   async function toggle() {
     if (busy) return;
     if (enabled) {
-      stop();
+      operation.current++;
+      disconnect();
       setEnabled(false);
       setMuted(false);
       await request('voice:leave').catch(error => notify(error.message));
       return;
     }
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       notify('语音需要通过 HTTPS 或本机地址打开');
       return;
     }
     const epoch = ++operation.current;
+    intentionalDisconnect.current = false;
     setBusy(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      await request('voice:join');
+      const token = await request('voice:token');
+      const room = createRoom();
+      roomRef.current = room;
+      await room.connect(token.url, token.token);
+      await room.localParticipant.setMicrophoneEnabled(true);
       if (!mounted.current || operation.current !== epoch) {
-        stream.getTracks().forEach(track => track.stop());
+        room.disconnect();
         return;
       }
-      microphone.current = stream;
-      await request('voice:join');
-      if (operation.current === epoch) setEnabled(true);
+      setEnabled(true);
+      setMuted(false);
     } catch (error) {
       if (operation.current !== epoch) return;
-      stop();
-      if (error.name === 'NotAllowedError') notify('请允许浏览器访问麦克风');
-      else if (error.name === 'NotFoundError') notify('没有找到可用的麦克风');
-      else notify(error.message || '无法加入语音');
+      disconnect();
+      await request('voice:leave').catch(() => {});
+      notify(error.message || '无法加入语音');
     } finally {
-      if (mounted.current && (operation.current === epoch || !microphone.current)) setBusy(false);
+      if (mounted.current && operation.current === epoch) setBusy(false);
     }
   }
 
-  function toggleMute() {
-    if (!microphone.current) return;
-    for (const track of microphone.current.getAudioTracks()) track.enabled = muted;
-    setMuted(!muted);
+  async function toggleMute() {
+    const room = roomRef.current;
+    if (!room) return;
+    try {
+      await room.localParticipant.setMicrophoneEnabled(muted);
+      setMuted(!muted);
+    } catch (error) {
+      notify(error.message || '无法切换麦克风状态');
+    }
   }
 
   return { enabled, muted, busy, voiceMembers, toggle, toggleMute };

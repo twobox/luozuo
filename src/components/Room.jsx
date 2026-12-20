@@ -3,7 +3,8 @@ import {
   Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2, Settings2,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
-import { categories, chatVoices, defaultGame, gameById, games, reactions } from '../../shared/games.js';
+import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
+import { VOICE_ROOM_ID, categories, chatVoices, defaultGame, gameById, games, reactions } from '../../shared/games.js';
 import { gameViews } from '../gameViews.js';
 import { request } from '../socket.js';
 import { useVoice } from '../useVoice.js';
@@ -11,66 +12,7 @@ import { Avatar, Dialog, InviteDialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 
-const botGames = new Set(['gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai', 'fengxin-mahjong', 'texas-holdem']);
 const configurableGames = new Set(['guess-number', 'zhajinhua', 'niuniu', 'paodekuai', 'fengxin-mahjong', 'texas-holdem']);
-const botPresetsByGame = {
-  'texas-holdem': {
-    prefix: '德州小落',
-    levels: [
-      ['easy', '休闲', '偏稳健跟注与过牌，适合熟悉德州节奏。'],
-      ['standard', '标准', '结合起手牌力与底池赔率理性加注和弃牌。'],
-      ['hard', '挑战', '积极施压并结合适度诈唬，对抗更刺激。'],
-    ],
-  },
-  'fengxin-mahjong': {
-    prefix: '麻将小落',
-    levels: [
-      ['easy', '休闲', '稳健留精与基础碰杠，适合熟悉奉新麻将。'],
-      ['standard', '标准', '懂得听牌选张、合理吃碰与副精杠。'],
-      ['hard', '挑战', '积极冲关听大口，吃碰杠胡节奏更紧凑。'],
-    ],
-  },
-  doudizhu: {
-    prefix: '斗地主小落',
-    levels: [
-      ['easy', '休闲', '稳健叫分与基础出牌，适合轻松体验。'],
-      ['standard', '标准', '懂得农民配合与牌型压制。'],
-      ['hard', '挑战', '积极抢分控场，关键时刻果断炸弹。'],
-    ],
-  },
-  paodekuai: {
-    prefix: '跑得快小落',
-    levels: [
-      ['easy', '休闲', '基础顺接出牌，适合熟悉紧邻压牌规则。'],
-      ['standard', '标准', '合理搭配癞子与顺子，避免手留单王。'],
-      ['hard', '挑战', '积极控牌与果断出炸，节奏更快。'],
-    ],
-  },
-  zhajinhua: {
-    prefix: '金花小落',
-    levels: [
-      ['easy', '休闲', '偏保守跟牌，适合熟悉规则。'],
-      ['standard', '标准', '看牌后按牌力跟注、加注与比牌。'],
-      ['hard', '挑战', '更积极加注并结合适度诈唬。'],
-    ],
-  },
-  niuniu: {
-    prefix: '牛牛小落',
-    levels: [
-      ['easy', '休闲', '稳健抢庄与保守下注，适合熟悉玩法。'],
-      ['standard', '标准', '根据前四张牌评估抢庄与押注倍数。'],
-      ['hard', '挑战', '高牌力更积极抢庄与加倍押注。'],
-    ],
-  },
-  default: {
-    prefix: '小落',
-    levels: [
-      ['easy', '休闲', '优先落子和防守，适合熟悉玩法。'],
-      ['standard', '标准', '平衡进攻和防守。'],
-      ['hard', '挑战', '更重视连续进攻和关键点。'],
-    ],
-  },
-};
 
 function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, inviting }) {
   const active = Boolean(room.match && !room.match.result);
@@ -101,7 +43,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
               {!member && !active && <div className="seat-actions">
                 <button className="button button-small" disabled={!connected}
                   onClick={() => send('room:seat', { seatId: seat.id })}><UserRoundPlus size={14} /> 入座</button>
-                {room.hostId === room.selfId && botGames.has(room.game) &&
+                {room.hostId === room.selfId && botSupported(room.game) &&
                   <button className="button button-small" disabled={!connected} onClick={() => onAddBot(seat.id)}><Bot size={14} /> 机器人</button>}
               </div>}
               {member?.bot && !active && room.hostId === room.selfId && <button className="button button-small" disabled={!connected}
@@ -240,8 +182,7 @@ function RoomChat({ room, connected, send }) {
   );
 }
 
-function VoiceAction({ room, connected, iceServers, notify }) {
-  const voice = useVoice({ ...room, connected, iceServers, notify });
+function VoiceAction({ voice, connected }) {
   const count = voice.voiceMembers.length;
   return (
     <div className="voice-header-actions" aria-label="房间语音">
@@ -328,7 +269,8 @@ function PlayStage({ children }) {
   );
 }
 
-export function Room({ room, connected, iceServers, send, notify, leave, confirm }) {
+export function Room({ room, connected, send, notify, leave, confirm }) {
+  const voice = useVoice({ ...room, connected, notify });
   const game = gameById.get(room.game);
   const GameView = gameViews.get(room.game);
   const [choose, setChoose] = useState(false);
@@ -359,20 +301,22 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
           <div className="room-label">房间 <b>{room.code}</b></div>
         </div>
         <div className="room-actions">
-          {host && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
+          {host && room.game !== VOICE_ROOM_ID && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
           {host && configurableGames.has(room.game) && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
-          <VoiceAction {...{ room, connected, iceServers, notify }} />
+          {room.game === VOICE_ROOM_ID
+            ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
+            : <VoiceAction {...{ voice, connected }} />}
         </div>
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
         <div className="room-main">
           <PlayStage>
-            {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite }} />
+            {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice }} />
               : <section className="play-panel placeholder-panel">
                 <div className="placeholder-art"><GameArt game={game} /></div>
                 <h2>{game.name}还在筹备中</h2>
@@ -384,8 +328,8 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
           </PlayStage>
         </div>
         <aside className="room-side">
-          <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
-            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
+          {room.game !== VOICE_ROOM_ID && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
+            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
           <RoomChat {...{ room, connected, send }} />
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
@@ -403,20 +347,19 @@ export function Room({ room, connected, iceServers, send, notify, leave, confirm
         </div>
       </Dialog>}
       {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
-      {botDialog && (() => {
-        const preset = botPresetsByGame[room.game] ?? botPresetsByGame.default;
-        return <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
-          <p className="dialog-description">机器人会自动入座并按选择的难度行动。</p>
+      {botDialog && (
+        <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
+          <p className="dialog-description">{BOT_NAME}会自动入座并按选择的难度行动。</p>
           <div className="bot-picker">
-            {preset.levels.map(([difficulty, label, detail]) =>
-              <button key={difficulty} type="button" onClick={async () => {
-                if (await send('room:bot', { difficulty, seatId: botDialog.seatId })) setBotDialog(null);
+            {botDifficultyOptions(room.game).map(option =>
+              <button key={option.id} type="button" aria-label={`添加${option.label}难度机器人`} onClick={async () => {
+                if (await send('room:bot', { difficulty: option.id, seatId: botDialog.seatId })) setBotDialog(null);
               }}>
-                <strong>{preset.prefix} · {label}</strong><span>{detail}</span>
+                <strong>{option.label}</strong><span>{option.description}</span>
               </button>)}
           </div>
-        </Dialog>;
-      })()}
+        </Dialog>
+      )}
       {settingsDialog && (room.game === 'zhajinhua'
         ? <ZhajinhuaSettingsDialog room={room} send={send} onClose={() => setSettingsDialog(false)} />
         : room.game === 'fengxin-mahjong'

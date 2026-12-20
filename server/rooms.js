@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
+import { VOICE_ROOM_ID, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
 import { botByGame, rulesByGame } from './games.js';
 
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -36,7 +36,7 @@ function roomSettings(game, settings = {}) {
   return { ...defaultSettings(game), ...settings };
 }
 
-export function installRooms(io, iceServers, roomGrant, timings = {}) {
+export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   const reconnectWindow = timings.reconnectWindow ?? defaultReconnectWindow;
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
   const inviteLifetime = timings.inviteLifetime ?? defaultInviteLifetime;
@@ -45,6 +45,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
   const rooms = new Map();
   const humanMembers = room => [...room.members.values()].filter(player => !player.bot);
   const occupiedSeats = room => room.seats.filter(seat => seat.playerId);
+  const isVoiceRoom = room => room.game === VOICE_ROOM_ID;
+  const voiceLimit = room => isVoiceRoom(room) ? roomCapacity : voiceCapacity;
 
   function view(room, member) {
     const match = room.match;
@@ -321,7 +323,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     member.disconnectedAt = null;
     room.emptySince = null;
     publish(room);
-    return { room: view(room, member), token: member.token, iceServers };
+    return { room: view(room, member), token: member.token };
   }
 
   function addMember(socket, room, name, observe) {
@@ -359,7 +361,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     room.members.set(bot.id, bot);
     seat.playerId = bot.id;
     seat.ready = true;
-    addMessage(room, { kind: 'system', text: member.name + ' 添加了' + bot.name });
+    const gameName = gameById.get(room.game)?.name ?? room.game;
+    addMessage(room, { kind: 'system', text: `${member.name} 在${seat.label}添加了机器人「${bot.name}」（${gameName} · ${bot.botDifficultyName}）` });
     if (rulesByGame.get(room.game)?.requireReady && !active(room) && allSeatedOnline(room) && room.seats.every(item => item.ready)) {
       startMatch(room);
       return;
@@ -377,7 +380,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     }
     room.members.delete(bot.id);
     stopBot(room);
-    addMessage(room, { kind: 'system', text: member.name + ' 移除了' + bot.name });
+    const gameName = gameById.get(room.game)?.name ?? room.game;
+    addMessage(room, { kind: 'system', text: `${member.name} 移除了${seat ? seat.label + '的' : ''}机器人「${bot.name}」（${gameName} · ${bot.botDifficultyName}）` });
     publish(room);
   }
 
@@ -408,6 +412,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     for (const room of rooms.values()) {
       if (room.game !== game || room.inviteOnly || !keepRoom(room, now)) continue;
       const humans = humanMembers(room);
+      const voiceRoom = isVoiceRoom(room);
       if (humans.length === 0) continue;
       const seated = room.seats.filter(seat => seat.playerId);
       const seatedIds = new Set(seated.map(seat => seat.playerId));
@@ -416,15 +421,21 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         return member?.bot || member?.socketId;
       }).length;
       const onlineHumans = humans.filter(member => member.socketId).length;
-      const reconnecting = seated.length - onlineSeated;
+      const reconnecting = voiceRoom
+        ? humans.length - onlineHumans
+        : seated.length - onlineSeated;
       if (onlineHumans === 0 && reconnecting === 0) continue;
-      const spectators = humans.filter(member => member.socketId && !seatedIds.has(member.id)).length;
+      const spectators = voiceRoom
+        ? 0
+        : humans.filter(member => member.socketId && !seatedIds.has(member.id)).length;
       const empty = onlineHumans === 0;
       const playing = Boolean(active(room));
       const full = room.members.size >= roomCapacity;
+      const capacity = voiceRoom ? roomCapacity : room.seats.length;
+      const occupied = voiceRoom ? humans.length : seated.length;
       list.push({
-        code: room.code, title: room.title, seats: room.seats.length, occupied: seated.length,
-        reconnecting, spectators, empty, playing, full,
+        code: room.code, title: room.title, seats: capacity, occupied,
+        online: onlineHumans, reconnecting, spectators, empty, playing, full, voice: voiceRoom,
       });
     }
     const rank = room => room.empty ? 2 : room.playing || room.full || room.occupied === room.seats ? 1 : 0;
@@ -457,7 +468,9 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         }
         if (++requestCount > 120) return reply({ error: '操作太快，请稍后再试' });
         try {
-          reply({ ok: true, ...handler(payload ?? {}) });
+          Promise.resolve(handler(payload ?? {}))
+            .then(result => reply({ ok: true, ...(result ?? {}) }))
+            .catch(error => reply({ error: error.message }));
         } catch (error) {
           reply({ error: error.message });
         }
@@ -502,7 +515,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     listen('room:create', ({ name, game = defaultGame.id, inviteOnly, ...rest }) => {
       if (access.room) throw new Error('请验证访问口令后创建房间');
       if (socket.data.membership) throw new Error('请先退出当前房间');
-      if (!rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
+      const voiceRoom = game === VOICE_ROOM_ID;
+      if (!voiceRoom && !rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
       if (rooms.size >= 500) throw new Error('房间数量已达上限，请稍后再试');
       const validName = nickname(name);
       let code;
@@ -510,7 +524,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
         code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
       } while (rooms.has(code));
       const rules = rulesByGame.get(game);
-      const settings = rules.normalizeSettings
+      const settings = voiceRoom ? {}
+        : rules.normalizeSettings
         ? rules.normalizeSettings(rest, defaultSettings(game))
         : game === 'guess-number' ? {
           players: Math.max(2, Math.min(8, Number(rest.players) || 2)),
@@ -520,7 +535,8 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       if (game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const room = {
         code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
-        inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(), seats: makeSeats(game, settings),
+        inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(),
+        seats: voiceRoom ? [] : makeSeats(game, settings),
         settings, match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
       };
       rooms.set(code, room);
@@ -559,6 +575,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     inRoom('room:game', (room, member, { game }) => {
       requireHost(room, member);
       if (!gameById.has(game)) throw new Error('未找到这个游戏');
+      if (game === VOICE_ROOM_ID || isVoiceRoom(room)) throw new Error('语音房不能切换游戏');
       if (active(room)) throw new Error('这局结束后才能切换游戏');
       if (game === room.game) return;
       if ([...room.members.values()].some(player => player.bot) && !botByGame.has(game)) {
@@ -719,7 +736,7 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
     });
 
     inRoom('voice:join', (room, member) => {
-      if (!member.voice && [...room.members.values()].filter(player => player.voice).length >= voiceCapacity) {
+      if (!member.voice && [...room.members.values()].filter(player => player.voice).length >= voiceLimit(room)) {
         throw new Error('语音频道已满');
       }
       member.voice = true;
@@ -731,15 +748,31 @@ export function installRooms(io, iceServers, roomGrant, timings = {}) {
       publish(room);
     });
 
-    inRoom('voice:signal', (room, member, { to, description, candidate }) => {
-      const peer = room.members.get(to);
-      if (!member.voice || !peer?.voice || !peer.socketId) return;
-      if (description && ['offer', 'answer'].includes(description.type) &&
-          typeof description.sdp === 'string' && description.sdp.length <= 30_000) {
-        io.to(peer.socketId).emit('voice:signal', { from: member.id, description });
-      } else if (candidate && typeof candidate.candidate === 'string' && candidate.candidate.length <= 2000) {
-        io.to(peer.socketId).emit('voice:signal', { from: member.id, candidate });
+    inRoom('voice:token', async (room, member) => {
+      if (!member.voice) throw new Error('请先加入语音');
+      if (!voiceConfig.url || !voiceConfig.appId || !voiceConfig.secret) {
+        throw new Error('语音服务尚未配置');
       }
+      const response = await fetch(voiceConfig.url, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + voiceConfig.secret,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          appId: voiceConfig.appId,
+          room: room.code,
+          identity: member.id,
+          name: member.name,
+          metadata: JSON.stringify({ room: room.code, memberId: member.id }),
+        }),
+      });
+      let result;
+      try { result = await response.json(); } catch { result = null; }
+      if (!response.ok || !result?.token || !result?.url) {
+        throw new Error(result?.error || '语音服务暂时不可用');
+      }
+      return result;
     });
 
     socket.on('disconnect', () => {

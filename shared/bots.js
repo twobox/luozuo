@@ -1,0 +1,84 @@
+export const BOT_NAME = '小落';
+
+export const BOT_GAMES = [
+  'gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai',
+  'fengxin-mahjong', 'texas-holdem',
+];
+
+export const BOT_DIFFICULTIES = [
+  { id: 'easy', label: '休闲' },
+  { id: 'standard', label: '标准' },
+  { id: 'hard', label: '挑战' },
+];
+
+const difficultyLabels = Object.fromEntries(BOT_DIFFICULTIES.map(item => [item.id, item.label]));
+
+const difficultyDescriptions = {
+  doudizhu: {
+    easy: '稳健叫分与基础出牌，适合轻松体验。',
+    standard: '懂得农民配合与牌型压制。',
+    hard: '积极抢分控场，关键时刻果断炸弹。',
+  },
+  paodekuai: {
+    easy: '基础顺接出牌，适合熟悉紧邻压牌规则。',
+    standard: '合理搭配癞子与顺子，避免手留单王。',
+    hard: '积极控牌与果断出炸，节奏更快。',
+  },
+  zhajinhua: {
+    easy: '偏保守跟牌，适合熟悉规则。',
+    standard: '看牌后按牌力跟注、加注与比牌。',
+    hard: '更积极加注并结合适度诈唬。',
+  },
+  niuniu: {
+    easy: '稳健抢庄与保守下注，适合熟悉玩法。',
+    standard: '根据前四张牌评估抢庄与押注倍数。',
+    hard: '高牌力更积极抢庄与加倍押注。',
+  },
+  'fengxin-mahjong': {
+    easy: '稳健留精与基础碰杠，适合熟悉奉新麻将。',
+    standard: '懂得听牌选张、合理吃碰与副精杠。',
+    hard: '积极冲关听大口，吃碰杠胡节奏更紧凑。',
+  },
+  'texas-holdem': {
+    easy: '偏稳健跟注与过牌，适合熟悉德州节奏。',
+    standard: '结合起手牌力与底池赔率理性加注和弃牌。',
+    hard: '积极施压并结合适度诈唬，对抗更刺激。',
+  },
+  gomoku: {
+    easy: '优先落子和防守，适合熟悉玩法。',
+    standard: '平衡进攻和防守。',
+    hard: '更重视连续进攻和关键点。',
+  },
+  'guess-number': {
+    easy: '在中间范围随机猜测，适合熟悉玩法。',
+    standard: '多数时候取中间值，偶尔随机尝试。',
+    hard: '始终取中间值，快速缩小范围。',
+  },
+  minesweeper: {
+    easy: '随机揭开方格，适合熟悉玩法。',
+    standard: '随机揭开方格，节奏轻松。',
+    hard: '优先揭开已揭开区域附近的方格。',
+  },
+  default: {
+    easy: '优先落子和防守，适合熟悉玩法。',
+    standard: '平衡进攻和防守。',
+    hard: '更重视连续进攻和关键点。',
+  },
+};
+
+export function botSupported(game) {
+  return BOT_GAMES.includes(game);
+}
+
+export function normalizeBotDifficulty(value) {
+  return Object.hasOwn(difficultyLabels, value) ? value : 'standard';
+}
+
+export function botDifficultyLabel(value) {
+  return difficultyLabels[normalizeBotDifficulty(value)];
+}
+
+export function botDifficultyOptions(game) {
+  const descriptions = difficultyDescriptions[game] ?? difficultyDescriptions.default;
+  return BOT_DIFFICULTIES.map(({ id, label }) => ({ id, label, description: descriptions[id] }));
+}

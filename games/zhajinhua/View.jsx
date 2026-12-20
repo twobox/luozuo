@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { callCost, cardFace, compareCost, raiseCost } from './cards.js';
@@ -100,6 +101,7 @@ function RulesDialog({ onClose }) {
 function OpponentSeat({ seat, state, totalScore, isTurn, selectable, onSelect }) {
   const { id, label, member } = seat;
   const name = member?.name;
+  const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
   const status = state?.status?.[id];
   const seen = state?.seen?.[id];
   const bet = state?.bets?.[id];
@@ -116,8 +118,11 @@ function OpponentSeat({ seat, state, totalScore, isTurn, selectable, onSelect })
       <div className="zjh-seat-head">
         {name ? <Avatar name={name} /> : <span className="zjh-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
         <div className="zjh-seat-meta">
-          <strong title={name}>{name ?? '空座位'}</strong>
-          <span>{label}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
+          <strong title={nameTitle}>
+            {name ?? '空座位'}
+            {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
+          </strong>
+          <span>{label}{member?.bot ? ' · 机器人' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
         </div>
         {bet !== undefined && <span className="zjh-bet-pill"><Coins size={12} aria-hidden="true" />{bet}</span>}
       </div>
@@ -203,9 +208,11 @@ export function ZhajinhuaView({ room, connected, send, invite }) {
     }
   }, [isOwnTurn, state?.version]);
 
-  function nameBySeat(seatId) {
+  function nameBySeat(seatId, fallback) {
+    if (!seatId) return fallback || '';
     const seat = seats.find(item => item.id === seatId);
-    return seat?.member?.name ?? seat?.label ?? seatId;
+    if (seat?.member) return seatPlayerLabel(seat);
+    return fallback || seat?.label || seatId;
   }
 
   async function act(payload) {
@@ -339,7 +346,7 @@ export function ZhajinhuaView({ room, connected, send, invite }) {
             <div className="zjh-settlement">
               <div className="zjh-result-title">
                 <Trophy size={22} aria-hidden="true" />
-                <h2>{result.winnerId === room.selfId ? '你赢了！' : `${result.winnerName ?? nameBySeat(result.winner)} 获胜`}</h2>
+                <h2>{result.winnerId === room.selfId ? '你赢了！' : `${nameBySeat(result.winner, result.winnerName)} 获胜`}</h2>
                 {ownSeat && <span className={'zjh-badge ' + (result.winnerId === room.selfId ? 'zjh-badge-win' : 'zjh-badge-out')}>
                   {result.winnerId === room.selfId ? '胜利' : '落败'}
                 </span>}

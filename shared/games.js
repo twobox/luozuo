@@ -3,6 +3,8 @@ export const categories = [
   ['party', '聚会'], ['casual', '休闲'],
 ];
 
+export const VOICE_ROOM_ID = 'voice-room';
+
 const entries = [
   ['gomoku', '五子棋', 'board', '2 人', '黑白交锋，先连成五子就获胜。', 'gomoku', true],
   ['doudizhu', '斗地主', 'cards', '3 人', '一位地主，两位农民，谁能先出完手牌？', 'cards', true],
@@ -19,6 +21,7 @@ const entries = [
   ['niuniu', '牛牛', 'cards', '2–6 人', '五张牌凑十比牛，节奏明快的经典牌局。', 'cards', true],
   ['guangdong-mahjong', '广东麻将', 'mahjong', '4 人', '碰杠胡，四人围桌比牌技。', 'mahjong'],
   ['fengxin-mahjong', '奉新麻将', 'mahjong', '4 人', '字可成顺、正副精百搭、冲关霸王精与同一首歌下精。', 'mahjong', true],
+  [VOICE_ROOM_ID, '语音房', 'party', '最多 16 人', '不设棋局，进来和朋友聊天。', 'party', true],
   ['undercover', '谁是卧底', 'party', '4–10 人', '轮流描述词语，投票找出卧底。', 'party'],
   ['werewolf', '狼人杀', 'party', '6–12 人', '白天发言，夜晚行动，找出隐藏的狼人。', 'party'],
   ['minesweeper', '扫雷对战', 'casual', '2 人', '轮流揭开方格，安全区域和得分决定胜负。', 'ludo', true],

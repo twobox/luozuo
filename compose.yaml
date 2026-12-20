@@ -23,7 +23,9 @@ services:
       LUOZUO_AUTH_FILE: /data/auth.json
       LUOZUO_SECURE_COOKIES: "${LUOZUO_SECURE_COOKIES:-0}"
       LUOZUO_TRUST_PROXY: "${LUOZUO_TRUST_PROXY:-}"
-      ICE_SERVERS_JSON: "${ICE_SERVERS_JSON:-}"
+      LIVEKIT_CONTROL_URL: "${LIVEKIT_CONTROL_URL:-}"
+      LIVEKIT_APP_ID: "${LIVEKIT_APP_ID:-}"
+      LIVEKIT_APP_SECRET: "${LIVEKIT_APP_SECRET:-}"
     volumes:
       - type: bind
         source: .

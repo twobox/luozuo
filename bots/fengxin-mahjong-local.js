@@ -1,28 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { difficultyName, supportedDifficulty } from './gomoku-local.js';
+import { normalizeBotDifficulty } from '../shared/bots.js';
 import { findWaitingKinds, isJingKind, tileKind } from '../games/fengxin-mahjong/tiles.js';
-
-const botNames = {
-  easy: '麻将小落 · 休闲',
-  standard: '麻将小落 · 标准',
-  hard: '麻将小落 · 挑战',
-};
-
-export function createFengxinMahjongBot(difficulty = 'standard') {
-  const level = supportedDifficulty(difficulty);
-  return {
-    id: randomUUID(),
-    token: null,
-    name: botNames[level],
-    bot: true,
-    botGame: 'fengxin-mahjong',
-    botDifficulty: level,
-    botDifficultyName: difficultyName(level),
-    socketId: null,
-    disconnectedAt: null,
-    voice: false,
-  };
-}
 
 function tileKeepScore(kind, counts, jing) {
   if (isJingKind(kind, jing)) return 1000;
@@ -59,7 +36,7 @@ function tileKeepScore(kind, counts, jing) {
 }
 
 export function chooseFengxinMahjongBotAction({ seat, difficulty = 'standard', view }) {
-  const level = supportedDifficulty(difficulty);
+  const level = normalizeBotDifficulty(difficulty);
   const version = view.version;
 
   // 1. 响应吃碰杠胡或抢杠胡

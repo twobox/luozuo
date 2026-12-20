@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { io as connect } from 'socket.io-client';
 import { hashPassword, writeAuthFile } from './auth-store.js';
 import { createApp } from './index.js';
+import { VOICE_ROOM_ID } from '../shared/games.js';
 
 async function startRuntime(roomTimings) {
   const directory = await mkdtemp(join(tmpdir(), 'luozuo-rooms-test-'));
@@ -143,6 +144,37 @@ test('最后一人退出后保留空房并清理机器人，隐藏于大厅且�
 
     const expiredInvite = await env.redeemInviteCookie(code, invited.invite.token);
     assert.equal(expiredInvite.status, 403);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('机器人统一名称为小落，添加和移除消息通过座位与难度区分', async () => {
+  const env = await startRuntime({ sweepInterval: 20 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', {
+      name: '房主', game: 'paodekuai', players: 4,
+    });
+    assert.equal(created.ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'seat3' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy', seatId: 'seat4' })).ok, true);
+    await delay(20);
+
+    const bots = latest.members.filter(member => member.bot);
+    assert.deepEqual(bots.map(member => member.name), ['小落', '小落']);
+    assert.deepEqual(bots.map(member => member.botDifficultyName), ['休闲', '休闲']);
+    assert.ok(latest.messages.some(message => message.text === '房主 在3号位添加了机器人「小落」（跑得快 · 休闲）'));
+    assert.ok(latest.messages.some(message => message.text === '房主 在4号位添加了机器人「小落」（跑得快 · 休闲）'));
+
+    const removed = await client.timeout(1500).emitWithAck('room:bot', { action: 'remove', botId: bots[0].id });
+    assert.equal(removed.ok, true);
+    await delay(20);
+    assert.ok(latest.messages.some(message => message.text === '房主 移除了3号位的机器人「小落」（跑得快 · 休闲）'));
   } finally {
     await env.cleanup();
   }
@@ -645,6 +677,51 @@ test('德州扑克支持房间设置、全员准备自动发牌与机器人联�
     assert.ok(latest.match.result);
     const sum = Object.values(latest.match.result.scores).reduce((a, b) => a + b, 0);
     assert.equal(sum, 0);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('独立语音房支持创建、公开列表、实时语音成员状态和邀请聊天', async () => {
+  const env = await startRuntime({ reconnectWindow: 500, sweepInterval: 40 });
+  try {
+    const cookie = await env.loginCookie();
+    const host = await env.connectClient(cookie);
+    const guest = await env.connectClient(cookie);
+    let latest = null;
+    host.on('room:update', room => { latest = room; });
+
+    const created = await host.timeout(1500).emitWithAck('room:create', { name: '房主', game: VOICE_ROOM_ID });
+    assert.equal(created.ok, true);
+    assert.equal(created.room.game, VOICE_ROOM_ID);
+    assert.equal(created.room.seats.length, 0);
+    const code = created.room.code;
+
+    const listed = await guest.timeout(1500).emitWithAck('room:list', { game: VOICE_ROOM_ID });
+    assert.equal(listed.ok, true);
+    assert.equal(listed.rooms.length, 1);
+    assert.equal(listed.rooms[0].seats, 16);
+    assert.equal(listed.rooms[0].occupied, 1);
+    assert.equal(listed.rooms[0].online, 1);
+    assert.equal(listed.rooms[0].voice, true);
+
+    const joined = await guest.timeout(1500).emitWithAck('room:join', { code, name: '朋友' });
+    assert.equal(joined.ok, true);
+    assert.equal(joined.room.seats.length, 0);
+    assert.equal(joined.room.members.length, 2);
+
+    assert.equal((await host.timeout(1500).emitWithAck('voice:join', {})).ok, true);
+    const deadline = Date.now() + 1000;
+    while (!latest?.members?.find(member => member.name === '房主')?.voice && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal(latest.members.find(member => member.name === '房主').voice, true);
+
+    assert.equal((await guest.timeout(1500).emitWithAck('voice:join', {})).ok, true);
+    const listedWithVoice = await guest.timeout(1500).emitWithAck('room:list', { game: VOICE_ROOM_ID });
+    assert.equal(listedWithVoice.rooms[0].occupied, 2);
+    assert.equal((await host.timeout(1500).emitWithAck('room:game', { game: 'gomoku' })).error, '语音房不能切换游戏');
+    assert.equal((await guest.timeout(1500).emitWithAck('voice:leave', {})).ok, true);
   } finally {
     await env.cleanup();
   }

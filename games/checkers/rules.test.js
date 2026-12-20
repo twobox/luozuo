@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campFor, createState, playable, positions, setup, play } from './rules.js';
+import { campFor, createState, jumpTargets, legalTargets, playable, positions, setup, play } from './rules.js';
 const state = () => setup(createState(), ['red','blue']);
 test('starts with pieces and turn', () => { const s=state(); assert.equal(s.turn,'red'); assert.ok(s.board.some(x=>x==='red')); });
 test('all starting camp pieces use rendered playable positions', () => {
@@ -35,3 +35,18 @@ test('a diagonal single step does not keep the turn for a chained jump', () => {
 });
 test('rejects wrong turn and occupied target', () => { const s=state(); assert.throws(()=>play(s,'blue',{type:'move',from:0,to:1,id:s.id,version:s.version}), /还没轮到/); });
 test('version required', () => { const s=state(); assert.throws(()=>play(s,'red',{type:'move',from:8,to:25,id:s.id,version:9}), /更新/); });
+test('jump keeps the same piece until the player ends the chain', () => {
+  const s = state();
+  const jumped = play(s, 'red', { type: 'move', from: 4, to: 15, continueJump: true, id: s.id, version: s.version }).state;
+  assert.deepEqual(jumpTargets(s.board, 4).includes(15), true);
+  assert.equal(jumped.turn, 'red');
+  assert.equal(jumped.jumping, true);
+  const other = jumped.board.findIndex((piece, index) => piece === 'red' && index !== jumped.last && legalTargets(jumped.board, index).length);
+  assert.notEqual(other, -1);
+  assert.throws(() => play(jumped, 'red', {
+    type: 'move', from: other, to: legalTargets(jumped.board, other)[0], id: jumped.id, version: jumped.version,
+  }), /同一枚棋子/);
+  const ended = play(jumped, 'red', { type: 'end-jump', id: jumped.id, version: jumped.version }).state;
+  assert.equal(ended.turn, 'blue');
+  assert.equal(ended.jumping, false);
+});

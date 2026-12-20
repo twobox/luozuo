@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { botAction, chooseMove, supportedDifficulty } from './gomoku-local.js';
+import { botAction, chooseMove } from './gomoku-local.js';
+import { normalizeBotDifficulty } from '../shared/bots.js';
 import { createState, play } from '../games/gomoku/rules.js';
 
 function stateWith(board, turn = 'white') {
@@ -29,6 +30,6 @@ test('机器人返回的动作经过五子棋规则校验，难度输入有安�
   const index = chooseMove(state, 'black', 'unknown');
   const result = play(state, 'black', botAction({ ...state, history: undefined }, 'black', 'unknown'));
   assert.equal(result.state.moves, 1);
-  assert.equal(supportedDifficulty('unknown'), 'standard');
-  assert.equal(supportedDifficulty('hard'), 'hard');
+  assert.equal(normalizeBotDifficulty('unknown'), 'standard');
+  assert.equal(normalizeBotDifficulty('hard'), 'hard');
 });

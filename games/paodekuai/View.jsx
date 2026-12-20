@@ -6,6 +6,7 @@ import {
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { VolumeControl } from '../../src/components/VolumeControl.jsx';
 import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
+import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, interpretations, suggestPlays } from './cards.js';
@@ -186,6 +187,7 @@ function RulesDialog({ onClose }) {
 function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, turnId }) {
   const { id, label, member } = seat;
   const name = member?.name;
+  const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
   const isBanker = state?.banker === id;
   const count = state?.counts?.[id];
   const act = state?.actions?.[id];
@@ -198,11 +200,12 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
       <div className="pdk-seat-head">
         {name ? <Avatar name={name} /> : <span className="pdk-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
         <div className="pdk-seat-meta">
-          <strong title={name}>
+          <strong title={nameTitle}>
             {isBanker && <Crown size={13} className="pdk-crown" aria-label="庄家" />}
             {name ?? '空座位'}
+            {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
           </strong>
-          <span>{label}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
+          <span>{label}{member?.bot ? ' · 机器人' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
         </div>
         {isTurn && clock && (
           <TurnClock key={turnId} remaining={clock.remaining} running={clockRunning} beepOnLow />
@@ -282,9 +285,11 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
     else if (!legalCombos.some(c => c.key === pickedComboKey)) setPickedComboKey(legalCombos[0].key);
   }, [chosen.join(','), target?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function nameBySeat(seatId) {
+  function nameBySeat(seatId, fallback) {
+    if (!seatId) return fallback || '';
     const seat = seats.find(item => item.id === seatId);
-    return seat?.member?.name ?? seat?.label ?? seatId;
+    if (seat?.member) return seatPlayerLabel(seat);
+    return fallback || seat?.label || seatId;
   }
 
   async function submit(event, payload) {
@@ -517,7 +522,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
             <div className="pdk-settlement">
               <div className="pdk-result-title">
                 <Trophy size={22} aria-hidden="true" />
-                <h2>{result.winnerId === room.selfId ? '你赢了！' : `${result.winnerName ?? nameBySeat(result.winner)} 获胜`}</h2>
+                <h2>{result.winnerId === room.selfId ? '你赢了！' : `${nameBySeat(result.winner, result.winnerName)} 获胜`}</h2>
                 {ownSeat && (
                   <span className={'pdk-badge ' + (result.winnerId === room.selfId ? 'pdk-badge-win' : 'pdk-badge-muted')}>
                     {result.winnerId === room.selfId ? '胜利' : '落败'}

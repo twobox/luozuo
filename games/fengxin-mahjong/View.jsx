@@ -4,6 +4,7 @@ import { useGameSound } from '../../src/useGameSound.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { VolumeControl } from '../../src/components/VolumeControl.jsx';
 import { playCardSelectSound, playGameSfx, playGameVoice } from '../../src/gameAudio.js';
+import { playerLabel } from '../../src/playerLabel.js';
 import { kindLabel, kindShort, tileKind } from './tiles.js';
 import { mahjongActionNotes, mahjongActionSpeech } from './sounds.js';
 import './mahjong.css';
@@ -144,6 +145,12 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
     return { seat, member, totalScore };
   }
 
+  function seatName(seatId, fallback) {
+    const { seat, member } = seatInfo(seatId);
+    if (member) return playerLabel(member, seat?.label ?? '');
+    return fallback || seat?.label || seatId || '';
+  }
+
   async function act(payload) {
     if (!connected || busy || !state) return;
     setBusy(true);
@@ -196,6 +203,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
           <span className="mj-wind">{seat?.label?.[0]}</span>
           {isBanker && <span className="mj-banker-pill">庄</span>}
           <strong className="mj-name">{member?.name ?? '空座位'}</strong>
+          {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
           {!active && member && seat?.ready && <span className="mj-ready-pill">已准备</span>}
           {typeof totalScore === 'number' && (
             <span className={'mj-score-pill' + (totalScore > 0 ? ' pos' : totalScore < 0 ? ' neg' : '')}>
@@ -292,7 +300,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
                     <span>海底 {state.seaBottom} 张</span>
                     {active && state.turn && (
                       <em className="mj-turn-tip">
-                        轮到 {seatInfo(state.turn).member?.name ?? state.turn}
+                        轮到 {seatName(state.turn)}
                       </em>
                     )}
                     {active && (state.phase === 'claim' || state.phase === 'robKong') && (
@@ -345,6 +353,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
                   <span className="mj-wind">{seat?.label?.[0]}</span>
                   {isBanker && <span className="mj-banker-pill">庄</span>}
                   <strong className="mj-name">{member?.name ?? '空座位'}{selfSeat === bottomSeat ? '（你）' : ''}</strong>
+                  {member?.bot && <span className="bot-difficulty" title={`机器人 · ${member.botDifficultyName}`}>{member.botDifficultyName}</span>}
                   {!active && member && seat?.ready && <span className="mj-ready-pill">已准备</span>}
                   {typeof totalScore === 'number' && (
                     <span className={'mj-score-pill' + (totalScore > 0 ? ' pos' : totalScore < 0 ? ' neg' : '')}>
@@ -369,7 +378,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
           {myClaim && (
             <div className="mj-action-bar claim-bar" role="region" aria-label="吃碰杠胡操作">
               <span className="mj-claim-prompt">
-                {myClaim.phase === 'robKong' ? '抢杠胡：' : `${seatInfo(myClaim.from).member?.name ?? ''} 打出 `}
+                {myClaim.phase === 'robKong' ? '抢杠胡：' : `${seatName(myClaim.from)} 打出 `}
                 <b>{kindLabel(tileKind(myClaim.tile))}</b>
               </span>
               {myClaim.options.hu && (
@@ -477,7 +486,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
             <div className="mj-settlement-head">
               <h3>
                 {WIN_TYPE_LABELS[state.settlement.winType] ?? '本局结束'}
-                {state.settlement.winner && ` · ${seatInfo(state.settlement.winner).member?.name ?? state.settlement.winner} 胜出`}
+                {state.settlement.winner && ` · ${seatName(state.settlement.winner)} 胜出`}
               </h3>
               {state.settlement.huTags?.length > 0 && (
                 <div className="mj-tags">
@@ -510,7 +519,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
               </thead>
               <tbody>
                 {SEAT_ORDER.map(s => {
-                  const { member, totalScore } = seatInfo(s);
+                  const { totalScore } = seatInfo(s);
                   const b = state.settlement.breakdown[s];
                   const fmt = v => (v > 0 ? `+${v}` : String(v));
                   const upNote = [
@@ -520,7 +529,7 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
                   return (
                     <tr key={s} className={s === state.settlement.winner ? 'winner-row' : ''}>
                       <td>
-                        {member?.name ?? s}
+                        {seatName(s, s)}
                         {s === state.banker && <em> 庄</em>}
                       </td>
                       <td>{fmt(b.hu)}</td>
