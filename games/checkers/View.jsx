@@ -8,6 +8,9 @@ const campPolygons = [
   ['yellow', '84,50 101,76 67,76'], ['blue', '67,76 33,76 50,101'],
   ['green', '33,76 -1,76 16,50'], ['purple', '16,50 -1,24 33,24'],
 ];
+const boardInset = 8;
+const boardSpan = 84;
+const boardPosition = value => boardInset + value * boardSpan / 100;
 
 export function CheckersView({ room, connected, send, confirm, invite }) {
   const state = room.match?.state;
@@ -58,10 +61,13 @@ export function CheckersView({ room, connected, send, confirm, invite }) {
     <div className="checkers-players"><Users size={16} />{(state?.players ?? room.seats.map(seat => seat.id)).map(player => <span key={player} className={state?.turn === player ? 'current' : ''}>{seats.find(seat => seat.id === player)?.label ?? player}</span>)}</div>
     <div className="checkers-board" aria-label="标准六角星形跳棋棋盘">
       <svg className="checkers-lines" viewBox="0 0 100 100" aria-hidden="true">
-        {campPolygons.map(([camp, points]) => <polygon key={camp} className={`checkers-camp-fill camp-${camp}`} points={points} />)}
-        {connections.map(([fromIndex, toIndex]) => <line key={`${fromIndex}-${toIndex}`}
-          x1={positions[fromIndex].left} y1={positions[fromIndex].top}
-          x2={positions[toIndex].left} y2={positions[toIndex].top} />)}
+        <g transform={`translate(${boardInset} ${boardInset}) scale(${boardSpan / 100})`}>
+          <polygon className="checkers-star-surface" points="50,-1 67,24 101,24 84,50 101,76 67,76 50,101 33,76 -1,76 16,50 -1,24 33,24" />
+          {campPolygons.map(([camp, points]) => <polygon key={camp} className={`checkers-camp-fill camp-${camp}`} points={points} />)}
+          {connections.map(([fromIndex, toIndex]) => <line key={`${fromIndex}-${toIndex}`}
+            x1={positions[fromIndex].left} y1={positions[fromIndex].top}
+            x2={positions[toIndex].left} y2={positions[toIndex].top} />)}
+        </g>
       </svg>
       {positions.map((position, index) => {
         const camp = campFor(index);
@@ -73,7 +79,7 @@ export function CheckersView({ room, connected, send, confirm, invite }) {
           key={index}
           type="button"
           className={`checkers-cell camp-${campNames[camp]} ${piece ?? ''} ${selected === index ? 'selected' : ''} ${legal ? 'legal' : ''} ${lastMove ? 'last-move' : ''}`}
-          style={{ '--left': `${position.left}%`, '--top': `${position.top}%` }}
+          style={{ '--left': `${boardPosition(position.left)}%`, '--top': `${boardPosition(position.top)}%` }}
           disabled={!active || !myTurn || pending}
           aria-pressed={selected === index}
           aria-label={`${campLabel}${piece ? ' · ' + seats.find(seat => seat.id === piece)?.label : ' · 空位'}${legal ? ' · 可落子' : ''}${lastMove ? ' · 上一步' : ''}`}
