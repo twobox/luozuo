@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2, Settings2,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
@@ -212,7 +212,7 @@ function VoiceAction({ voice, connected }) {
   );
 }
 
-function PlayStage({ children }) {
+function usePlayFullscreen() {
   const stageRef = useRef(null);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
@@ -231,7 +231,7 @@ function PlayStage({ children }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [pseudoFullscreen]);
 
-  async function toggleFullscreen() {
+  const toggleFullscreen = useCallback(async () => {
     const el = stageRef.current;
     if (!el) return;
     if (document.fullscreenElement === el) {
@@ -251,20 +251,28 @@ function PlayStage({ children }) {
       }
     }
     setPseudoFullscreen(true);
-  }
+  }, [pseudoFullscreen]);
+
+  return { stageRef, isFullscreen, toggleFullscreen };
+}
+
+function PlayStage({ children, fullscreen }) {
+  const { stageRef, isFullscreen, toggleFullscreen } = fullscreen;
 
   return (
     <div ref={stageRef} className={'play-stage' + (isFullscreen ? ' is-fullscreen' : '')}>
       {children}
-      <button
-        type="button"
-        className="stage-fullscreen-btn"
-        aria-label={isFullscreen ? '退出全屏' : '牌桌全屏'}
-        title={isFullscreen ? '退出全屏' : '牌桌全屏'}
-        onClick={() => void toggleFullscreen()}
-      >
-        {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-      </button>
+      {isFullscreen && (
+        <button
+          type="button"
+          className="stage-fullscreen-btn"
+          aria-label="退出全屏"
+          title="退出全屏"
+          onClick={() => void toggleFullscreen()}
+        >
+          <Minimize2 size={19} />
+        </button>
+      )}
     </div>
   );
 }
@@ -278,6 +286,7 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
   const [inviting, setInviting] = useState(false);
   const [botDialog, setBotDialog] = useState(null);
   const [settingsDialog, setSettingsDialog] = useState(false);
+  const fullscreen = usePlayFullscreen();
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
 
@@ -307,6 +316,8 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
           </button>}
           {host && configurableGames.has(room.game) && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
+          {!fullscreen.isFullscreen && <button type="button" className="button button-outline room-fullscreen-btn"
+            aria-label="牌桌全屏" title="牌桌全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
           {room.game === VOICE_ROOM_ID
             ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
             : <VoiceAction {...{ voice, connected }} />}
@@ -315,7 +326,7 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
         <div className="room-main">
-          <PlayStage>
+          <PlayStage fullscreen={fullscreen}>
             {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice }} />
               : <section className="play-panel placeholder-panel">
                 <div className="placeholder-art"><GameArt game={game} /></div>

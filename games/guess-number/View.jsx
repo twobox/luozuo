@@ -56,7 +56,7 @@ export function GuessNumberView({ room, connected, send, confirm }) {
   }
 
   return (
-    <section className="play-panel number-panel" aria-label="猜数字对局">
+    <section className="play-panel number-panel guess-number-panel" aria-label="猜数字对局">
       <div className={'play-status' + (myTurn ? ' my-turn' : '')}>
         <span className="play-status-icon"><Icon size={20} /></span>
         <div role="status"><strong>{status}</strong><span>{detail}</span></div>

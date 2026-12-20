@@ -35,6 +35,7 @@ function Board({ state, enabled, side, onPlay }) {
           const line = state?.line.includes(index);
           return (
             <button key={index} type="button" className="gomoku-intersection"
+              style={{ '--column': column, '--row': row }}
               tabIndex={index === focused ? 0 : -1}
               aria-label={String.fromCharCode(65 + column) + (row + 1) + (stone === 'black' ? ' 黑棋' : stone === 'white' ? ' 白棋' : ' 空位')}
               aria-disabled={blocked} onFocus={() => setFocused(index)}

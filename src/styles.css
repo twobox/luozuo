@@ -343,12 +343,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .toast { background: #263e31; color: white; border: 1px solid #ffffff40; padding: 10px 15px; border-radius: 10px; font-size: 14px; box-shadow: 0 5px 18px #142c2450; }
 
 .room-page { padding-top: 20px; padding-bottom: 35px; max-width: 1180px; }
-.room-title-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.room-title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .room-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 12px; min-width: 0; }
-.room-label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+.room-label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .room-label b { font-family: "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .08em; color: var(--pine-dark); background: var(--subtle); border: 1px solid #dbe3d7; border-radius: 6px; padding: 3px 6px; }
 .room-title h1 { font-size: 35px; font-weight: 850; line-height: 1.12; letter-spacing: -.045em; }
-.room-actions { display: flex; flex-shrink: 0; gap: 8px; justify-content: end; }
+.room-actions { display: flex; flex-shrink: 0; gap: 8px; justify-content: end; margin-left: auto; }
+.room-fullscreen-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
 .reconnect { display: flex; align-items: center; gap: 8px; border: 1px solid #e8d4a7; background: #fff2d6; color: #67492b; border-radius: 10px; padding: 11px; margin-bottom: 12px; font-size: 14px; }
 .room-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(275px, 320px); align-items: start; gap: 16px; }
 .play-panel, .side-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); min-width: 0; overflow: hidden; }
@@ -434,7 +435,18 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .voice-room-member strong { font-size: 14px; }
 .voice-room-member span { margin-top: 2px; color: var(--muted); font-size: 12px; }
 .voice-room-member > svg { color: var(--pine); flex: none; }
-.voice-room-tip { margin-top: auto; color: var(--muted); font-size: 12px; }
+.voice-room-tip {
+  margin-top: auto;
+  max-width: 100%;
+  line-height: 1.5;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 741px) {
+  .guess-number-panel { min-height: 380px; }
+}
 
 @media (max-width: 1000px) {
   .container { width: calc(100% - 54px); }
@@ -498,13 +510,14 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .voice-room-toolbar .button { flex: 1; }
   .voice-room-members { grid-template-columns: 1fr; }
   .room-page { padding-top: 9px; }
-  .room-title { align-items: center; gap: 4px 8px; }
+  .room-title { flex: 1 1 165px; align-items: center; gap: 4px 8px; }
   .room-title h1 { font-size: 26px; }
   .room-label { gap: 4px; font-size: 12px; }
   .room-label b { padding: 2px 4px; }
   .room-title-row { gap: 7px; margin-bottom: 8px; }
   .room-actions { gap: 5px; }
   .room-actions .button { padding: 0 8px; min-height: 40px; gap: 5px; font-size: 13px; }
+  .room-actions .room-fullscreen-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
   .room-actions .switch-game { width: 40px; padding: 0; }
   .switch-game span, .switch-game .switch-chevron { display: none; }
 }
@@ -512,7 +525,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .container { width: calc(100% - 22px); }
   .header-inner { gap: 10px; }
   .catalog-link { display: none; }
+  .room-title-row { flex-wrap: wrap; align-items: center; }
+  .room-title { flex: 1 1 180px; min-width: 0; }
+  .room-title h1 { min-width: 0; overflow-wrap: anywhere; }
+  .room-label { flex: none; white-space: nowrap; }
+  .room-actions { flex: 1 1 auto; justify-content: flex-end; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: .001s !important; }
 }
@@ -703,13 +722,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .stage-fullscreen-btn {
   position: absolute;
   right: 12px;
-  bottom: 12px;
+  top: 12px;
   z-index: 9;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(15, 32, 26, 0.62);
@@ -732,14 +751,15 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   background: #10261e;
   display: flex;
   flex-direction: column;
-  padding: 0;
+  padding: 56px 0 0;
   overflow: auto;
 }
 .play-stage.is-fullscreen > .play-panel,
 .play-stage:fullscreen > .play-panel {
   flex: 1;
   width: 100%;
-  height: 100%;
+  height: auto;
+  min-height: 0;
   border-radius: 0;
   border: none;
   display: flex;
