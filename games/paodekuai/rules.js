@@ -329,6 +329,14 @@ export function botDelay(state) {
   return 1300 + randomInt(800);
 }
 
+export const supportsHosting = true;
+
+export function managedSeat(state, room) {
+  const seatId = state?.turn;
+  if (!seatId || !room.match?.managedSeats?.[seatId]) return null;
+  return room.seats.find(seat => seat.id === seatId) ?? null;
+}
+
 export function onTimeout(state) {
   const seat = state.turn;
   if (state.phase === 'draw') {

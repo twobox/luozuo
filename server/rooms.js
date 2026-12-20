@@ -65,6 +65,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
         result: match.result,
         state: rules.view ? rules.view(match.state, seat?.id, match.result) : match.state,
         paused: !match.result && !allSeatedOnline(room),
+        ...(rules.supportsHosting && { managedSeats: match.managedSeats ?? {} }),
         ...(clock && { clock: { id: clock.id, remaining: clockRemaining(clock) } }),
       },
     };
@@ -97,6 +98,23 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   }
 
   const active = room => room.match && !room.match.result;
+
+  function automatedSeat(room) {
+    if (!active(room)) return null;
+    const rules = rulesByGame.get(room.game);
+    const specialSeat = rules?.botSeat?.(room.match.state, room) ?? rules?.managedSeat?.(room.match.state, room);
+    if (specialSeat) return specialSeat;
+    if (room.match.state.turn) return room.seats.find(item => item.id === room.match.state.turn) ?? null;
+    return room.seats.find(item => room.members.get(item.playerId)?.bot && room.match.state.lastSeat !== item.id) ?? null;
+  }
+
+  function isAutomatedSeat(room, seat) {
+    if (!seat) return false;
+    const rules = rulesByGame.get(room.game);
+    const specialSeat = rules?.botSeat?.(room.match.state, room)
+      ?? rules?.managedSeat?.(room.match.state, room);
+    return specialSeat?.id === seat.id || Boolean(room.members.get(seat.playerId)?.bot);
+  }
 
   function clockRemaining(clock) {
     return clock.deadline === null ? clock.remaining : Math.max(0, clock.deadline - Date.now());
@@ -141,10 +159,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       return;
     }
     const rules = rulesByGame.get(room.game);
-    const seat = rules?.botSeat
-      ? rules.botSeat(room.match.state, room)
-      : room.match.state.turn ? room.seats.find(item => item.id === room.match.state.turn)
-        : room.seats.find(item => room.members.get(item.playerId)?.bot && room.match.state.lastSeat !== item.id);
+    const seat = automatedSeat(room);
     const member = seat && room.members.get(seat.playerId);
     const botRules = botByGame.get(room.game);
     const offer = room.match.state.offer;
@@ -174,13 +189,17 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       return;
     }
     if (room.botTimer) return;
-    if (!member?.bot || !botRules) return;
+    if ((!member?.bot && !rules?.supportsHosting) || !botRules || !isAutomatedSeat(room, seat)) return;
     const botWait = fixedBotDelay ?? rulesByGame.get(room.game)?.botDelay?.(room.match.state, seat.id) ?? 500;
     room.botTimer = setTimeout(async () => {
       room.botTimer = null;
       const stillExpected = () => {
         const currentRules = rulesByGame.get(room.game);
-        if (currentRules?.botSeat) return currentRules.botSeat(room.match.state, room)?.id === seat.id;
+        if (!active(room) || !isAutomatedSeat(room, seat)) return false;
+        const currentSeat = currentRules?.botSeat?.(room.match.state, room)
+          ?? currentRules?.managedSeat?.(room.match.state, room);
+        if (currentRules?.botSeat) return currentSeat?.id === seat.id;
+        if (currentRules?.managedSeat) return room.match.state.turn === seat.id;
         return room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id;
       };
       if (!active(room) || !allSeatedOnline(room) || room.match.state.offer || !stillExpected()) return;
@@ -190,7 +209,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
         const currentRules = rulesByGame.get(room.game);
         const playerView = currentRules.view ? currentRules.view(room.match.state, seat.id, room.match.result) : room.match.state;
         action = await botRules.chooseBotAction({
-          game: room.game, seat: seat.id, difficulty: member.botDifficulty, view: playerView,
+          game: room.game, seat: seat.id, difficulty: member?.botDifficulty ?? 'standard', view: playerView,
         });
       } finally {
         room.botThinking = false;
@@ -247,6 +266,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     let state = rules.createState(stateOptions);
     if (rules.setup) state = rules.setup(state, room.seats.filter(seat => seat.playerId).map(seat => seat.id));
     room.match = { state, result: null, players };
+    if (rules.supportsHosting) room.match.managedSeats = {};
     room.seats.forEach((seat, index) => {
       seat.playerId = players[index];
       seat.ready = Boolean(room.members.get(seat.playerId)?.bot);
@@ -689,6 +709,18 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
         }
       }
       advanceMatch(room, rules.play(room.match.state, seat.id, action));
+    });
+
+    inRoom('match:manage', (room, member, { enabled } = {}) => {
+      const rules = rulesByGame.get(room.game);
+      if (!active(room) || !rules?.supportsHosting) throw new Error('当前游戏不支持托管');
+      const seat = room.seats.find(item => item.playerId === member.id);
+      if (!seat) throw new Error('观战时不能使用托管');
+      room.match.managedSeats ??= {};
+      const next = typeof enabled === 'boolean' ? enabled : !room.match.managedSeats[seat.id];
+      if (next) room.match.managedSeats[seat.id] = true;
+      else delete room.match.managedSeats[seat.id];
+      publish(room);
     });
 
     inRoom('match:forfeit', (room, member) => {

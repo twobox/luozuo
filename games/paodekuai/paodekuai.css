@@ -425,6 +425,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pdk-scores .pdk-scores-heading {
+  padding-block: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pdk-muted);
+  font-size: 11px;
+}
+
+.pdk-scores-heading strong {
+  color: var(--pdk-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .pdk-positive {
   color: #86efac;
 }
@@ -681,5 +695,325 @@ button.pdk-card {
     color: #f5d190;
     background: #2c2415;
     border-color: #5c4928;
+  }
+}
+
+/* Keep the mobile board stable while preserving the desktop table proportions. */
+.pdk-panel {
+  position: relative;
+}
+
+.pdk-stakes,
+.pdk-tools {
+  flex-wrap: nowrap;
+}
+
+.pdk-table {
+  grid-template-rows: 104px minmax(220px, 1fr) minmax(220px, auto);
+  min-height: 600px;
+}
+
+.pdk-opponents {
+  min-height: 94px;
+}
+
+.pdk-seat {
+  min-height: 76px;
+}
+
+.pdk-seat-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.pdk-seat-head .avatar,
+.pdk-empty-avatar {
+  grid-column: 1;
+}
+
+.pdk-seat-meta {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.pdk-seat-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdk-seat-side {
+  grid-column: 3;
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pdk-seat-foot {
+  min-height: 17px;
+}
+
+.pdk-arena {
+  min-height: 220px;
+}
+
+.pdk-footer {
+  min-height: 220px;
+  align-content: start;
+}
+
+.pdk-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pdk-actions .button {
+  width: 100%;
+  min-width: 0;
+}
+
+.pdk-self-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  min-height: 42px;
+}
+
+.pdk-self-meta {
+  min-width: 0;
+}
+
+.pdk-self-tools {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pdk-manage-button {
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: 12px;
+  background: #143b2e;
+  border-color: #b3d3be52;
+  color: var(--pdk-cream);
+}
+
+.pdk-manage-button:hover:not(:disabled) {
+  background: #1d4e3d;
+}
+
+.pdk-managing {
+  background: #f5d190;
+  border-color: #f8dbac;
+  color: #392716;
+}
+
+.pdk-manage-button.pdk-managing:hover:not(:disabled) {
+  background: #ffe1a8;
+  color: #392716;
+}
+
+.pdk-selection-info {
+  min-width: 0;
+}
+
+.pdk-selection-info > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdk-sound-control {
+  position: relative;
+  flex: none;
+}
+
+.pdk-sound-trigger {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.pdk-sound-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 224px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d9dfd4;
+  border-radius: 12px;
+  background: #fffefa;
+  color: var(--ink);
+  box-shadow: 0 12px 28px #142c2430;
+}
+
+.pdk-sound-level {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pdk-sound-level > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pdk-sound-level small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pdk-sound-level input {
+  width: 100%;
+  accent-color: var(--pine);
+}
+
+.pdk-sound-mute {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--pine-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@container (max-width: 570px) {
+  .pdk-toolbar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    min-height: 96px;
+    padding: 7px 10px;
+  }
+
+  .pdk-stakes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 5px;
+  }
+
+  .pdk-stake {
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .pdk-tools {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+
+  .pdk-tools .icon-button,
+  .pdk-sound-trigger {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .pdk-table {
+    grid-template-rows: 96px minmax(215px, 1fr) minmax(245px, auto);
+    min-height: 620px;
+    gap: 10px;
+  }
+
+  .pdk-opponents {
+    min-height: 90px;
+  }
+
+  .pdk-seat {
+    min-height: 78px;
+    padding: 7px;
+  }
+
+  .pdk-seat-side .pdk-timer {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+
+  .pdk-seat-meta strong {
+    font-size: 12px;
+  }
+
+  .pdk-seat-meta span {
+    font-size: 10px;
+  }
+
+  .pdk-count {
+    font-size: 13px;
+  }
+
+  .pdk-arena {
+    min-height: 215px;
+    padding: 4px 2px;
+  }
+
+  .pdk-footer {
+    min-height: 245px;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .pdk-actions .button {
+    min-height: 44px;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+
+  .pdk-self-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .pdk-self-tools {
+    justify-content: space-between;
+  }
+
+  .pdk-selection-info {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .pdk-sound-popover {
+    right: -4px;
+    width: min(232px, calc(100vw - 24px));
+  }
+}
+
+@container (max-width: 340px) {
+  .pdk-stake {
+    font-size: 10px;
+  }
+
+  .pdk-actions .button {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .pdk-sound-popover {
+    border-color: #46564c;
+    background: #202822;
+  }
+
+  .pdk-sound-mute {
+    border-color: #46564c;
+    background: #294235;
+    color: #bcefd4;
   }
 }

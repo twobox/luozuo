@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CircleHelp, Clock3, Crown, Flag, Layers, Lightbulb, Play, RotateCcw,
-  Spade, Sparkles, Trophy, Volume2, VolumeX, X,
+  Spade, Sparkles, Trophy, X,
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
-import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { FloatingSoundControl } from '../../src/components/FloatingSoundControl.jsx';
 import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
@@ -190,9 +190,6 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
   const nameTitle = member?.bot ? `${name} · 机器人 · ${member.botDifficultyName}` : name;
   const isBanker = state?.banker === id;
   const count = state?.counts?.[id];
-  const act = state?.actions?.[id];
-  const passed = act?.type === 'pass';
-  const playedCards = act?.type === 'play' ? act.cards : null;
   const drawCard = state?.draws?.[id];
 
   return (
@@ -207,21 +204,17 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
           </strong>
           <span>{label}{member?.bot ? ' · 机器人' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 离线' : ''}</span>
         </div>
-        {isTurn && clock && (
-          <TurnClock key={turnId} remaining={clock.remaining} running={clockRunning} beepOnLow />
-        )}
-        {count !== undefined && (
-          <span className={'pdk-count' + (count === 1 ? ' pdk-last' : '')}>{count}<small>张</small></span>
-        )}
+        <div className="pdk-seat-side">
+          {isTurn && clock && (
+            <TurnClock key={turnId} remaining={clock.remaining} running={clockRunning} beepOnLow />
+          )}
+          {count !== undefined && (
+            <span className={'pdk-count' + (count === 1 ? ' pdk-last' : '')}>{count}<small>张</small></span>
+          )}
+        </div>
       </div>
       <div className="pdk-seat-foot">
         {drawCard !== undefined && <span className="pdk-draw-tag">抽 {cardFace(drawCard).suit}{cardFace(drawCard).face}</span>}
-        {passed && <span className="pdk-pass-tag">不出</span>}
-        {playedCards?.length > 0 && (
-          <div className="pdk-seat-played-cards">
-            {playedCards.map(c => <Card key={c} card={c} compact />)}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -256,6 +249,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
   const allReady = room.seats.length >= 2 && room.seats.every(seat => Boolean(memberFor(seat.playerId)?.online));
   const turn = active ? state.turn : null;
   const myTurn = Boolean(ownSeat && turn === ownSeat.id);
+  const managed = Boolean(ownSeat && match?.managedSeats?.[ownSeat.id]);
   const available = active && connected && !match.paused;
   const turnId = match?.clock?.id;
   const hand = state?.hand ?? [];
@@ -277,8 +271,8 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
   const allCombos = !drawing && chosen.length ? interpretations(chosen, null) : [];
   const legalCombos = !drawing && chosen.length ? interpretations(chosen, target) : [];
   const activeCombo = legalCombos.find(c => c.key === pickedComboKey) ?? legalCombos[0] ?? null;
-  const suggestions = available && myTurn && !drawing ? suggestPlays(hand, target) : [];
-  const enabled = available && myTurn && !pending;
+  const suggestions = available && myTurn && !drawing && !managed ? suggestPlays(hand, target) : [];
+  const enabled = available && myTurn && !managed && !pending;
 
   useEffect(() => {
     if (!legalCombos.length) setPickedComboKey(null);
@@ -339,17 +333,29 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
     prevTurnRef.current = state.turn;
   }, [available, state?.turn, ownSeat?.id]);
 
-  // 吃不起牌时随机 3-5 秒自动不出
-  const cannotBeat = Boolean(enabled && !drawing && target && suggestions.length === 0);
+  // 吃不起牌时保留短暂自动不出，给玩家一个明确的倒计时
+  const cannotBeat = Boolean(enabled && !drawing && suggestions.length === 0 && chosen.length === 0);
   const actRef = useRef(null);
   actRef.current = act;
+  const [autoPassRemaining, setAutoPassRemaining] = useState(0);
   useEffect(() => {
-    if (!cannotBeat || !turnId) return undefined;
-    const waitMs = 3000 + Math.floor(Math.random() * 2001);
+    if (!cannotBeat || !turnId) {
+      setAutoPassRemaining(0);
+      return undefined;
+    }
+    const delay = 3000;
+    const deadline = Date.now() + delay;
+    const update = () => setAutoPassRemaining(Math.ceil(Math.max(0, deadline - Date.now()) / 1000));
+    update();
+    const clock = setInterval(update, 100);
     const timer = setTimeout(() => {
+      setAutoPassRemaining(0);
       void actRef.current?.({ type: 'pass' });
-    }, waitMs);
-    return () => clearTimeout(timer);
+    }, delay);
+    return () => {
+      clearInterval(clock);
+      clearTimeout(timer);
+    };
   }, [cannotBeat, turnId]);
 
   function showHint() {
@@ -368,7 +374,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
     else if (!legalCombos.length) selectionLabel = allCombos[0].label + ' · 压不过桌面牌';
     else selectionLabel = activeCombo?.label ?? '';
   } else if (cannotBeat) {
-    selectionLabel = '要不起，即将自动不出…';
+    selectionLabel = `${autoPassRemaining || 3} 秒后自动不出`;
   }
 
   const bgm = useGameBgm({ src: '/voices/doudizhu/bgm.mp3', active: true, volume: 0.24 });
@@ -385,8 +391,12 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
           {state && <span className="pdk-stake">{multiplier} 倍{state.bombs > 0 ? ` · 炸弹 ${state.bombs}` : ''}</span>}
         </div>
         <div className="pdk-tools">
-          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
-          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
+          <FloatingSoundControl
+            bgmLevel={bgm.level}
+            soundLevel={sound.level}
+            onBgmChange={bgm.setLevel}
+            onSoundChange={sound.setLevel}
+          />
           <button type="button" className="icon-button" aria-label="跑得快玩法" title="跑得快玩法" onClick={() => setRulesOpen(true)}>
             <CircleHelp size={19} />
           </button>
@@ -511,7 +521,13 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
 
               <div className="pdk-turn-row">
                 <strong role="status">
-                  {match.paused ? '等待玩家重连…' : myTurn ? (target ? '轮到你压牌' : '由你领出') : `等待 ${nameBySeat(turn)} 出牌`}
+                  {match.paused
+                    ? '等待玩家重连…'
+                    : managed && myTurn
+                      ? '托管中，自动操作'
+                      : myTurn
+                        ? (target ? '轮到你压牌' : '由你领出')
+                        : `等待 ${nameBySeat(turn)} 出牌`}
                 </strong>
                 {match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} phase="play" hasTrick={Boolean(target)} />}
               </div>
@@ -536,6 +552,11 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
               </p>
               {result.scores && (
                 <ul className="pdk-scores" aria-label="本局得分">
+                  <li className="pdk-scores-heading" aria-hidden="true">
+                    <span>玩家</span>
+                    <small>牌况 · 累计</small>
+                    <strong>本局</strong>
+                  </li>
                   {seats.map(seat => {
                     const score = result.scores[seat.id] ?? 0;
                     const total = seat.member ? room.scores?.[seat.member.id] : undefined;
@@ -615,17 +636,29 @@ export function PaodekuaiView({ room, connected, send, confirm, invite }) {
                   <span className="pdk-draw-tag">抽 {cardFace(state.draws[ownSeat.id]).suit}{cardFace(state.draws[ownSeat.id]).face}</span>
                 )}
               </div>
-              {active && (
-                <div className="pdk-selection-info">
-                  <span role="status">{selectionLabel}</span>
-                  {chosen.length > 0 && (
-                    <button type="button" className="icon-button" aria-label="清空选牌" title="清空选牌"
-                      onClick={() => { setSelection({ turnId, cards: [] }); setPickedComboKey(null); }}>
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="pdk-self-tools">
+                {active && (
+                  <button
+                    type="button"
+                    className={'button pdk-manage-button' + (managed ? ' pdk-managing' : '')}
+                    disabled={!connected || pending}
+                    onClick={() => submit('match:manage', { enabled: !managed })}
+                  >
+                    {managed ? '取消托管' : '托管'}
+                  </button>
+                )}
+                {active && (
+                  <div className="pdk-selection-info">
+                    <span role="status">{managed ? '托管中' : selectionLabel}</span>
+                    {chosen.length > 0 && (
+                      <button type="button" className="icon-button" aria-label="清空选牌" title="清空选牌"
+                        onClick={() => { setSelection({ turnId, cards: [] }); setPickedComboKey(null); }}>
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {active && !drawing && (

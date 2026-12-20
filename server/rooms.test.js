@@ -180,6 +180,37 @@ test('机器人统一名称为小落，添加和移除消息通过座位与难�
   }
 });
 
+test('跑得快支持托管开关并由服务端按回合自动动作', async () => {
+  const env = await startRuntime({ sweepInterval: 20, botDelay: 80 });
+  try {
+    const cookie = await env.loginCookie();
+    const client = await env.connectClient(cookie);
+    let latest = null;
+    client.on('room:update', room => { latest = room; });
+
+    const created = await client.timeout(1500).emitWithAck('room:create', { name: '托管测试', game: 'paodekuai' });
+    assert.equal(created.ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('room:bot', { difficulty: 'easy' })).ok, true);
+    assert.equal((await client.timeout(1500).emitWithAck('match:start', {})).ok, true);
+
+    const enabled = await client.timeout(1500).emitWithAck('match:manage', { enabled: true });
+    assert.equal(enabled.ok, true);
+    await delay(20);
+    assert.equal(latest.match.managedSeats.seat1, true);
+
+    await delay(400);
+    assert.ok(Object.values(latest.match.state.drawPicks).includes('seat1'));
+
+    const disabled = await client.timeout(1500).emitWithAck('match:manage', { enabled: false });
+    assert.equal(disabled.ok, true);
+    await delay(20);
+    assert.equal(latest.match.managedSeats.seat1, undefined);
+  } finally {
+    await env.cleanup();
+  }
+});
+
 test('房主移交排除机器人，且断线超时后先转空房保留再到期销毁', async () => {
   const env = await startRuntime({ reconnectWindow: 120, emptyRoomLifetime: 360, sweepInterval: 40 });
   try {
