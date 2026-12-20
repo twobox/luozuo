@@ -4,7 +4,7 @@ import {
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
-import { categories, chatVoices, defaultGame, gameById, games, reactions } from '../../shared/games.js';
+import { VOICE_ROOM_ID, categories, chatVoices, defaultGame, gameById, games, reactions } from '../../shared/games.js';
 import { gameViews } from '../gameViews.js';
 import { request } from '../socket.js';
 import { useVoice } from '../useVoice.js';
@@ -174,8 +174,7 @@ function RoomChat({ room, connected, send }) {
   );
 }
 
-function VoicePanel({ room, connected, notify }) {
-  const voice = useVoice({ ...room, connected, notify });
+function VoicePanel({ voice, connected }) {
   return (
     <section className="side-panel voice-panel" aria-label="房间语音">
       <span className="voice-icon"><Volume2 size={20} /></span>
@@ -190,6 +189,7 @@ function VoicePanel({ room, connected, notify }) {
 }
 
 export function Room({ room, connected, send, notify, leave, confirm }) {
+  const voice = useVoice({ ...room, connected, notify });
   const game = gameById.get(room.game);
   const GameView = gameViews.get(room.game);
   const [choose, setChoose] = useState(false);
@@ -220,7 +220,7 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
           <div className="room-label">房间 <b>{room.code}</b></div>
         </div>
         <div className="room-actions">
-          {host && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
+          {host && room.game !== VOICE_ROOM_ID && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
@@ -231,7 +231,7 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
-        {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite }} />
+        {GameView ? <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice }} />
           : <section className="play-panel placeholder-panel">
             <div className="placeholder-art"><GameArt game={game} /></div>
             <h2>{game.name}还在筹备中</h2>
@@ -241,10 +241,10 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
               : <p>等待房主切换游戏。</p>}
           </section>}
         <aside className="room-side">
-          <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
-            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
+          {room.game !== VOICE_ROOM_ID && <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
+            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
           <RoomChat {...{ room, connected, send }} />
-          <VoicePanel {...{ room, connected, notify }} />
+          {room.game !== VOICE_ROOM_ID && <VoicePanel {...{ voice, connected }} />}
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
       </div>

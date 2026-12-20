@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Eye, Gamepad2, KeyRound, Plus } from 'lucide-react';
-import { normalizeCode, validCode } from '../../shared/games.js';
+import { VOICE_ROOM_ID, normalizeCode, validCode } from '../../shared/games.js';
 import { Dialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 
@@ -18,6 +18,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [base, setBase] = useState(1);
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
+  const voiceRoom = game?.id === VOICE_ROOM_ID;
   const showNameInput = !initialName || changingName;
   const description = create ? '创建后就能复制邀请链接给朋友。' : !initialName && '首次填写昵称，此浏览器会记住它。';
 
@@ -59,7 +60,8 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
           </div>
         )}
         {create ? <label className="observe-option"><input type="checkbox" checked={inviteOnly} onChange={event => setInviteOnly(event.target.checked)} /><KeyRound size={17} /> 仅邀请</label>
-          : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
+          : voiceRoom ? null
+            : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
         {create && game?.id === 'guess-number' && <div className="game-settings">
           <label className="field">参与人数
             <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{value} 人</option>)}</select>

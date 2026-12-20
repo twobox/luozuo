@@ -10,10 +10,12 @@ import { PaodekuaiView } from '../games/paodekuai/View.jsx';
 import { CheckersView } from '../games/checkers/View.jsx';
 import { FengxinMahjongView } from '../games/fengxin-mahjong/View.jsx';
 import { TexasHoldemView } from '../games/texas-holdem/View.jsx';
+import { VoiceRoomView } from './components/VoiceRoomView.jsx';
 
 export const gameViews = new Map([
   ['gomoku', GomokuView], ['go', GoView], ['doudizhu', DoudizhuView], ['xiangqi', XiangqiView],
   ['minesweeper', MinesweeperView], ['guess-number', GuessNumberView],
   ['zhajinhua', ZhajinhuaView], ['niuniu', NiuniuView], ['paodekuai', PaodekuaiView],
   ['checkers', CheckersView], ['fengxin-mahjong', FengxinMahjongView], ['texas-holdem', TexasHoldemView],
+  ['voice-room', VoiceRoomView],
 ]);

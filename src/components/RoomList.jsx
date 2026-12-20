@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, History, Plus, Users } from 'lucide-react';
+import { VOICE_ROOM_ID } from '../../shared/games.js';
 import { request } from '../socket.js';
 
 export function RoomList({ game, connected, recent, canRestore, onRecent, onBack, onCreate, onJoin }) {
@@ -31,6 +32,7 @@ export function RoomList({ game, connected, recent, canRestore, onRecent, onBack
   }, [connected, game.id]);
 
   const showRecent = Boolean(recent && !rooms?.some(room => room.code === recent.code));
+  const voiceRoom = game.id === VOICE_ROOM_ID;
   return (
     <main className="container room-directory">
       <button className="text-button room-directory-back" onClick={onBack}><ArrowLeft size={17} /> 游戏大厅</button>
@@ -53,13 +55,15 @@ export function RoomList({ game, connected, recent, canRestore, onRecent, onBack
       </p>}
       {rooms?.length > 0 && <ul className="room-directory-list">
         {rooms.map(room => {
-          const observe = room.playing || room.occupied === room.seats;
+          const observe = !voiceRoom && (room.playing || room.occupied === room.seats);
           const returning = Boolean(canRestore?.(room.code));
-          const status = room.reconnecting ? '重连中' : room.playing ? '对局中' : observe ? '已满座' : '等人加入';
+          const status = room.reconnecting ? '重连中' : voiceRoom
+            ? room.full ? '已满' : '等人加入'
+            : room.playing ? '对局中' : observe ? '已满座' : '等人加入';
           return <li key={room.code}>
             <div className="room-directory-details">
               <strong dir="auto">{room.title}</strong>
-              <span><Users size={15} aria-hidden="true" /> 入座 {room.occupied}/{room.seats} · {status}
+              <span><Users size={15} aria-hidden="true" /> {voiceRoom ? `在线 ${room.online ?? room.occupied}/${room.seats}` : `入座 ${room.occupied}/${room.seats}`} · {status}
                 {room.reconnecting ? ' · ' + room.reconnecting + ' 人保留座位' : ''}
                 {room.spectators ? ' · ' + room.spectators + ' 人观战' : ''}</span>
             </div>
