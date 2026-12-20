@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classify, deck, suggestPlays } from './cards.js';
-import { createState, forfeit, onTimeout, play, turnLimit, view } from './rules.js';
+import { createState, forfeit, onTimeout, play, requestForfeit, turnLimit, view } from './rules.js';
 import { chooseDoudizhuBotAction } from '../../bots/doudizhu-local.js';
 
 function cards(...ranks) {
@@ -158,4 +158,36 @@ test('斗地主机器人动作经过规则校验并能正常完成整局', () =>
     assert.ok(result, `expected doudizhu bot match to finish for ${difficulty}`);
     assert.ok(result.winningSide === 'landlord' || result.winningSide === 'farmers');
   }
+});
+
+test('地主可直接认输，双真人农民认输需两人同意，且桌面保留人数-1家出牌', () => {
+  const landlord = play(createState('seat1'), 'seat1', { type: 'bid', points: 3 }).state;
+  const fakeHumanRoom = {
+    seats: [
+      { id: 'seat1', playerId: 'p1' },
+      { id: 'seat2', playerId: 'p2' },
+      { id: 'seat3', playerId: 'p3' },
+    ],
+    members: new Map([
+      ['p1', { id: 'p1', bot: false }],
+      ['p2', { id: 'p2', bot: false }],
+      ['p3', { id: 'p3', bot: false }],
+    ]),
+  };
+  assert.equal(requestForfeit(landlord, 'seat1', fakeHumanRoom), null);
+  const req = requestForfeit(landlord, 'seat2', fakeHumanRoom);
+  assert.deepEqual(req.state.surrender, { from: 'seat2', target: 'seat3' });
+  const declined = play(req.state, 'seat3', { type: 'surrender_decline' }).state;
+  assert.equal(declined.surrender, null);
+  assert.equal(declined.notice, 'surrender_decline');
+  const accepted = play(req.state, 'seat3', { type: 'surrender_accept' });
+  assert.equal(accepted.result.winningSide, 'landlord');
+  assert.equal(accepted.result.reason, 'forfeit');
+
+  const s1 = play(landlord, 'seat1', { type: 'play', cards: [landlord.hands.seat1.at(-1)] }).state;
+  const s2 = play(s1, 'seat2', { type: 'pass' }).state;
+  assert.equal(s2.actions.seat1.type, 'play');
+  assert.equal(s2.actions.seat1.cards.length, 1);
+  assert.equal(s2.actions.seat2.type, 'pass');
+  assert.equal(s2.actions.seat3, undefined);
 });

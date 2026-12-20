@@ -235,6 +235,7 @@ export function play(state, seat, action) {
     const passes = state.passes + 1;
     const actions = { ...state.actions, [seat]: { type: 'pass' } };
     const trickCleared = passes >= state.players.length - 1;
+    if (!trickCleared) delete actions[nextTurn];
     let hands = state.hands;
     let stock = state.stock;
     let drewSeat = null;
@@ -294,7 +295,11 @@ export function play(state, seat, action) {
   const hands = { ...state.hands, [seat]: left };
   const plays = { ...state.plays, [seat]: state.plays[seat] + 1 };
   const bombs = state.bombs + Number(chosenCombo.kind === 'bomb');
-  const trick = { seat, cards: sortCards(cards), combo: chosenCombo };
+  const sortedCards = sortCards(cards);
+  const trick = { seat, cards: sortedCards, combo: chosenCombo };
+  const nextActions = state.trick ? { ...state.actions } : {};
+  nextActions[seat] = { type: 'play', cards: sortedCards, combo: chosenCombo };
+  if (left.length) delete nextActions[nextTurn];
 
   const nextState = {
     ...state,
@@ -302,7 +307,7 @@ export function play(state, seat, action) {
     turn: left.length ? nextTurn : null,
     trick,
     passes: 0,
-    actions: { [seat]: { type: 'play', combo: chosenCombo } },
+    actions: nextActions,
     hands,
     plays,
     bombs,

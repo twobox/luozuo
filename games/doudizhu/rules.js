@@ -20,15 +20,16 @@ export function createState(first = seatIds[randomInt(seatIds.length)], deal = 1
     deal, first, hands, bottom: sortCards(shuffled.slice(51)), phase: 'bid',
     turn: first, bids: {}, highest: null, landlord: null, trick: null, passes: 0, actions: {},
     bombs: 0, plays: Object.fromEntries(seatIds.map(seat => [seat, 0])),
-    undo: null, offer: null, notice: null,
+    undo: null, offer: null, surrender: null, notice: null,
   };
 }
 
 export function view(state, seat, result) {
-  const { deal, phase, turn, bids, highest, landlord, trick, passes, actions, bombs, undo, offer, notice } = state;
+  const { deal, phase, turn, bids, highest, landlord, trick, passes, actions, bombs, undo, offer, surrender, notice } = state;
   return {
     deal, phase, turn: result ? null : turn, bids, highest, landlord, trick, passes, actions, bombs,
-    undoFrom: result ? null : undo?.from ?? null, offer: result ? null : offer, notice,
+    undoFrom: result ? null : undo?.from ?? null, offer: result ? null : offer,
+    surrender: result ? null : (surrender ?? null), notice,
     bottom: landlord ? state.bottom : null,
     hand: state.hands[seat] ?? [],
     counts: Object.fromEntries(seatIds.map(id => [id, state.hands[id].length])),
@@ -88,9 +89,46 @@ function settle(state, winningSide, winner, reason, spring = null) {
   return { winningSide, winner, reason, scores, spring, multiplier };
 }
 
+export function requestForfeit(state, seat, room) {
+  // 叫分阶段或地主认输：直接结束
+  if (!state.landlord || state.landlord === seat) return null;
+  const teammate = seatIds.find(id => id !== state.landlord && id !== seat);
+  const teammateSeat = room?.seats?.find(s => s.id === teammate);
+  const teammateMember = teammateSeat ? room.members.get(teammateSeat.playerId) : null;
+  // 另一位农民是机器人或已离席：自动同意直接投降
+  if (!teammateMember || teammateMember.bot) return null;
+  // 队友已先发起投降：两人均同意，直接结束
+  if (state.surrender && state.surrender.from === teammate) return null;
+  if (state.surrender && state.surrender.from === seat) {
+    throw new Error('已发起投降，正在等待队友确认');
+  }
+  return {
+    state: { ...state, surrender: { from: seat, target: teammate }, notice: null },
+    keepClock: true,
+  };
+}
+
+function handleSurrender(state, seat, type) {
+  const req = state.surrender;
+  if (!req) throw new Error('当前没有待处理的投降请求');
+  if (type === 'surrender_cancel') {
+    if (req.from !== seat) throw new Error('只有发起者可以撤回投降请求');
+    return { state: { ...state, surrender: null, notice: 'surrender_cancel' }, keepClock: true };
+  }
+  if (req.target !== seat) throw new Error('只有农民队友可以响应投降请求');
+  if (type === 'surrender_decline') {
+    return { state: { ...state, surrender: null, notice: 'surrender_decline' }, keepClock: true };
+  }
+  const next = { ...state, surrender: null, turn: null, notice: null };
+  return { state: next, result: settle(next, 'landlord', state.landlord, 'forfeit') };
+}
+
 export function play(state, seat, action) {
   if (action.type === 'undo') return offerUndo(state, seat);
   if (['accept', 'decline', 'cancel'].includes(action.type)) return respond(state, seat, action.type);
+  if (['surrender_accept', 'surrender_decline', 'surrender_cancel'].includes(action.type)) {
+    return handleSurrender(state, seat, action.type);
+  }
   if (state.offer) throw new Error('请先处理当前悔棋请求');
   if (state.turn !== seat) throw new Error('还没轮到你');
   if (state.phase === 'bid') {
@@ -102,6 +140,7 @@ export function play(state, seat, action) {
     if (!state.trick) throw new Error('本轮由你领出，请选择手牌');
     const passes = state.passes + 1;
     const actions = { ...state.actions, [seat]: { type: 'pass' } };
+    if (passes < 2) delete actions[turn];
     return { state: { ...state, turn, actions, passes, trick: passes === 2 ? null : state.trick, undo: null, notice: null } };
   }
   const cards = action.cards;
@@ -114,11 +153,16 @@ export function play(state, seat, action) {
   if (!combo) throw new Error('所选手牌无法组成有效牌型');
   if (!allowed) throw new Error('所选手牌压不过桌面上的牌');
   const left = hand.filter(card => !cards.includes(card));
-  const trick = { seat, cards: sortCards(cards), combo };
+  const sortedCards = sortCards(cards);
+  const trick = { seat, cards: sortedCards, combo };
   const before = { ...state, undo: null, offer: null, notice: null };
+  // 保留除即将行动玩家之外的最多 人数-1 家最新出牌；新起一轮领出时清空上一轮不出记录
+  const nextActions = state.trick ? { ...state.actions } : {};
+  nextActions[seat] = { type: 'play', cards: sortedCards, combo };
+  if (left.length) delete nextActions[turn];
   const next = {
     ...state, turn: left.length ? turn : null, trick, passes: 0,
-    actions: { [seat]: { type: 'play' } },
+    actions: nextActions,
     hands: { ...state.hands, [seat]: left },
     plays: { ...state.plays, [seat]: state.plays[seat] + 1 },
     bombs: state.bombs + Number(combo.kind === 'bomb' || combo.kind === 'rocket'),

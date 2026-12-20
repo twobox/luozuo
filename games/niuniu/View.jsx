@@ -3,7 +3,9 @@ import {
   CircleHelp, Clock3, Coins, Crown, Eye, Play, RotateCcw, Spade, Trophy, Volume2, VolumeX,
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
+import { VolumeControl } from '../../src/components/VolumeControl.jsx';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
+import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { betMultipliers, cardFace, robMultipliers } from './cards.js';
 import { betNotes, niuniuActionNotes, niuniuActionSpeech } from './sounds.js';
@@ -180,6 +182,7 @@ export function NiuniuView({ room, connected, send, invite }) {
 
   const isOwnTurn = Boolean(active && !match.paused && ownSeat && state?.turn === ownSeat.id);
   const ownScore = ownSeat && result?.scores ? result.scores[ownSeat.id] : null;
+  const bgm = useGameBgm({ src: '/voices/doudizhu/bgm.mp3', active: true, volume: 0.24 });
   const sound = useGameSound({
     match,
     connected,
@@ -238,10 +241,8 @@ export function NiuniuView({ room, connected, send, invite }) {
           {state?.banker && <span className="nn-stake">庄家 {nameBySeat(state.banker)} · {state.bankerMultiplier}倍</span>}
         </div>
         <div className="nn-tools">
-          <button type="button" className="icon-button" aria-label={sound.enabled ? '关闭音效与播报' : '开启音效与播报'}
-            title={sound.enabled ? '关闭音效与播报' : '开启音效与播报'} onClick={sound.toggle}>
-            {sound.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
-          </button>
+          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
+          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
           <button type="button" className="icon-button" aria-label="玩法规则" title="玩法规则" onClick={() => setShowRules(true)}>
             <CircleHelp size={19} />
           </button>
