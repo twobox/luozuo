@@ -69,6 +69,11 @@ const directions = [
   [-1, 1, 0], [0, 1, -1], [-1, 0, 1],
   [1, 0, -1], [0, -1, 1], [1, -1, 0],
 ];
+export const connections = positions.flatMap((position, index) => directions.map(direction => {
+  const target = position.coordinate.map((value, coordinate) => value + direction[coordinate]);
+  const targetIndex = indexByCoordinate.get(key(target));
+  return targetIndex !== undefined && targetIndex > index ? [index, targetIndex] : null;
+}).filter(Boolean));
 const oppositeCamp = seat => (seats.findIndex(item => item.id === seat) + 3) % seats.length;
 const positionIndex = coordinate => indexByCoordinate.get(key(coordinate));
 const coordinateAt = index => positions[index]?.coordinate;

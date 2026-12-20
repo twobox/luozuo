@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Check, Flag, Play, Users } from 'lucide-react';
-import { campFor, campNames, jumpTargets, legalTargets, minPlayers, positions, seats } from './rules.js';
+import { campFor, campNames, connections, jumpTargets, legalTargets, minPlayers, positions, seats } from './rules.js';
 import './checkers.css';
+
+const campPolygons = [
+  ['red', '50,0 33,24 67,24'], ['orange', '67,24 101,24 84,50'],
+  ['yellow', '84,50 101,76 67,76'], ['blue', '67,76 33,76 50,101'],
+  ['green', '33,76 -1,76 16,50'], ['purple', '16,50 -1,24 33,24'],
+];
 
 export function CheckersView({ room, connected, send, confirm, invite }) {
   const state = room.match?.state;
@@ -51,6 +57,12 @@ export function CheckersView({ room, connected, send, confirm, invite }) {
     </header>
     <div className="checkers-players"><Users size={16} />{(state?.players ?? room.seats.map(seat => seat.id)).map(player => <span key={player} className={state?.turn === player ? 'current' : ''}>{seats.find(seat => seat.id === player)?.label ?? player}</span>)}</div>
     <div className="checkers-board" aria-label="标准六角星形跳棋棋盘">
+      <svg className="checkers-lines" viewBox="0 0 100 100" aria-hidden="true">
+        {campPolygons.map(([camp, points]) => <polygon key={camp} className={`checkers-camp-fill camp-${camp}`} points={points} />)}
+        {connections.map(([fromIndex, toIndex]) => <line key={`${fromIndex}-${toIndex}`}
+          x1={positions[fromIndex].left} y1={positions[fromIndex].top}
+          x2={positions[toIndex].left} y2={positions[toIndex].top} />)}
+      </svg>
       {positions.map((position, index) => {
         const camp = campFor(index);
         const piece = state?.board[index];
