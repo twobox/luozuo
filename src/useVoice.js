@@ -2,6 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { request } from './socket.js';
 
+const VOICE_VOLUME_KEY = 'luozuo.voice-volume';
+
+function initialVolume() {
+  try {
+    const stored = localStorage.getItem(VOICE_VOLUME_KEY);
+    if (stored === null) return 4;
+    const value = Number(stored);
+    return Number.isFinite(value) ? Math.max(0, Math.min(4, value)) : 4;
+  } catch {
+    return 4;
+  }
+}
+
 function removeAttachedAudio(audioElements, attachedAudioByTrack) {
   for (const element of audioElements) element.remove();
   audioElements.clear();
@@ -30,6 +43,16 @@ export function useVoice({ members, connected, notify }) {
   const [enabled, setEnabled] = useState(false);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [volume, setVolumeState] = useState(initialVolume);
+  const volumeRef = useRef(volume);
+
+  const setVolume = useCallback(value => {
+    const next = Math.max(0, Math.min(4, Number(value) || 0));
+    volumeRef.current = next;
+    setVolumeState(next);
+    for (const element of audioElements.current) element.volume = next / 4;
+    try { localStorage.setItem(VOICE_VOLUME_KEY, String(next)); } catch { /* ignore storage failures */ }
+  }, []);
 
   const disconnect = useCallback(() => {
     intentionalDisconnect.current = true;
@@ -73,6 +96,7 @@ export function useVoice({ members, connected, notify }) {
       element.autoplay = true;
       element.playsInline = true;
       element.hidden = true;
+      element.volume = volumeRef.current / 4;
       document.body.append(element);
       audioElements.current.add(element);
     }
@@ -156,5 +180,5 @@ export function useVoice({ members, connected, notify }) {
     }
   }
 
-  return { enabled, muted, busy, voiceMembers, toggle, toggleMute };
+  return { enabled, muted, busy, volume, setVolume, voiceMembers, toggle, toggleMute };
 }

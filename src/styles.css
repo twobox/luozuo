@@ -520,6 +520,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .room-actions .room-fullscreen-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
   .room-actions .switch-game { width: 40px; padding: 0; }
   .switch-game span, .switch-game .switch-chevron { display: none; }
+  .room-actions .settings-button { width: 40px; padding: 0; }
+  .room-actions .settings-button span { display: none; }
 }
 @media (max-width: 360px) {
   .container { width: calc(100% - 22px); }
@@ -858,6 +860,127 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .vol-tick.active {
   background: var(--subtle);
   color: var(--pine-dark);
+}
+
+.voice-control {
+  position: relative;
+  flex: none;
+}
+.voice-trigger {
+  min-width: 40px;
+  min-height: 40px;
+}
+.voice-control-active .voice-trigger {
+  color: var(--pine-dark);
+  background: var(--subtle);
+}
+.voice-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: min(248px, calc(100vw - 24px));
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 12px 28px rgba(16, 36, 28, 0.22);
+}
+.voice-popover-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.voice-popover-heading > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.voice-popover-heading strong {
+  font-size: 14px;
+}
+.voice-popover-heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.voice-status {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.voice-status-on {
+  background: #dcefe1;
+  color: #2f7047;
+}
+.voice-volume-level {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.voice-volume-level > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.voice-volume-level small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.voice-volume-level input {
+  width: 100%;
+  accent-color: var(--pine);
+}
+.voice-popover-action,
+.voice-popover-secondary {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.voice-popover-action {
+  border: 1px solid var(--pine-dark);
+  background: var(--pine-dark);
+  color: #fff;
+}
+.voice-popover-action:hover:not(:disabled) {
+  background: #35634d;
+  border-color: #35634d;
+}
+.voice-popover-leave {
+  border-color: var(--line);
+  background: var(--subtle);
+  color: var(--pine-dark);
+}
+.voice-popover-leave:hover:not(:disabled) {
+  background: #dfe8dc;
+  border-color: #b8c8b9;
+}
+.voice-popover-secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--pine-dark);
+}
+.voice-popover-secondary:hover {
+  background: var(--subtle);
 }
 /* Ensure toolbar popover isn't clipped by play-panel overflow */
 .play-panel:is(.dd-panel, .pdk-panel, .zjh-panel, .nn-panel, .th-panel, .mj-panel) {

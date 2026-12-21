@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Avatar, Dialog } from '../../src/components/Common.jsx';
 import { FloatingSoundControl } from '../../src/components/FloatingSoundControl.jsx';
+import { FloatingVoiceControl } from '../../src/components/FloatingVoiceControl.jsx';
 import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
@@ -220,7 +221,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
   );
 }
 
-export function PaodekuaiView({ room, connected, send, confirm, invite, fullscreen }) {
+export function PaodekuaiView({ room, connected, send, confirm, invite, fullscreen, voice }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -408,6 +409,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite, fullscre
             onBgmChange={bgm.setLevel}
             onSoundChange={sound.setLevel}
           />
+          <FloatingVoiceControl voice={voice} connected={connected} />
           <button type="button" className="icon-button" aria-label="跑得快玩法" title="跑得快玩法" onClick={() => setRulesOpen(true)}>
             <CircleHelp size={19} />
           </button>

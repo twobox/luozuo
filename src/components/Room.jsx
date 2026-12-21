@@ -9,6 +9,7 @@ import { gameViews } from '../gameViews.js';
 import { request } from '../socket.js';
 import { useVoice } from '../useVoice.js';
 import { Avatar, Dialog, InviteDialog } from './Common.jsx';
+import { FloatingVoiceControl } from './FloatingVoiceControl.jsx';
 import { GameArt } from './Lobby.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 
@@ -320,7 +321,7 @@ export function Room({ room, connected, send, notify, leave, confirm }) {
             aria-label="牌桌全屏" title="牌桌全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
           {room.game === VOICE_ROOM_ID
             ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
-            : <VoiceAction {...{ voice, connected }} />}
+            : room.game !== 'paodekuai' && <VoiceAction {...{ voice, connected }} />}
         </div>
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
