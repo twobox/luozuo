@@ -15,6 +15,7 @@ const entries = [
   ['go', '围棋', 'board', '2 人', '黑白落子，在方寸之间围出天地。', 'gomoku', true],
   ['checkers', '跳棋', 'board', '2–6 人', '借棋跳跃，把棋子送到对面。', 'ludo', true],
   ['paodekuai', '跑得快', 'cards', '2–6 人', '抽牌定庄、癞子百搭、紧邻压牌，先出完手牌获胜。', 'cards', true],
+  ['paodekuai-v2', '跑得快 V2', 'cards', '2–6 人', '标准牌型压牌、完整牌局计分与更聪明的机器人。', 'cards', true],
   ['guandan', '掼蛋', 'cards', '4 人', '两两组队，配合出牌与升级。', 'cards'],
   ['zhajinhua', '炸金花', 'cards', '2–6 人', '三张牌比大小，看牌、跟注、比牌拼胆识。', 'cards', true],
   ['texas-holdem', '德州扑克', 'cards', '2–6 人', '两张底牌配五张公共牌，翻牌下注与心理博弈。', 'cards', true],

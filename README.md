@@ -71,7 +71,9 @@ Compose 使用通用的 Node Docker 镜像作为运行环境，项目源码通�
 | `shared/games.js` | 游戏名称、分类、人数、封面和开放状态 |
 | `games/gomoku/` | 五子棋规则、棋盘与样式，可作为新游戏的参考 |
 | `games/doudizhu/` | 斗地主规则、牌型、提示与牌桌界面 |
+| `games/paodekuai-v2/` | 跑得快 V2 独立规则、牌型、牌桌界面与计分 |
 | `bots/gomoku-local.js` | 五子棋机器人候选点和难度策略 |
+| `bots/paodekuai-v2-local.js` | 跑得快 V2 机器人组合保留与对手牌数策略 |
 | `server/games.js` | 服务端游戏规则注册 |
 | `src/gameRooms.js` | 前端独立房间注册（按需加载） |
 | `src/room-template/` | 公共房间参考模板（仅复制参考，非运行时依赖） |

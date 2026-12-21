@@ -6,6 +6,7 @@ import { chooseZhajinhuaBotAction } from '../bots/zhajinhua-local.js';
 import { chooseNiuniuBotAction } from '../bots/niuniu-local.js';
 import { chooseDoudizhuBotAction } from '../bots/doudizhu-local.js';
 import { choosePaodekuaiBotAction } from '../bots/paodekuai-local.js';
+import { choosePaodekuaiV2BotAction } from '../bots/paodekuai-v2-local.js';
 import { chooseFengxinMahjongBotAction } from '../bots/fengxin-mahjong-local.js';
 import { chooseTexasHoldemBotAction } from '../bots/texas-holdem-local.js';
 
@@ -15,6 +16,7 @@ export function chooseBotAction({ game, seat, difficulty, view }) {
   if (game === 'niuniu') return chooseNiuniuBotAction({ seat, difficulty, view });
   if (game === 'doudizhu') return chooseDoudizhuBotAction({ seat, difficulty, view });
   if (game === 'paodekuai') return choosePaodekuaiBotAction({ seat, difficulty, view });
+  if (game === 'paodekuai-v2') return choosePaodekuaiV2BotAction({ seat, difficulty, view });
   if (game === 'fengxin-mahjong') return chooseFengxinMahjongBotAction({ seat, difficulty, view });
   if (game === 'texas-holdem') return chooseTexasHoldemBotAction({ seat, difficulty, view });
   return chooseNumberBotAction({ game, seat, difficulty, view });
