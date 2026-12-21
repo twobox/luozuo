@@ -1,10 +1,10 @@
-.mj-panel {
+:where(.room-scope-fengxin-mahjong) .mj-panel {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
-.mj-toolbar {
+:where(.room-scope-fengxin-mahjong) .mj-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -12,15 +12,15 @@
   gap: 0.5rem;
 }
 
-.mj-toolbar-left,
-.mj-toolbar-right {
+:where(.room-scope-fengxin-mahjong) .mj-toolbar-left,
+:where(.room-scope-fengxin-mahjong) .mj-toolbar-right {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   flex-wrap: wrap;
 }
 
-.mj-chip {
+:where(.room-scope-fengxin-mahjong) .mj-chip {
   font-size: 0.78rem;
   padding: 0.22rem 0.55rem;
   border-radius: 999px;
@@ -29,7 +29,7 @@
   font-weight: 600;
 }
 
-.mj-clock {
+:where(.room-scope-fengxin-mahjong) .mj-clock {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -41,17 +41,17 @@
   font-size: 0.84rem;
 }
 
-.mj-clock.urgent {
+:where(.room-scope-fengxin-mahjong) .mj-clock.urgent {
   background: rgba(220, 38, 38, 0.16);
   color: #dc2626;
 }
 
-.mj-audio-btn.muted {
+:where(.room-scope-fengxin-mahjong) .mj-audio-btn.muted {
   opacity: 0.45;
   position: relative;
 }
 
-.mj-table {
+:where(.room-scope-fengxin-mahjong) .mj-table {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -66,12 +66,12 @@
   overflow: hidden;
 }
 
-.mj-row-top {
+:where(.room-scope-fengxin-mahjong) .mj-row-top {
   display: flex;
   justify-content: center;
 }
 
-.mj-row-mid {
+:where(.room-scope-fengxin-mahjong) .mj-row-mid {
   display: grid;
   grid-template-columns: minmax(92px, 140px) 1fr minmax(92px, 140px);
   gap: 0.6rem;
@@ -79,7 +79,7 @@
   flex: 1;
 }
 
-.mj-seat {
+:where(.room-scope-fengxin-mahjong) .mj-seat {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -91,13 +91,13 @@
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.mj-seat.is-turn,
-.mj-self-header.is-turn .mj-seat-badge {
+:where(.room-scope-fengxin-mahjong) .mj-seat.is-turn,
+:where(.room-scope-fengxin-mahjong) .mj-self-header.is-turn .mj-seat-badge {
   border-color: #fbbf24;
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
 }
 
-.mj-seat-badge {
+:where(.room-scope-fengxin-mahjong) .mj-seat-badge {
   display: flex;
   align-items: center;
   gap: 0.32rem;
@@ -108,7 +108,7 @@
   border-radius: 999px;
 }
 
-.mj-wind {
+:where(.room-scope-fengxin-mahjong) .mj-wind {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -120,7 +120,7 @@
   font-size: 0.75rem;
 }
 
-.mj-banker-pill {
+:where(.room-scope-fengxin-mahjong) .mj-banker-pill {
   padding: 0.05rem 0.35rem;
   border-radius: 6px;
   background: #f59e0b;
@@ -129,7 +129,7 @@
   font-size: 0.72rem;
 }
 
-.mj-ready-pill {
+:where(.room-scope-fengxin-mahjong) .mj-ready-pill {
   padding: 0.05rem 0.38rem;
   border-radius: 6px;
   background: #10b981;
@@ -138,7 +138,7 @@
   font-size: 0.72rem;
 }
 
-.mj-score-pill {
+:where(.room-scope-fengxin-mahjong) .mj-score-pill {
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.28);
@@ -146,24 +146,24 @@
   font-weight: 700;
 }
 
-.mj-score-pill.pos { color: #86efac; }
-.mj-score-pill.neg { color: #fca5a5; }
+:where(.room-scope-fengxin-mahjong) .mj-score-pill.pos { color: #86efac; }
+:where(.room-scope-fengxin-mahjong) .mj-score-pill.neg { color: #fca5a5; }
 
-.mj-name {
+:where(.room-scope-fengxin-mahjong) .mj-name {
   max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mj-seat-tiles {
+:where(.room-scope-fengxin-mahjong) .mj-seat-tiles {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.3rem;
 }
 
-.mj-back-count {
+:where(.room-scope-fengxin-mahjong) .mj-back-count {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -171,7 +171,7 @@
   justify-content: center;
 }
 
-.mj-mini-back {
+:where(.room-scope-fengxin-mahjong) .mj-mini-back {
   width: 11px;
   height: 17px;
   border-radius: 3px;
@@ -179,13 +179,13 @@
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-.mj-count-num {
+:where(.room-scope-fengxin-mahjong) .mj-count-num {
   margin-left: 0.25rem;
   font-size: 0.72rem;
   opacity: 0.85;
 }
 
-.mj-center {
+:where(.room-scope-fengxin-mahjong) .mj-center {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -194,7 +194,7 @@
   min-height: 230px;
 }
 
-.mj-center-hud {
+:where(.room-scope-fengxin-mahjong) .mj-center-hud {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,13 +206,13 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.mj-jing-box {
+:where(.room-scope-fengxin-mahjong) .mj-jing-box {
   display: flex;
   align-items: center;
   gap: 0.45rem;
 }
 
-.mj-jing-label {
+:where(.room-scope-fengxin-mahjong) .mj-jing-label {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
@@ -221,30 +221,30 @@
   color: #fde68a;
 }
 
-.mj-jing-pair {
+:where(.room-scope-fengxin-mahjong) .mj-jing-pair {
   display: flex;
   gap: 0.25rem;
 }
 
-.mj-wall-box {
+:where(.room-scope-fengxin-mahjong) .mj-wall-box {
   display: flex;
   flex-direction: column;
   font-size: 0.78rem;
   line-height: 1.3;
 }
 
-.mj-wall-box strong {
+:where(.room-scope-fengxin-mahjong) .mj-wall-box strong {
   font-size: 0.9rem;
   color: #fef08a;
 }
 
-.mj-turn-tip {
+:where(.room-scope-fengxin-mahjong) .mj-turn-tip {
   font-style: normal;
   color: #93c5fd;
   font-weight: 600;
 }
 
-.mj-rivers-grid {
+:where(.room-scope-fengxin-mahjong) .mj-rivers-grid {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -252,14 +252,14 @@
   width: 100%;
 }
 
-.mj-rivers-mid {
+:where(.room-scope-fengxin-mahjong) .mj-rivers-mid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.45rem;
   width: 100%;
 }
 
-.mj-river {
+:where(.room-scope-fengxin-mahjong) .mj-river {
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
@@ -270,7 +270,7 @@
   background: rgba(0, 0, 0, 0.12);
 }
 
-.mj-lobby-center {
+:where(.room-scope-fengxin-mahjong) .mj-lobby-center {
   text-align: center;
   padding: 1.25rem;
   border-radius: 16px;
@@ -282,24 +282,24 @@
   gap: 0.55rem;
 }
 
-.mj-lobby-center h3 {
+:where(.room-scope-fengxin-mahjong) .mj-lobby-center h3 {
   margin: 0;
   font-size: 1.25rem;
   color: #fef08a;
 }
 
-.mj-lobby-center p {
+:where(.room-scope-fengxin-mahjong) .mj-lobby-center p {
   margin: 0;
   font-size: 0.88rem;
   opacity: 0.9;
 }
 
-.mj-ready-status {
+:where(.room-scope-fengxin-mahjong) .mj-ready-status {
   color: #86efac;
   font-weight: 600;
 }
 
-.mj-row-bottom {
+:where(.room-scope-fengxin-mahjong) .mj-row-bottom {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -307,7 +307,7 @@
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.mj-self-header {
+:where(.room-scope-fengxin-mahjong) .mj-self-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -315,7 +315,7 @@
   gap: 0.4rem;
 }
 
-.mj-waiting-bar {
+:where(.room-scope-fengxin-mahjong) .mj-waiting-bar {
   display: flex;
   align-items: center;
   gap: 0.3rem;
@@ -324,7 +324,7 @@
   color: #fde68a;
 }
 
-.mj-wait-chip {
+:where(.room-scope-fengxin-mahjong) .mj-wait-chip {
   font-style: normal;
   padding: 0.1rem 0.4rem;
   border-radius: 6px;
@@ -334,7 +334,7 @@
   font-weight: 700;
 }
 
-.mj-action-bar {
+:where(.room-scope-fengxin-mahjong) .mj-action-bar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -345,41 +345,41 @@
   background: rgba(0, 0, 0, 0.32);
 }
 
-.mj-action-bar.claim-bar {
+:where(.room-scope-fengxin-mahjong) .mj-action-bar.claim-bar {
   border: 1px solid #fbbf24;
   background: rgba(120, 53, 15, 0.55);
 }
 
-.mj-claim-prompt {
+:where(.room-scope-fengxin-mahjong) .mj-claim-prompt {
   font-size: 0.88rem;
   margin-right: 0.25rem;
 }
 
-.mj-btn-hu {
+:where(.room-scope-fengxin-mahjong) .mj-btn-hu {
   background: linear-gradient(135deg, #ef4444, #b91c1c) !important;
   color: #fff !important;
   font-weight: 800;
 }
 
-.mj-btn-gang {
+:where(.room-scope-fengxin-mahjong) .mj-btn-gang {
   background: linear-gradient(135deg, #f59e0b, #d97706) !important;
   color: #1c1917 !important;
   font-weight: 800;
 }
 
-.mj-btn-peng {
+:where(.room-scope-fengxin-mahjong) .mj-btn-peng {
   background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important;
   color: #fff !important;
   font-weight: 700;
 }
 
-.mj-btn-chi {
+:where(.room-scope-fengxin-mahjong) .mj-btn-chi {
   background: linear-gradient(135deg, #10b981, #047857) !important;
   color: #fff !important;
   font-weight: 700;
 }
 
-.mj-self-rack {
+:where(.room-scope-fengxin-mahjong) .mj-self-rack {
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -387,14 +387,14 @@
   flex-wrap: wrap;
 }
 
-.mj-melds {
+:where(.room-scope-fengxin-mahjong) .mj-melds {
   display: flex;
   gap: 0.35rem;
   flex-wrap: wrap;
   justify-content: center;
 }
 
-.mj-meld-group {
+:where(.room-scope-fengxin-mahjong) .mj-meld-group {
   display: flex;
   gap: 1px;
   padding: 2px;
@@ -402,7 +402,7 @@
   background: rgba(0, 0, 0, 0.25);
 }
 
-.mj-hand {
+:where(.room-scope-fengxin-mahjong) .mj-hand {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
@@ -410,20 +410,20 @@
   gap: 3px;
 }
 
-.mj-hand-mini {
+:where(.room-scope-fengxin-mahjong) .mj-hand-mini {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
   justify-content: center;
 }
 
-.mj-drawn-slot {
+:where(.room-scope-fengxin-mahjong) .mj-drawn-slot {
   margin-left: 0.65rem;
   display: inline-flex;
 }
 
 /* 象牙白立体麻将牌 */
-.mj-tile {
+:where(.room-scope-fengxin-mahjong) .mj-tile {
   position: relative;
   display: inline-flex;
   flex-direction: column;
@@ -442,54 +442,54 @@
   color: #1f2937;
 }
 
-.mj-tile-sm {
+:where(.room-scope-fengxin-mahjong) .mj-tile-sm {
   width: 26px;
   height: 36px;
   border-radius: 5px;
   box-shadow: 0 2px 0 #b6a680;
 }
 
-.mj-tile-back {
+:where(.room-scope-fengxin-mahjong) .mj-tile-back {
   background: linear-gradient(180deg, #10b981 0%, #047857 100%);
   border-color: #6ee7b7;
   box-shadow: 0 2px 0 #064e3b;
 }
 
-.mj-tile-top {
+:where(.room-scope-fengxin-mahjong) .mj-tile-top {
   font-size: 1.08rem;
   font-weight: 800;
 }
 
-.mj-tile-bottom {
+:where(.room-scope-fengxin-mahjong) .mj-tile-bottom {
   font-size: 0.72rem;
   font-weight: 700;
 }
 
-.mj-tile-sm .mj-tile-top { font-size: 0.76rem; }
-.mj-tile-sm .mj-tile-bottom { font-size: 0.56rem; }
+:where(.room-scope-fengxin-mahjong) .mj-tile-sm .mj-tile-top { font-size: 0.76rem; }
+:where(.room-scope-fengxin-mahjong) .mj-tile-sm .mj-tile-bottom { font-size: 0.56rem; }
 
-.mj-suit-wan { color: #b91c1c; }
-.mj-suit-tiao { color: #15803d; }
-.mj-suit-bing { color: #1d4ed8; }
-.mj-suit-wind { color: #1f2937; }
-.mj-suit-zhong { color: #dc2626; }
-.mj-suit-fa { color: #15803d; }
-.mj-suit-bai {
+:where(.room-scope-fengxin-mahjong) .mj-suit-wan { color: #b91c1c; }
+:where(.room-scope-fengxin-mahjong) .mj-suit-tiao { color: #15803d; }
+:where(.room-scope-fengxin-mahjong) .mj-suit-bing { color: #1d4ed8; }
+:where(.room-scope-fengxin-mahjong) .mj-suit-wind { color: #1f2937; }
+:where(.room-scope-fengxin-mahjong) .mj-suit-zhong { color: #dc2626; }
+:where(.room-scope-fengxin-mahjong) .mj-suit-fa { color: #15803d; }
+:where(.room-scope-fengxin-mahjong) .mj-suit-bai {
   color: #1e40af;
   box-shadow: inset 0 0 0 2px #3b82f6, 0 3px 0 #b6a680, 0 4px 8px rgba(0, 0, 0, 0.28);
 }
 
-.mj-jing-main {
+:where(.room-scope-fengxin-mahjong) .mj-jing-main {
   background: linear-gradient(180deg, #fef9c3 0%, #fde047 100%);
   border-color: #ca8a04;
 }
 
-.mj-jing-sub {
+:where(.room-scope-fengxin-mahjong) .mj-jing-sub {
   background: linear-gradient(180deg, #ffedd5 0%, #fdba74 100%);
   border-color: #c2410c;
 }
 
-.mj-jing-tag {
+:where(.room-scope-fengxin-mahjong) .mj-jing-tag {
   position: absolute;
   top: -5px;
   right: -4px;
@@ -503,29 +503,29 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-.mj-jing-tag.main { background: #dc2626; color: #fff; }
-.mj-jing-tag.sub { background: #0f766e; color: #fff; }
+:where(.room-scope-fengxin-mahjong) .mj-jing-tag.main { background: #dc2626; color: #fff; }
+:where(.room-scope-fengxin-mahjong) .mj-jing-tag.sub { background: #0f766e; color: #fff; }
 
-.mj-tile-clickable {
+:where(.room-scope-fengxin-mahjong) .mj-tile-clickable {
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
-.mj-tile-clickable:hover {
+:where(.room-scope-fengxin-mahjong) .mj-tile-clickable:hover {
   transform: translateY(-5px);
 }
 
-.mj-tile-selected {
+:where(.room-scope-fengxin-mahjong) .mj-tile-selected {
   transform: translateY(-12px) !important;
   box-shadow: 0 0 0 2px #fbbf24, 0 10px 16px rgba(0, 0, 0, 0.35);
 }
 
-.mj-tile-highlight {
+:where(.room-scope-fengxin-mahjong) .mj-tile-highlight {
   box-shadow: 0 0 0 2px #facc15, 0 0 10px rgba(250, 204, 21, 0.75);
 }
 
 /* 结算面板 */
-.mj-settlement {
+:where(.room-scope-fengxin-mahjong) .mj-settlement {
   margin-top: 0.5rem;
   padding: 1rem;
   border-radius: 14px;
@@ -536,25 +536,25 @@
   gap: 0.7rem;
 }
 
-.mj-settlement-head {
+:where(.room-scope-fengxin-mahjong) .mj-settlement-head {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
 }
 
-.mj-settlement-head h3 {
+:where(.room-scope-fengxin-mahjong) .mj-settlement-head h3 {
   margin: 0;
   font-size: 1.08rem;
   color: #fde68a;
 }
 
-.mj-tags {
+:where(.room-scope-fengxin-mahjong) .mj-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
 }
 
-.mj-tag {
+:where(.room-scope-fengxin-mahjong) .mj-tag {
   font-size: 0.76rem;
   padding: 0.15rem 0.48rem;
   border-radius: 999px;
@@ -563,7 +563,7 @@
   font-weight: 700;
 }
 
-.mj-down-jing {
+:where(.room-scope-fengxin-mahjong) .mj-down-jing {
   padding: 0.5rem 0.7rem;
   border-radius: 10px;
   background: rgba(16, 185, 129, 0.14);
@@ -574,58 +574,58 @@
   gap: 0.2rem;
 }
 
-.mj-down-jing-tiles {
+:where(.room-scope-fengxin-mahjong) .mj-down-jing-tiles {
   display: flex;
   gap: 0.9rem;
   flex-wrap: wrap;
   color: #a7f3d0;
 }
 
-.mj-score-table {
+:where(.room-scope-fengxin-mahjong) .mj-score-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.82rem;
 }
 
-.mj-score-table th,
-.mj-score-table td {
+:where(.room-scope-fengxin-mahjong) .mj-score-table th,
+:where(.room-scope-fengxin-mahjong) .mj-score-table td {
   padding: 0.38rem 0.4rem;
   text-align: center;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.mj-score-table th {
+:where(.room-scope-fengxin-mahjong) .mj-score-table th {
   color: #94a3b8;
   font-weight: 600;
 }
 
-.mj-score-table tr.winner-row {
+:where(.room-scope-fengxin-mahjong) .mj-score-table tr.winner-row {
   background: rgba(251, 191, 36, 0.12);
 }
 
-.mj-score-table td.pos { color: #86efac; }
-.mj-score-table td.neg { color: #fca5a5; }
-.mj-score-table small { opacity: 0.8; font-size: 0.7rem; }
+:where(.room-scope-fengxin-mahjong) .mj-score-table td.pos { color: #86efac; }
+:where(.room-scope-fengxin-mahjong) .mj-score-table td.neg { color: #fca5a5; }
+:where(.room-scope-fengxin-mahjong) .mj-score-table small { opacity: 0.8; font-size: 0.7rem; }
 
-.mj-settlement-actions {
+:where(.room-scope-fengxin-mahjong) .mj-settlement-actions {
   display: flex;
   justify-content: center;
 }
 
 @media (max-width: 720px) {
-  .mj-table {
+  :where(.room-scope-fengxin-mahjong) .mj-table {
     padding: 0.6rem;
     min-height: 460px;
   }
-  .mj-row-mid {
+  :where(.room-scope-fengxin-mahjong) .mj-row-mid {
     grid-template-columns: 1fr;
   }
-  .mj-tile {
+  :where(.room-scope-fengxin-mahjong) .mj-tile {
     width: 34px;
     height: 48px;
   }
-  .mj-tile-top { font-size: 0.95rem; }
-  .mj-tile-bottom { font-size: 0.64rem; }
-  .mj-drawn-slot { margin-left: 0.35rem; }
-  .mj-score-table { font-size: 0.74rem; }
+  :where(.room-scope-fengxin-mahjong) .mj-tile-top { font-size: 0.95rem; }
+  :where(.room-scope-fengxin-mahjong) .mj-tile-bottom { font-size: 0.64rem; }
+  :where(.room-scope-fengxin-mahjong) .mj-drawn-slot { margin-left: 0.35rem; }
+  :where(.room-scope-fengxin-mahjong) .mj-score-table { font-size: 0.74rem; }
 }

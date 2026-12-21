@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Bomb, Clock3, Flag, Play, RotateCcw, Trophy, Users } from 'lucide-react';
-import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
+import { MatchPlayers } from './MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
-import '../number-games.css';
+import './number-games.css';
 
 const width = 8;
 

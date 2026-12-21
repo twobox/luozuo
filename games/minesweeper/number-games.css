@@ -1,0 +1,50 @@
+:where(.room-scope-minesweeper) .number-content,
+:where(.room-scope-minesweeper) .mine-content { padding: 18px; }
+:where(.room-scope-minesweeper) .number-range { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #f7f8f1; color: var(--muted); }
+:where(.room-scope-minesweeper) .number-range strong { color: var(--pine-dark); font-size: 24px; letter-spacing: -.04em; }
+:where(.room-scope-minesweeper) .number-form { display: grid; gap: 8px; margin-top: 20px; }
+:where(.room-scope-minesweeper) .number-form label { color: var(--muted); font-size: 13px; font-weight: 650; }
+:where(.room-scope-minesweeper) .number-form > div { display: flex; gap: 8px; }
+:where(.room-scope-minesweeper) .number-form input { min-width: 0; flex: 1; border: 1px solid #daded4; border-radius: 10px; padding: 0 13px; min-height: 45px; color: var(--ink); background: var(--white); }
+:where(.room-scope-minesweeper) .number-start { margin: 18px auto 0; }
+:where(.room-scope-minesweeper) .number-observing { color: var(--muted); text-align: center; margin: 18px 0; font-size: 13px; }
+:where(.room-scope-minesweeper) .guess-history { list-style: none; display: grid; gap: 7px; padding: 0; margin: 20px 0 0; max-height: 245px; overflow: auto; }
+:where(.room-scope-minesweeper) .guess-history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 9px; background: #f5f5ef; color: var(--muted); font-size: 13px; }
+:where(.room-scope-minesweeper) .guess-history li.own { background: #eaf1e6; color: var(--pine-dark); }
+:where(.room-scope-minesweeper) .guess-history strong { color: var(--ink); }
+:where(.room-scope-minesweeper) .guess-hint { flex: none; font-size: 12px; font-weight: 700; }
+:where(.room-scope-minesweeper) .guess-hint.higher { color: #9a6a2b; }
+:where(.room-scope-minesweeper) .guess-hint.lower { color: #596e9a; }
+:where(.room-scope-minesweeper) .guess-hint.correct { color: var(--pine-dark); }
+:where(.room-scope-minesweeper) .mine-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 13px; color: var(--muted); font-size: 13px; }
+:where(.room-scope-minesweeper) .mine-score span:last-child { text-align: right; }
+:where(.room-scope-minesweeper) .mine-score b { color: var(--pine-dark); font-size: 19px; }
+:where(.room-scope-minesweeper) .mine-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; width: min(100%, 520px); margin: auto; padding: 7px; border-radius: 12px; background: #dce5d8; }
+:where(.room-scope-minesweeper) .mine-cell { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border: 1px solid #c0cfbe; border-radius: 6px; background: #f8fbf2; color: var(--pine-dark); font-size: clamp(12px, 3vw, 19px); font-weight: 800; touch-action: manipulation; }
+:where(.room-scope-minesweeper) .mine-cell:not(:disabled):hover { background: #eaf1e6; border-color: #8bad91; }
+:where(.room-scope-minesweeper) .mine-cell.revealed { background: #eef0e8; border-color: #d4d8ce; cursor: default; }
+:where(.room-scope-minesweeper) .mine-cell.exploded { color: #a03f32; background: #f1dcd5; border-color: #d4a69a; }
+:where(.room-scope-minesweeper) .number-invite { display: flex; margin: 16px auto 0; }
+@media (max-width: 740px) {
+  :where(.room-scope-minesweeper) .number-content,
+:where(.room-scope-minesweeper) .mine-content { padding: 12px 8px 16px; }
+  :where(.room-scope-minesweeper) .number-range { padding: 11px 12px; }
+  :where(.room-scope-minesweeper) .number-range strong { font-size: 21px; }
+  :where(.room-scope-minesweeper) .mine-board { gap: 3px; padding: 5px; }
+  :where(.room-scope-minesweeper) .mine-cell { border-radius: 4px; }
+}
+@media (prefers-color-scheme: dark) {
+  :where(.room-scope-minesweeper) .number-range { background: #26342b; border-color: #486153; }
+  :where(.room-scope-minesweeper) .number-range strong { color: #a9e8c3; }
+  :where(.room-scope-minesweeper) .number-form input { background: #202822; border-color: #46564c; color: #edf7ef; }
+  :where(.room-scope-minesweeper) .guess-history li { background: #27312b; }
+  :where(.room-scope-minesweeper) .guess-history li.own { background: #28503b; color: #c3f1d2; }
+  :where(.room-scope-minesweeper) .guess-hint.higher { color: #f0c474; }
+  :where(.room-scope-minesweeper) .guess-hint.lower { color: #9ab8ef; }
+  :where(.room-scope-minesweeper) .guess-hint.correct { color: #9ee5c2; }
+  :where(.room-scope-minesweeper) .mine-board { background: #2d4b3b; }
+  :where(.room-scope-minesweeper) .mine-cell { background: #202a24; border-color: #587260; color: #b8f0c9; }
+  :where(.room-scope-minesweeper) .mine-cell:not(:disabled):hover { background: #315541; border-color: #8ed3b2; }
+  :where(.room-scope-minesweeper) .mine-cell.revealed { background: #35453b; border-color: #607766; }
+  :where(.room-scope-minesweeper) .mine-cell.exploded { color: #ff9b91; background: #5b3030; border-color: #a96060; }
+}

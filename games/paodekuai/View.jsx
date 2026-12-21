@@ -3,9 +3,10 @@ import {
   Bot, CircleHelp, Clock3, Crown, Flag, Layers, Lightbulb, Maximize2, Minimize2, Play, RotateCcw,
   Spade, Sparkles, Trophy, X,
 } from 'lucide-react';
-import { Avatar, Dialog } from '../../src/components/Common.jsx';
-import { FloatingSoundControl } from '../../src/components/FloatingSoundControl.jsx';
-import { FloatingVoiceControl } from '../../src/components/FloatingVoiceControl.jsx';
+import { Avatar } from './RoomUI.jsx';
+import { Dialog } from '../../src/components/Common.jsx';
+import { FloatingSoundControl } from './FloatingSoundControl.jsx';
+import { FloatingVoiceControl } from './FloatingVoiceControl.jsx';
 import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';

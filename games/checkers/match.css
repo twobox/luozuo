@@ -1,0 +1,80 @@
+:where(.room-scope-checkers) .play-status { display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 10px 14px; border-bottom: 1px solid #e5e5dc; }
+:where(.room-scope-checkers) .play-status.my-turn { background: #eaf1e6; }
+:where(.room-scope-checkers) .play-status-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; flex: none; background: #e6ece1; color: #2e5d48; }
+:where(.room-scope-checkers) .play-status > div { flex: 1; min-width: 0; }
+:where(.room-scope-checkers) .play-status strong,
+:where(.room-scope-checkers) .play-status > div > span { display: block; overflow-wrap: anywhere; }
+:where(.room-scope-checkers) .play-status strong { font-size: 16px; font-weight: 800; }
+:where(.room-scope-checkers) .play-status > div > span { font-size: 12px; color: #536359; line-height: 1.35; margin-top: 3px; }
+:where(.room-scope-checkers) .play-status .button { min-height: 37px; padding: 0 10px; }
+:where(.room-scope-checkers) .board-offer-actions { display: flex; flex: none; align-items: center; gap: 5px; }
+:where(.room-scope-checkers) .match-players {
+  list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; margin: 0; padding: 8px 12px; background: #f9f9f3;
+}
+:where(.room-scope-checkers) .match-player {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 9px;
+  background: var(--white); border: 1px solid var(--line); border-radius: 9px;
+}
+:where(.room-scope-checkers) .match-player.taking-turn { background: #edf3e9; border-color: #9db89e; }
+:where(.room-scope-checkers) .match-player-info { flex: 1; min-width: 0; }
+:where(.room-scope-checkers) .match-player .seat-marker { width: 22px; margin: 0; }
+:where(.room-scope-checkers) .match-player .seat-marker:is(.seat1, .seat2, .seat3, .seat4, .seat5, .seat6, .seat7, .seat8),
+:where(.room-scope-checkers) .seat-marker:is(.seat1, .seat2, .seat3, .seat4, .seat5, .seat6, .seat7, .seat8) {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+:where(.room-scope-checkers) .seat-marker.seat1 { background: #f3e3c3; border-color: #cbb78e; }
+:where(.room-scope-checkers) .seat-marker.seat2 { background: #e6efe4; border-color: #b6cbb4; }
+:where(.room-scope-checkers) .seat-marker.seat3 { background: #f2e3dc; border-color: #d4b3a6; }
+:where(.room-scope-checkers) .seat-marker.seat4 { background: #e0e9f2; border-color: #b5cadb; }
+:where(.room-scope-checkers) .seat-marker.seat5 { background: #ece4f1; border-color: #cbb7d4; }
+:where(.room-scope-checkers) .seat-marker.seat6 { background: #dfeef0; border-color: #afcbd0; }
+:where(.room-scope-checkers) .seat-marker.seat7 { background: #f3e6d7; border-color: #d6bd9d; }
+:where(.room-scope-checkers) .seat-marker.seat8 { background: #eee9cf; border-color: #c8bd87; }
+:where(.room-scope-checkers) .match-player-name { display: flex; align-items: baseline; min-width: 0; gap: 4px; line-height: 1.15; }
+:where(.room-scope-checkers) .match-player-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+:where(.room-scope-checkers) .match-self,
+:where(.room-scope-checkers) .match-side,
+:where(.room-scope-checkers) .match-turn { color: var(--muted); font-size: 11px; }
+:where(.room-scope-checkers) .match-self,
+:where(.room-scope-checkers) .match-turn { flex: none; }
+:where(.room-scope-checkers) .match-side { display: block; margin-top: 3px; line-height: 1.15; white-space: nowrap; }
+:where(.room-scope-checkers) .match-turn { color: var(--pine-dark); font-weight: 750; background: #dceadd; padding: 3px 5px; border-radius: 5px; }
+:where(.room-scope-checkers) .game-sound { flex-shrink: 0; padding: 0 8px; gap: 5px; color: var(--muted); }
+:where(.room-scope-checkers) .game-sound[aria-pressed="true"] { color: var(--pine-dark); background: transparent; }
+:where(.room-scope-checkers) .game-sound:hover:not(:disabled),
+:where(.room-scope-checkers) .game-sound[aria-pressed="true"]:hover { background: transparent; color: var(--pine-dark); }
+@media (max-width: 740px) {
+  :where(.room-scope-checkers) .play-status { padding: 5px 8px; gap: 7px; min-height: 48px; }
+  :where(.room-scope-checkers) .play-status-icon { width: 28px; height: 28px; }
+  :where(.room-scope-checkers) .play-status-icon svg { width: 16px; }
+  :where(.room-scope-checkers) .play-status strong { font-size: 14px; }
+  :where(.room-scope-checkers) .play-status > div > span { font-size: 11px; }
+  :where(.room-scope-checkers) .play-status .button { font-size: 12px; padding: 0 7px; gap: 4px; min-height: 36px; }
+  :where(.room-scope-checkers) .play-status:has(.board-offer-actions) .button { min-height: 44px; }
+  :where(.room-scope-checkers) .match-players { padding: 5px 6px; gap: 5px; }
+  :where(.room-scope-checkers) .match-player { min-height: 39px; gap: 5px; padding: 4px 5px; }
+  :where(.room-scope-checkers) .match-player .seat-marker { width: 18px; }
+  :where(.room-scope-checkers) .match-turn { padding-inline: 4px; }
+  :where(.room-scope-checkers) .game-sound { min-height: 44px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(.room-scope-checkers) .play-status { border-color: #334039; }
+  :where(.room-scope-checkers) .play-status.my-turn { background: #213c2d; }
+  :where(.room-scope-checkers) .play-status-icon { background: #294235; color: #9ee5c2; }
+  :where(.room-scope-checkers) .play-status > div > span { color: #a8bbb0; }
+  :where(.room-scope-checkers) .match-players { background: #202922; }
+  :where(.room-scope-checkers) .match-player.taking-turn { background: #294235; border-color: #597262; }
+  :where(.room-scope-checkers) .match-turn { color: #bcefd4; background: #315541; }
+  :where(.room-scope-checkers) .seat-marker.seat1 { background: #5a4930; border-color: #a88656; }
+  :where(.room-scope-checkers) .seat-marker.seat2 { background: #294d3a; border-color: #6a9a7b; }
+  :where(.room-scope-checkers) .seat-marker.seat3 { background: #583c39; border-color: #a06e67; }
+  :where(.room-scope-checkers) .seat-marker.seat4 { background: #30485d; border-color: #6d91ad; }
+  :where(.room-scope-checkers) .seat-marker.seat5 { background: #4d3b56; border-color: #9475a1; }
+  :where(.room-scope-checkers) .seat-marker.seat6 { background: #2e4c51; border-color: #6c9aa0; }
+  :where(.room-scope-checkers) .seat-marker.seat7 { background: #574536; border-color: #a68669; }
+  :where(.room-scope-checkers) .seat-marker.seat8 { background: #514d32; border-color: #9b9259; }
+}

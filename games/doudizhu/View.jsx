@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
-import { Avatar, Dialog } from '../../src/components/Common.jsx';
-import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { Avatar } from './RoomUI.jsx';
+import { Dialog } from '../../src/components/Common.jsx';
+import { VolumeControl } from './VolumeControl.jsx';
 import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';

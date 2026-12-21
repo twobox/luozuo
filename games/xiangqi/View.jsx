@@ -3,8 +3,8 @@ import {
   ArrowDownUp, BookOpen, Clock3, Flag, Handshake, Minus, Play, RotateCcw, ScrollText,
   Trophy, Undo2, Users, Volume2, VolumeX,
 } from 'lucide-react';
-import { BoardOfferActions } from '../../src/components/BoardOfferActions.jsx';
-import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
+import { BoardOfferActions } from './BoardOfferActions.jsx';
+import { MatchPlayers } from './MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { Board } from './Board.jsx';

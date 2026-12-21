@@ -5,13 +5,13 @@
   font-display: swap;
 }
 
-.xiangqi-stage {
+:where(.room-scope-xiangqi) .xiangqi-stage {
   display: grid;
   place-items: center;
   padding: 14px 12px 17px;
   background: radial-gradient(ellipse at 50% 24%, #42604c, #294438 78%);
 }
-.xiangqi-frame {
+:where(.room-scope-xiangqi) .xiangqi-frame {
   width: min(100%, 475px, max(370px, calc(90svh - 239px)));
   padding: 3px 7px;
   border: 1px solid #e9bc83;
@@ -21,7 +21,7 @@
     linear-gradient(147deg, #f3d6a3, #eac184 60%, #dca86c);
   box-shadow: inset 0 0 0 2px #ffefd040, 0 4px #a56e41, 0 8px 20px #152820a8;
 }
-.xiangqi-coordinates {
+:where(.room-scope-xiangqi) .xiangqi-coordinates {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
   align-items: center;
@@ -32,31 +32,31 @@
   font-weight: 700;
   color: #614027;
 }
-.xiangqi-surface {
+:where(.room-scope-xiangqi) .xiangqi-surface {
   aspect-ratio: 9 / 10;
   position: relative;
   isolation: isolate;
   container-type: inline-size;
 }
-.xiangqi-lines {
+:where(.room-scope-xiangqi) .xiangqi-lines {
   position: absolute;
   inset: 5% calc(100% / 18);
   color: #764c2b;
   pointer-events: none;
 }
-.xiangqi-line { position: absolute; display: block; background: currentColor; }
-.xiangqi-line.rank { left: 0; right: 0; height: 1px; top: var(--position); transform: translateY(-50%); }
-.xiangqi-line.file {
+:where(.room-scope-xiangqi) .xiangqi-line { position: absolute; display: block; background: currentColor; }
+:where(.room-scope-xiangqi) .xiangqi-line.rank { left: 0; right: 0; height: 1px; top: var(--position); transform: translateY(-50%); }
+:where(.room-scope-xiangqi) .xiangqi-line.file {
   top: 0;
   bottom: 0;
   width: 1px;
   left: var(--position);
   transform: translateX(-50%);
 }
-.xiangqi-line.crosses-river {
+:where(.room-scope-xiangqi) .xiangqi-line.crosses-river {
   background: linear-gradient(to bottom, currentColor calc(400% / 9), transparent calc(400% / 9) calc(500% / 9), currentColor calc(500% / 9));
 }
-.xiangqi-palace {
+:where(.room-scope-xiangqi) .xiangqi-palace {
   position: absolute;
   left: 37.5%;
   width: 25%;
@@ -65,9 +65,9 @@
     linear-gradient(45deg, transparent calc(50% - .5px), currentColor calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
     linear-gradient(-45deg, transparent calc(50% - .5px), currentColor calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px));
 }
-.xiangqi-palace.top { top: 0; }
-.xiangqi-palace.bottom { bottom: 0; }
-.xiangqi-river {
+:where(.room-scope-xiangqi) .xiangqi-palace.top { top: 0; }
+:where(.room-scope-xiangqi) .xiangqi-palace.bottom { bottom: 0; }
+:where(.room-scope-xiangqi) .xiangqi-river {
   position: absolute;
   inset: calc(400% / 9) 5% calc(400% / 9);
   display: grid;
@@ -78,14 +78,14 @@
   letter-spacing: .4em;
   text-indent: .4em;
 }
-.xiangqi-grid {
+:where(.room-scope-xiangqi) .xiangqi-grid {
   display: grid;
   position: absolute;
   inset: 0;
   grid-template-columns: repeat(9, minmax(0, 1fr));
   grid-template-rows: repeat(10, minmax(0, 1fr));
 }
-.xiangqi-point {
+:where(.room-scope-xiangqi) .xiangqi-point {
   display: grid;
   place-items: center;
   position: relative;
@@ -98,9 +98,9 @@
   touch-action: manipulation;
   color: #795131;
 }
-.xiangqi-point[aria-disabled="true"] { cursor: default; }
-.xiangqi-point:focus-visible { z-index: 4; outline: 2px solid #244f3c; outline-offset: -1px; }
-.xiangqi-point.recent::before {
+:where(.room-scope-xiangqi) .xiangqi-point[aria-disabled="true"] { cursor: default; }
+:where(.room-scope-xiangqi) .xiangqi-point:focus-visible { z-index: 4; outline: 2px solid #244f3c; outline-offset: -1px; }
+:where(.room-scope-xiangqi) .xiangqi-point.recent::before {
   content: "";
   position: absolute;
   inset: 6%;
@@ -108,7 +108,7 @@
   border-radius: 23%;
   background: #fff9c06b;
 }
-.xiangqi-cross-mark {
+:where(.room-scope-xiangqi) .xiangqi-cross-mark {
   display: block;
   width: 45%;
   aspect-ratio: 1;
@@ -116,9 +116,10 @@
   border: 1px solid currentColor;
   mask-image: conic-gradient(from -22.5deg, #0000 45deg, #000 0 90deg, #0000 0 135deg, #000 0 180deg, #0000 0 225deg, #000 0 270deg, #0000 0 315deg, #000 0);
 }
-.xiangqi-cross-mark.left { clip-path: inset(0 0 0 50%); }
-.xiangqi-cross-mark.right { clip-path: inset(0 50% 0 0); }
-.xiangqi-piece, .seat-marker.inscribed {
+:where(.room-scope-xiangqi) .xiangqi-cross-mark.left { clip-path: inset(0 0 0 50%); }
+:where(.room-scope-xiangqi) .xiangqi-cross-mark.right { clip-path: inset(0 50% 0 0); }
+:where(.room-scope-xiangqi) .xiangqi-piece,
+:where(.room-scope-xiangqi) .seat-marker.inscribed {
   --piece-ink: #28271e;
   display: grid;
   place-items: center;
@@ -131,8 +132,9 @@
   font-weight: 700;
   line-height: 1;
 }
-.xiangqi-piece.red, .seat-marker.inscribed.red { --piece-ink: #9d2c21; }
-.xiangqi-piece {
+:where(.room-scope-xiangqi) .xiangqi-piece.red,
+:where(.room-scope-xiangqi) .seat-marker.inscribed.red { --piece-ink: #9d2c21; }
+:where(.room-scope-xiangqi) .xiangqi-piece {
   position: relative;
   width: 86%;
   padding-bottom: .5px;
@@ -140,7 +142,7 @@
   box-shadow: inset 0 0 0 1px #ffedbf, 0 1px #885930, 0 2px 3px #5e3a2b59;
   pointer-events: none;
 }
-.xiangqi-piece::after {
+:where(.room-scope-xiangqi) .xiangqi-piece::after {
   content: "";
   position: absolute;
   inset: 8%;
@@ -148,21 +150,22 @@
   border-radius: inherit;
   opacity: .54;
 }
-.seat-marker.inscribed {
+:where(.room-scope-xiangqi) .seat-marker.inscribed {
   font-size: 13px;
   box-shadow: inset 0 0 0 2px #ffedcf;
 }
-.xiangqi-point.checked .xiangqi-piece {
+:where(.room-scope-xiangqi) .xiangqi-point.checked .xiangqi-piece {
   color: #971d19;
   background: #fde2c2;
   outline: 2px solid #9d2720;
   outline-offset: 1px;
 }
-.xiangqi-point.selected .xiangqi-piece, .xiangqi-target.capture {
+:where(.room-scope-xiangqi) .xiangqi-point.selected .xiangqi-piece,
+:where(.room-scope-xiangqi) .xiangqi-target.capture {
   outline: 2px solid #285c45;
   outline-offset: 1px;
 }
-.xiangqi-target {
+:where(.room-scope-xiangqi) .xiangqi-target {
   position: absolute;
   width: 24%;
   aspect-ratio: 1;
@@ -170,19 +173,19 @@
   background: #2d6348;
   pointer-events: none;
 }
-.xiangqi-target.capture { width: 88%; background: transparent; }
-.xiangqi-toolbar {
+:where(.room-scope-xiangqi) .xiangqi-target.capture { width: 88%; background: transparent; }
+:where(.room-scope-xiangqi) .xiangqi-toolbar {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
   padding: 7px 12px;
   border-top: 1px solid #243f34;
 }
-.xiangqi-toolbar .icon-button { min-height: 42px; min-width: 0; font-size: 13px; }
-.xiangqi-invite { display: flex; margin: 0 auto 7px; color: var(--pine-dark); }
-.xiangqi-help { display: grid; gap: 8px; margin-block: 14px; }
-.xiangqi-help > div { display: grid; grid-template-columns: minmax(80px, max-content) 1fr; align-items: start; gap: 12px; }
-.xiangqi-help dt {
+:where(.room-scope-xiangqi) .xiangqi-toolbar .icon-button { min-height: 42px; min-width: 0; font-size: 13px; }
+:where(.room-scope-xiangqi) .xiangqi-invite { display: flex; margin: 0 auto 7px; color: var(--pine-dark); }
+:where(.room-scope-xiangqi) .xiangqi-help { display: grid; gap: 8px; margin-block: 14px; }
+:where(.room-scope-xiangqi) .xiangqi-help > div { display: grid; grid-template-columns: minmax(80px, max-content) 1fr; align-items: start; gap: 12px; }
+:where(.room-scope-xiangqi) .xiangqi-help dt {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -190,7 +193,7 @@
   font-size: 13px;
   font-weight: 700;
 }
-.xiangqi-help dt span {
+:where(.room-scope-xiangqi) .xiangqi-help dt span {
   display: grid;
   width: 25px;
   height: 25px;
@@ -200,47 +203,53 @@
   color: #8d3828;
   font: 700 14px "Xiangqi Serif", serif;
 }
-.xiangqi-help dd, .xiangqi-help-footer { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
-.xiangqi-help-footer + .xiangqi-help-footer { margin-top: 8px; }
-.xiangqi-record { width: 100%; margin-top: 14px; border-collapse: collapse; text-align: left; font-size: 13px; }
-.xiangqi-record :is(th, td) { padding: 9px 8px; border-bottom: 1px solid var(--line); }
-.xiangqi-record :is(th, small) { color: var(--muted); }
-.xiangqi-status > span, .xiangqi-record strong, .xiangqi-record small {
+:where(.room-scope-xiangqi) .xiangqi-help dd,
+:where(.room-scope-xiangqi) .xiangqi-help-footer { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+:where(.room-scope-xiangqi) .xiangqi-help-footer + .xiangqi-help-footer { margin-top: 8px; }
+:where(.room-scope-xiangqi) .xiangqi-record { width: 100%; margin-top: 14px; border-collapse: collapse; text-align: left; font-size: 13px; }
+:where(.room-scope-xiangqi) .xiangqi-record :is(th, td) { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+:where(.room-scope-xiangqi) .xiangqi-record :is(th, small) { color: var(--muted); }
+:where(.room-scope-xiangqi) .xiangqi-status > span,
+:where(.room-scope-xiangqi) .xiangqi-record strong,
+:where(.room-scope-xiangqi) .xiangqi-record small {
   font-family: Inter, "Noto Sans SC", "Xiangqi Serif", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-.xiangqi-record strong.red { color: #9d2c21; }
-.xiangqi-record small { display: block; margin-top: 2px; }
+:where(.room-scope-xiangqi) .xiangqi-record strong.red { color: #9d2c21; }
+:where(.room-scope-xiangqi) .xiangqi-record small { display: block; margin-top: 2px; }
 
 @media (max-width: 740px) {
-  .xiangqi-stage { padding: 7px 4px 10px; }
-  .xiangqi-frame { width: min(100%, 440px); padding: 1px 3px; border-radius: 6px; }
-  .xiangqi-coordinates { min-height: 17px; font-size: 10px; }
-  .xiangqi-toolbar { gap: 2px; padding: 5px 4px; }
-  .xiangqi-toolbar .icon-button {
+  :where(.room-scope-xiangqi) .xiangqi-stage { padding: 7px 4px 10px; }
+  :where(.room-scope-xiangqi) .xiangqi-frame { width: min(100%, 440px); padding: 1px 3px; border-radius: 6px; }
+  :where(.room-scope-xiangqi) .xiangqi-coordinates { min-height: 17px; font-size: 10px; }
+  :where(.room-scope-xiangqi) .xiangqi-toolbar { gap: 2px; padding: 5px 4px; }
+  :where(.room-scope-xiangqi) .xiangqi-toolbar .icon-button {
     min-height: 46px;
     flex-direction: column;
     gap: 2px;
     padding: 3px 0;
     font-size: 11px;
   }
-  .xiangqi-toolbar .icon-button svg { width: 17px; height: 17px; }
+  :where(.room-scope-xiangqi) .xiangqi-toolbar .icon-button svg { width: 17px; height: 17px; }
 }
 @media (prefers-color-scheme: dark) {
-  .xiangqi-stage { background: radial-gradient(ellipse at 50% 24%, #203b31, #14251e 78%); }
-  .xiangqi-frame { border-color: #a88656; background: repeating-linear-gradient(3deg, #2b241900 0 9px, #0d0a0618 10px, #fff0cc0c 13px, #2b241900 19px), linear-gradient(147deg, #765b37, #604727 60%, #4a3722); box-shadow: inset 0 0 0 2px #fff0c526, 0 4px #2b2117, 0 8px 20px #000b; }
-  .xiangqi-coordinates { color: #e6c995; }
-  .xiangqi-lines { color: #d1ae76; }
-  .xiangqi-river { color: #f0c98c; }
-  .xiangqi-point { color: #d7b47c; }
-  .xiangqi-point:focus-visible { outline-color: #9de6bf; }
-  .xiangqi-point.recent::before { border-color: #e3b866; background: #f5c76636; }
-  .xiangqi-piece, .seat-marker.inscribed { --piece-ink: #182019; border-color: #c99c58; background: radial-gradient(circle at 35% 22%, #fff1c5, #d8b878 74%, #a47b40); }
-  .xiangqi-piece.red, .seat-marker.inscribed.red { --piece-ink: #a92331; }
-  .xiangqi-piece { box-shadow: inset 0 0 0 1px #fff0b67d, 0 1px #6b4826, 0 2px 3px #0009; }
-  .xiangqi-point.checked .xiangqi-piece { color: #ff7481; background: #6c302e; outline-color: #ff8b8b; }
-  .xiangqi-point.selected .xiangqi-piece, .xiangqi-target.capture { outline-color: #8de0b2; }
-  .xiangqi-target { background: #8ee2b2; }
-  .xiangqi-toolbar { border-top-color: #466154; }
-  .xiangqi-help dt span { background: #4d3c2c; color: #ff9b91; }
-  .xiangqi-record strong.red { color: #ff8b91; }
+  :where(.room-scope-xiangqi) .xiangqi-stage { background: radial-gradient(ellipse at 50% 24%, #203b31, #14251e 78%); }
+  :where(.room-scope-xiangqi) .xiangqi-frame { border-color: #a88656; background: repeating-linear-gradient(3deg, #2b241900 0 9px, #0d0a0618 10px, #fff0cc0c 13px, #2b241900 19px), linear-gradient(147deg, #765b37, #604727 60%, #4a3722); box-shadow: inset 0 0 0 2px #fff0c526, 0 4px #2b2117, 0 8px 20px #000b; }
+  :where(.room-scope-xiangqi) .xiangqi-coordinates { color: #e6c995; }
+  :where(.room-scope-xiangqi) .xiangqi-lines { color: #d1ae76; }
+  :where(.room-scope-xiangqi) .xiangqi-river { color: #f0c98c; }
+  :where(.room-scope-xiangqi) .xiangqi-point { color: #d7b47c; }
+  :where(.room-scope-xiangqi) .xiangqi-point:focus-visible { outline-color: #9de6bf; }
+  :where(.room-scope-xiangqi) .xiangqi-point.recent::before { border-color: #e3b866; background: #f5c76636; }
+  :where(.room-scope-xiangqi) .xiangqi-piece,
+:where(.room-scope-xiangqi) .seat-marker.inscribed { --piece-ink: #182019; border-color: #c99c58; background: radial-gradient(circle at 35% 22%, #fff1c5, #d8b878 74%, #a47b40); }
+  :where(.room-scope-xiangqi) .xiangqi-piece.red,
+:where(.room-scope-xiangqi) .seat-marker.inscribed.red { --piece-ink: #a92331; }
+  :where(.room-scope-xiangqi) .xiangqi-piece { box-shadow: inset 0 0 0 1px #fff0b67d, 0 1px #6b4826, 0 2px 3px #0009; }
+  :where(.room-scope-xiangqi) .xiangqi-point.checked .xiangqi-piece { color: #ff7481; background: #6c302e; outline-color: #ff8b8b; }
+  :where(.room-scope-xiangqi) .xiangqi-point.selected .xiangqi-piece,
+:where(.room-scope-xiangqi) .xiangqi-target.capture { outline-color: #8de0b2; }
+  :where(.room-scope-xiangqi) .xiangqi-target { background: #8ee2b2; }
+  :where(.room-scope-xiangqi) .xiangqi-toolbar { border-top-color: #466154; }
+  :where(.room-scope-xiangqi) .xiangqi-help dt span { background: #4d3c2c; color: #ff9b91; }
+  :where(.room-scope-xiangqi) .xiangqi-record strong.red { color: #ff8b91; }
 }

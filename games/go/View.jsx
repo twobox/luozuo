@@ -3,8 +3,8 @@ import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Undo2, Users, Volume2, Vo
 import { describeResult } from './result.js';
 import { canUndo, size } from './rules.js';
 import { useGameSound } from '../../src/useGameSound.js';
-import { BoardOfferActions } from '../../src/components/BoardOfferActions.jsx';
-import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
+import { BoardOfferActions } from './BoardOfferActions.jsx';
+import { MatchPlayers } from './MatchPlayers.jsx';
 import './go.css';
 
 const blank = Array(size * size).fill(null);

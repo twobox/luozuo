@@ -73,7 +73,8 @@ Compose 使用通用的 Node Docker 镜像作为运行环境，项目源码通�
 | `games/doudizhu/` | 斗地主规则、牌型、提示与牌桌界面 |
 | `bots/gomoku-local.js` | 五子棋机器人候选点和难度策略 |
 | `server/games.js` | 服务端游戏规则注册 |
-| `src/gameViews.js` | 前端游戏界面注册 |
+| `src/gameRooms.js` | 前端独立房间注册（按需加载） |
+| `src/room-template/` | 公共房间参考模板（仅复制参考，非运行时依赖） |
 | `server/rooms.js` | 通用房间、座位、对局生命周期、消息和语音信令 |
 
-为新游戏创建独立目录，在目录内实现规则和界面。规则模块声明座位，提供 `createState()`、`play(state, seat, action)` 和 `forfeit(state, seat)`。客户端提交操作，服务端校验并生成状态与结果。需要隐藏手牌等信息时，实现 `view(state, seat)`，为玩家和观战者生成各自能看到的状态。完成后在游戏目录列表中将游戏设为开放，并在前后端注册实现。
+为新游戏创建独立目录，按需复制 `src/room-template/` 中的房间实现，在目录内独立维护 `Room.jsx`、`room.css`、`View.jsx`、游戏专属样式和规则。规则模块声明座位，提供 `createState()`、`play(state, seat, action)` 和 `forfeit(state, seat)`。客户端提交操作，服务端校验并生成状态与结果。需要隐藏手牌等信息时，实现 `view(state, seat)`，为玩家和观战者生成各自能看到的状态。完成后在游戏目录列表中将游戏设为开放，并在前后端注册实现。
