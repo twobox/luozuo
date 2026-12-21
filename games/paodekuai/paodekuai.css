@@ -863,6 +863,8 @@ button.pdk-card {
 
 .pdk-sound-level input {
   width: 100%;
+  min-height: 32px;
+  margin: 0;
   accent-color: var(--pine);
 }
 
@@ -878,6 +880,7 @@ button.pdk-card {
 
 @container (max-width: 570px) {
   .pdk-toolbar {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr;
     gap: 6px;
@@ -975,8 +978,13 @@ button.pdk-card {
     justify-content: flex-end;
   }
 
+  .pdk-sound-control {
+    position: static;
+  }
+
   .pdk-sound-popover {
-    right: -4px;
+    right: 10px;
+    top: calc(100% + 4px);
     width: min(232px, calc(100vw - 24px));
   }
 }

@@ -788,7 +788,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   }
 }
 
-/* 5-level volume popover control */
+/* Volume popover control */
 .vol-control {
   position: relative;
   display: inline-flex;
@@ -821,7 +821,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   background: var(--white);
   box-shadow: 0 10px 26px rgba(16, 36, 28, 0.22);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 4px;
 }
 .vol-popover-head {
   display: flex;
@@ -835,6 +836,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .vol-slider {
   width: 100%;
+  min-height: 32px;
   margin: 0;
   accent-color: var(--pine);
   cursor: pointer;

@@ -31,6 +31,9 @@ export function useGameSound({
   const [level, setLevelState] = useState(gameAudioLevel);
   const enabled = level > 0;
   const previous = useRef(null);
+  const previewTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(previewTimer.current), []);
 
   useEffect(() => {
     const before = previous.current;
@@ -65,7 +68,12 @@ export function useGameSound({
     setGameAudioLevel(nextLevel);
     const updated = gameAudioLevel();
     setLevelState(updated);
-    if (updated > 0) void unlockGameAudio().then(() => playGameNotes(previewNotes));
+    clearTimeout(previewTimer.current);
+    if (updated > 0) {
+      // Unlock during the gesture, but preview only once after the slider settles.
+      void unlockGameAudio();
+      previewTimer.current = setTimeout(() => playGameNotes(previewNotes), 150);
+    }
   }
 
   function toggle() {

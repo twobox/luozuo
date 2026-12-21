@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Music, Volume2, VolumeX } from 'lucide-react';
-
-const LEVEL_LABELS = ['静音', '1 档', '2 档', '3 档', '4 档'];
+import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../gameAudio.js';
 
 function SoundLevel({ icon: Icon, label, level, onChange }) {
   return (
     <label className="pdk-sound-level">
-      <span><Icon size={15} aria-hidden="true" />{label}<small>{LEVEL_LABELS[level] ?? ''}</small></span>
+      <span><Icon size={15} aria-hidden="true" />{label}<small>{gameVolumeLabel(level)}</small></span>
       <input
         type="range"
         min="0"
-        max="4"
+        max="100"
         step="1"
-        value={level}
+        value={gameVolumePercent(level)}
         aria-label={label}
-        onChange={event => onChange(Number(event.target.value))}
+        aria-valuetext={gameVolumeLabel(level)}
+        onChange={event => onChange(gameVolumeLevelFromPercent(event.target.value))}
       />
     </label>
   );

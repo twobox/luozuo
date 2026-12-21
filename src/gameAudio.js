@@ -14,7 +14,20 @@ const audioCache = new Map();
 function clampLevel(value, fallback) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
-  return Math.max(0, Math.min(4, Math.round(n)));
+  // Keep the existing 0–4 storage scale, but allow one-percent increments.
+  return Math.round(Math.max(0, Math.min(4, n)) * 25) / 25;
+}
+
+export function gameVolumePercent(level) {
+  return Math.round(level * 25);
+}
+
+export function gameVolumeLevelFromPercent(percent) {
+  return clampLevel(Number(percent) / 25, 0);
+}
+
+export function gameVolumeLabel(level) {
+  return level <= 0 ? '静音' : `${gameVolumePercent(level)}%`;
 }
 
 function initialLevel(levelKey, legacyKey, defaultOnLevel) {
@@ -162,7 +175,7 @@ export function speakGameText(text) {
     utterance.lang = 'zh-CN';
     utterance.rate = 1.15;
     utterance.pitch = 1.0;
-    utterance.volume = 0.95;
+    utterance.volume = 0.95 * (soundLevel / 4);
     const voices = synth.getVoices?.() ?? [];
     const zhVoice = voices.find(voice => /^zh(-CN|_CN)?/i.test(voice.lang))
       ?? voices.find(voice => /^zh/i.test(voice.lang));
