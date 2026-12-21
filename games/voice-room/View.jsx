@@ -1,5 +1,5 @@
 import { Mic, MicOff, Users, Volume2 } from 'lucide-react';
-import { Avatar } from './Common.jsx';
+import { Avatar } from './RoomUI.jsx';
 
 export function VoiceRoomView({ room, connected, voice }) {
   const members = room.members.filter(member => member.online && !member.bot);

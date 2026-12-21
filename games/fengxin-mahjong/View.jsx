@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, Flag, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useGameSound } from '../../src/useGameSound.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
-import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { VolumeControl } from './VolumeControl.jsx';
 import { playCardSelectSound, playGameSfx, playGameVoice } from '../../src/gameAudio.js';
 import { playerLabel } from '../../src/playerLabel.js';
 import { kindLabel, kindShort, tileKind } from './tiles.js';

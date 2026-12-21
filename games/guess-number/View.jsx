@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Clock3, Flag, Hash, Play, RotateCcw, Trophy, Users } from 'lucide-react';
-import { MatchPlayers } from '../../src/components/MatchPlayers.jsx';
+import { MatchPlayers } from './MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
 import { roomPlayerLabel, roomSeatLabel } from '../../src/playerLabel.js';
-import '../number-games.css';
+import './number-games.css';
 
 const resultDetails = {
   correct: '猜中了目标数字',

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Music, Volume1, Volume2, VolumeX } from 'lucide-react';
-import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../gameAudio.js';
+import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../../src/gameAudio.js';
 
 export function VolumeControl({ kind = 'sound', level = 4, onChange }) {
   const [open, setOpen] = useState(false);

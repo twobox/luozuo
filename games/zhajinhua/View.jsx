@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   CircleHelp, Clock3, Coins, Eye, Flame, Play, RotateCcw, Spade, Swords, Trophy, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { Avatar, Dialog } from '../../src/components/Common.jsx';
-import { VolumeControl } from '../../src/components/VolumeControl.jsx';
+import { Avatar } from './RoomUI.jsx';
+import { Dialog } from '../../src/components/Common.jsx';
+import { VolumeControl } from './VolumeControl.jsx';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';

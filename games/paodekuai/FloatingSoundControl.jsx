@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Music, Volume2, VolumeX } from 'lucide-react';
-import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../gameAudio.js';
+import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../../src/gameAudio.js';
 
 function SoundLevel({ icon: Icon, label, level, onChange }) {
   return (

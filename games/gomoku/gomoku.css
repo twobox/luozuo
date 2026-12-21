@@ -1,15 +1,15 @@
-.gomoku-board-stage { display: grid; place-items: center; position: relative; padding: 17px; background: radial-gradient(#e8ebdc, #dce3d6); }
-.gomoku-board-frame {
+:where(.room-scope-gomoku) .gomoku-board-stage { display: grid; place-items: center; position: relative; padding: 17px; background: radial-gradient(#e8ebdc, #dce3d6); }
+:where(.room-scope-gomoku) .gomoku-board-frame {
   width: min(100%, max(400px, min(560px, calc(100svh - 270px)))); aspect-ratio: 1; padding: 1.65%; border-radius: 10px;
   background: repeating-linear-gradient(2deg, transparent 0 7px, #77502715 8px, #ffedcc31 11px, transparent 15px), linear-gradient(145deg, #f2d498, #daad75 70%, #c58b50);
   box-shadow: inset 0 0 0 1px #8e693c5c, inset 0 -2px 0 #9569417a, 0 4px 0 #916b46, 0 9px 19px #3b2c2649;
 }
-.gomoku-board-intersections {
+:where(.room-scope-gomoku) .gomoku-board-intersections {
   position: relative;
   width: 100%;
   height: 100%;
 }
-.gomoku-board-intersections::before {
+:where(.room-scope-gomoku) .gomoku-board-intersections::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -22,34 +22,34 @@
   border-right: 1px solid #64452bbb;
   border-bottom: 1px solid #64452bbb;
 }
-.gomoku-intersection {
+:where(.room-scope-gomoku) .gomoku-intersection {
   position: absolute; left: calc(var(--column) * 100% / 14); top: calc(var(--row) * 100% / 14);
   display: grid; place-items: center; width: calc(100% / 14); height: calc(100% / 14); min-width: 0; min-height: 0;
   transform: translate(-50%, -50%); border: 0; background: none; padding: 0;
   appearance: none; -webkit-appearance: none;
   border-radius: 2px; color: #654328; cursor: crosshair; touch-action: manipulation;
 }
-.gomoku-intersection[aria-disabled="true"] { cursor: default; }
-.gomoku-intersection:focus-visible { z-index: 2; outline-offset: -1px; outline: 2px solid #27553d; }
-.gomoku-board-star { position: absolute; z-index: 1; width: 18%; aspect-ratio: 1; border-radius: 50%; background: currentColor; pointer-events: none; }
-.gomoku-board-stone { position: absolute; z-index: 2; width: 83%; pointer-events: none; }
-.gomoku-board-stone.last-move::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; border: 1px solid #df976a; }
-.gomoku-board-stone.white.last-move::after { border-color: #9b522d; }
-.gomoku-board-stone.winning { outline: 2px solid #38624b; outline-offset: -2px; }
-.gomoku-board-stone.black.winning { outline-color: #8bb89b; }
-.gomoku-board-stone.gomoku-ghost { opacity: 0; }
-.gomoku-intersection:focus-visible .gomoku-ghost { opacity: .45; }
-@media (hover: hover) { .gomoku-intersection:hover .gomoku-ghost { opacity: .47; } }
-.gomoku-board-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 14px; min-height: 41px; color: #536359; font-size: 12px; }
-.gomoku-board-footer .text-button { font-size: 12px; }
-.gomoku-board-footer-actions { display: flex; align-items: center; gap: 4px; }
-.gomoku-board-footer-actions .icon-button { padding-inline: 7px; white-space: nowrap; }
+:where(.room-scope-gomoku) .gomoku-intersection[aria-disabled="true"] { cursor: default; }
+:where(.room-scope-gomoku) .gomoku-intersection:focus-visible { z-index: 2; outline-offset: -1px; outline: 2px solid #27553d; }
+:where(.room-scope-gomoku) .gomoku-board-star { position: absolute; z-index: 1; width: 18%; aspect-ratio: 1; border-radius: 50%; background: currentColor; pointer-events: none; }
+:where(.room-scope-gomoku) .gomoku-board-stone { position: absolute; z-index: 2; width: 83%; pointer-events: none; }
+:where(.room-scope-gomoku) .gomoku-board-stone.last-move::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; border: 1px solid #df976a; }
+:where(.room-scope-gomoku) .gomoku-board-stone.white.last-move::after { border-color: #9b522d; }
+:where(.room-scope-gomoku) .gomoku-board-stone.winning { outline: 2px solid #38624b; outline-offset: -2px; }
+:where(.room-scope-gomoku) .gomoku-board-stone.black.winning { outline-color: #8bb89b; }
+:where(.room-scope-gomoku) .gomoku-board-stone.gomoku-ghost { opacity: 0; }
+:where(.room-scope-gomoku) .gomoku-intersection:focus-visible .gomoku-ghost { opacity: .45; }
+@media (hover: hover) { :where(.room-scope-gomoku) .gomoku-intersection:hover .gomoku-ghost { opacity: .47; } }
+:where(.room-scope-gomoku) .gomoku-board-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 14px; min-height: 41px; color: #536359; font-size: 12px; }
+:where(.room-scope-gomoku) .gomoku-board-footer .text-button { font-size: 12px; }
+:where(.room-scope-gomoku) .gomoku-board-footer-actions { display: flex; align-items: center; gap: 4px; }
+:where(.room-scope-gomoku) .gomoku-board-footer-actions .icon-button { padding-inline: 7px; white-space: nowrap; }
 @media (max-width: 740px) {
-  .gomoku-board-stage { padding: 9px 6px 12px; }
-  .gomoku-board-frame { border-radius: 6px; }
-  .gomoku-board-footer { padding: 0 8px; gap: 7px; }
-  .gomoku-board-footer-actions .icon-button { min-height: 44px; }
+  :where(.room-scope-gomoku) .gomoku-board-stage { padding: 9px 6px 12px; }
+  :where(.room-scope-gomoku) .gomoku-board-frame { border-radius: 6px; }
+  :where(.room-scope-gomoku) .gomoku-board-footer { padding: 0 8px; gap: 7px; }
+  :where(.room-scope-gomoku) .gomoku-board-footer-actions .icon-button { min-height: 44px; }
 }
 @media (max-width: 340px) {
-  .gomoku-board-rule { font-size: 11px; }
+  :where(.room-scope-gomoku) .gomoku-board-rule { font-size: 11px; }
 }

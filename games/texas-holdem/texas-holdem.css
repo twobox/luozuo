@@ -1,10 +1,10 @@
-.th-panel {
+:where(.room-scope-texas-holdem) .th-panel {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
-.th-toolbar {
+:where(.room-scope-texas-holdem) .th-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -12,15 +12,15 @@
   gap: 0.5rem;
 }
 
-.th-toolbar-left,
-.th-toolbar-right {
+:where(.room-scope-texas-holdem) .th-toolbar-left,
+:where(.room-scope-texas-holdem) .th-toolbar-right {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   flex-wrap: wrap;
 }
 
-.th-chip {
+:where(.room-scope-texas-holdem) .th-chip {
   font-size: 0.78rem;
   padding: 0.22rem 0.58rem;
   border-radius: 999px;
@@ -29,12 +29,12 @@
   font-weight: 600;
 }
 
-.th-chip.phase {
+:where(.room-scope-texas-holdem) .th-chip.phase {
   background: rgba(217, 119, 6, 0.16);
   color: #b45309;
 }
 
-.th-clock {
+:where(.room-scope-texas-holdem) .th-clock {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -46,16 +46,16 @@
   font-size: 0.84rem;
 }
 
-.th-clock.urgent {
+:where(.room-scope-texas-holdem) .th-clock.urgent {
   background: rgba(220, 38, 38, 0.16);
   color: #dc2626;
 }
 
-.th-audio-btn.muted {
+:where(.room-scope-texas-holdem) .th-audio-btn.muted {
   opacity: 0.45;
 }
 
-.th-table {
+:where(.room-scope-texas-holdem) .th-table {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -68,13 +68,13 @@
   color: #f4f7f5;
 }
 
-.th-opponents {
+:where(.room-scope-texas-holdem) .th-opponents {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.55rem;
 }
 
-.th-seat {
+:where(.room-scope-texas-holdem) .th-seat {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -85,31 +85,31 @@
   transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
 }
 
-.th-seat.is-turn {
+:where(.room-scope-texas-holdem) .th-seat.is-turn {
   border-color: #fbbf24;
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
 }
 
-.th-seat.is-winner {
+:where(.room-scope-texas-holdem) .th-seat.is-winner {
   border-color: #34d399;
   box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.4);
   background: rgba(16, 185, 129, 0.18);
 }
 
-.th-seat.is-folded {
+:where(.room-scope-texas-holdem) .th-seat.is-folded {
   opacity: 0.55;
 }
 
-.th-seat-self {
+:where(.room-scope-texas-holdem) .th-seat-self {
   max-width: 340px;
   margin: 0 auto;
   width: 100%;
   background: rgba(0, 0, 0, 0.32);
 }
 
-.th-seat-top,
-.th-seat-meta,
-.th-seat-foot {
+:where(.room-scope-texas-holdem) .th-seat-top,
+:where(.room-scope-texas-holdem) .th-seat-meta,
+:where(.room-scope-texas-holdem) .th-seat-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -117,7 +117,7 @@
   flex-wrap: wrap;
 }
 
-.th-name {
+:where(.room-scope-texas-holdem) .th-name {
   font-size: 0.88rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -125,23 +125,23 @@
   max-width: 120px;
 }
 
-.th-badges {
+:where(.room-scope-texas-holdem) .th-badges {
   display: flex;
   gap: 0.22rem;
 }
 
-.th-pill {
+:where(.room-scope-texas-holdem) .th-pill {
   font-size: 0.68rem;
   font-weight: 800;
   padding: 0.06rem 0.36rem;
   border-radius: 6px;
 }
 
-.th-pill.dealer { background: #facc15; color: #1c1917; }
-.th-pill.blind { background: #38bdf8; color: #082f49; }
-.th-pill.ready { background: #10b981; color: #052e16; }
+:where(.room-scope-texas-holdem) .th-pill.dealer { background: #facc15; color: #1c1917; }
+:where(.room-scope-texas-holdem) .th-pill.blind { background: #38bdf8; color: #082f49; }
+:where(.room-scope-texas-holdem) .th-pill.ready { background: #10b981; color: #052e16; }
 
-.th-stack {
+:where(.room-scope-texas-holdem) .th-stack {
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
@@ -150,22 +150,22 @@
   color: #fde68a;
 }
 
-.th-total {
+:where(.room-scope-texas-holdem) .th-total {
   font-size: 0.74rem;
   opacity: 0.9;
 }
 
-.th-total.pos { color: #86efac; }
-.th-total.neg { color: #fca5a5; }
+:where(.room-scope-texas-holdem) .th-total.pos { color: #86efac; }
+:where(.room-scope-texas-holdem) .th-total.neg { color: #fca5a5; }
 
-.th-seat-cards {
+:where(.room-scope-texas-holdem) .th-seat-cards {
   display: flex;
   justify-content: center;
   gap: 0.35rem;
   padding: 0.15rem 0;
 }
 
-.th-bet-chip {
+:where(.room-scope-texas-holdem) .th-bet-chip {
   font-size: 0.74rem;
   padding: 0.08rem 0.42rem;
   border-radius: 999px;
@@ -174,7 +174,7 @@
   font-weight: 700;
 }
 
-.th-move-tag {
+:where(.room-scope-texas-holdem) .th-move-tag {
   font-size: 0.72rem;
   padding: 0.08rem 0.42rem;
   border-radius: 6px;
@@ -182,11 +182,12 @@
   font-weight: 700;
 }
 
-.th-move-tag.allin { background: #dc2626; color: #fff; }
-.th-move-tag.raise, .th-move-tag.bet { background: #d97706; color: #fff; }
-.th-move-tag.fold { background: rgba(148, 163, 184, 0.28); }
+:where(.room-scope-texas-holdem) .th-move-tag.allin { background: #dc2626; color: #fff; }
+:where(.room-scope-texas-holdem) .th-move-tag.raise,
+:where(.room-scope-texas-holdem) .th-move-tag.bet { background: #d97706; color: #fff; }
+:where(.room-scope-texas-holdem) .th-move-tag.fold { background: rgba(148, 163, 184, 0.28); }
 
-.th-hand-tag {
+:where(.room-scope-texas-holdem) .th-hand-tag {
   font-size: 0.74rem;
   padding: 0.08rem 0.45rem;
   border-radius: 6px;
@@ -195,7 +196,7 @@
   font-weight: 800;
 }
 
-.th-center {
+:where(.room-scope-texas-holdem) .th-center {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -204,7 +205,7 @@
   min-height: 175px;
 }
 
-.th-pot-pill {
+:where(.room-scope-texas-holdem) .th-pot-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -216,31 +217,31 @@
   font-size: 0.92rem;
 }
 
-.th-pot-pill b {
+:where(.room-scope-texas-holdem) .th-pot-pill b {
   font-size: 1.05rem;
   color: #fef08a;
 }
 
-.th-pot-pill small {
+:where(.room-scope-texas-holdem) .th-pot-pill small {
   margin-left: 0.3rem;
   opacity: 0.85;
   font-size: 0.78rem;
 }
 
-.th-board {
+:where(.room-scope-texas-holdem) .th-board {
   display: flex;
   justify-content: center;
   gap: 0.45rem;
   flex-wrap: wrap;
 }
 
-.th-turn-hint {
+:where(.room-scope-texas-holdem) .th-turn-hint {
   margin: 0;
   font-size: 0.84rem;
   color: #bae6fd;
 }
 
-.th-lobby-box {
+:where(.room-scope-texas-holdem) .th-lobby-box {
   text-align: center;
   padding: 1.25rem 1.5rem;
   border-radius: 16px;
@@ -252,12 +253,12 @@
   gap: 0.55rem;
 }
 
-.th-lobby-box h3 { margin: 0; font-size: 1.25rem; color: #fef08a; }
-.th-lobby-box p { margin: 0; font-size: 0.88rem; opacity: 0.9; }
-.th-ready-tip { color: #86efac; font-weight: 600; }
+:where(.room-scope-texas-holdem) .th-lobby-box h3 { margin: 0; font-size: 1.25rem; color: #fef08a; }
+:where(.room-scope-texas-holdem) .th-lobby-box p { margin: 0; font-size: 0.88rem; opacity: 0.9; }
+:where(.room-scope-texas-holdem) .th-ready-tip { color: #86efac; font-weight: 600; }
 
 /* 扑克牌样式 */
-.th-card {
+:where(.room-scope-texas-holdem) .th-card {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -272,20 +273,20 @@
   user-select: none;
 }
 
-.th-card-sm {
+:where(.room-scope-texas-holdem) .th-card-sm {
   width: 38px;
   height: 54px;
   border-radius: 6px;
 }
 
-.th-card.th-red { color: #c81e1e; }
+:where(.room-scope-texas-holdem) .th-card.th-red { color: #c81e1e; }
 
-.th-card-hi {
+:where(.room-scope-texas-holdem) .th-card-hi {
   box-shadow: 0 0 0 2px #facc15, 0 0 12px rgba(250, 204, 21, 0.65);
   transform: translateY(-3px);
 }
 
-.th-card-corner {
+:where(.room-scope-texas-holdem) .th-card-corner {
   position: absolute;
   top: 4px;
   left: 5px;
@@ -295,28 +296,28 @@
   line-height: 1;
 }
 
-.th-card-corner strong { font-size: 0.95rem; font-weight: 800; }
-.th-card-corner span { font-size: 0.8rem; }
-.th-card-center { font-size: 1.45rem; opacity: 0.85; margin-top: 10px; }
+:where(.room-scope-texas-holdem) .th-card-corner strong { font-size: 0.95rem; font-weight: 800; }
+:where(.room-scope-texas-holdem) .th-card-corner span { font-size: 0.8rem; }
+:where(.room-scope-texas-holdem) .th-card-center { font-size: 1.45rem; opacity: 0.85; margin-top: 10px; }
 
-.th-card-sm .th-card-corner { top: 3px; left: 3px; }
-.th-card-sm .th-card-corner strong { font-size: 0.75rem; }
-.th-card-sm .th-card-corner span { font-size: 0.65rem; }
-.th-card-sm .th-card-center { font-size: 1rem; margin-top: 8px; }
+:where(.room-scope-texas-holdem) .th-card-sm .th-card-corner { top: 3px; left: 3px; }
+:where(.room-scope-texas-holdem) .th-card-sm .th-card-corner strong { font-size: 0.75rem; }
+:where(.room-scope-texas-holdem) .th-card-sm .th-card-corner span { font-size: 0.65rem; }
+:where(.room-scope-texas-holdem) .th-card-sm .th-card-center { font-size: 1rem; margin-top: 8px; }
 
-.th-card-back {
+:where(.room-scope-texas-holdem) .th-card-back {
   background: repeating-linear-gradient(45deg, #8b6343 0 2px, transparent 2px 5px), #6c4630;
   border-color: #c8ab80;
   box-shadow: inset 0 0 0 2px #a9825f, 0 3px 8px rgba(0, 0, 0, 0.28);
 }
 
-.th-self-area {
+:where(.room-scope-texas-holdem) .th-self-area {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
-.th-controls {
+:where(.room-scope-texas-holdem) .th-controls {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -326,14 +327,14 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.th-controls-row {
+:where(.room-scope-texas-holdem) .th-controls-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.45rem;
 }
 
-.th-slider-row {
+:where(.room-scope-texas-holdem) .th-slider-row {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -341,19 +342,19 @@
   flex-wrap: wrap;
 }
 
-.th-slider-row input[type='range'] {
+:where(.room-scope-texas-holdem) .th-slider-row input[type='range'] {
   width: min(240px, 60vw);
   accent-color: #f59e0b;
 }
 
-.th-btn-fold { background: #475569 !important; color: #fff !important; }
-.th-btn-check { background: #0f766e !important; color: #fff !important; font-weight: 700; }
-.th-btn-call { background: #2563eb !important; color: #fff !important; font-weight: 700; }
-.th-btn-raise { background: #d97706 !important; color: #fff !important; font-weight: 700; }
-.th-btn-allin { background: linear-gradient(135deg, #ef4444, #b91c1c) !important; color: #fff !important; font-weight: 800; }
+:where(.room-scope-texas-holdem) .th-btn-fold { background: #475569 !important; color: #fff !important; }
+:where(.room-scope-texas-holdem) .th-btn-check { background: #0f766e !important; color: #fff !important; font-weight: 700; }
+:where(.room-scope-texas-holdem) .th-btn-call { background: #2563eb !important; color: #fff !important; font-weight: 700; }
+:where(.room-scope-texas-holdem) .th-btn-raise { background: #d97706 !important; color: #fff !important; font-weight: 700; }
+:where(.room-scope-texas-holdem) .th-btn-allin { background: linear-gradient(135deg, #ef4444, #b91c1c) !important; color: #fff !important; font-weight: 800; }
 
 /* 结算面板 */
-.th-settlement {
+:where(.room-scope-texas-holdem) .th-settlement {
   padding: 0.95rem;
   border-radius: 14px;
   background: rgba(15, 23, 42, 0.92);
@@ -363,7 +364,7 @@
   gap: 0.7rem;
 }
 
-.th-settlement-head h3 {
+:where(.room-scope-texas-holdem) .th-settlement-head h3 {
   margin: 0;
   display: flex;
   align-items: center;
@@ -374,13 +375,13 @@
   color: #fde68a;
 }
 
-.th-score-grid {
+:where(.room-scope-texas-holdem) .th-score-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
   gap: 0.5rem;
 }
 
-.th-score-item {
+:where(.room-scope-texas-holdem) .th-score-item {
   padding: 0.55rem;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.06);
@@ -391,21 +392,21 @@
   font-size: 0.82rem;
 }
 
-.th-score-item.win {
+:where(.room-scope-texas-holdem) .th-score-item.win {
   background: rgba(16, 185, 129, 0.16);
   border: 1px solid rgba(52, 211, 153, 0.45);
 }
 
-.th-score-item .pos { color: #86efac; font-weight: 800; }
-.th-score-item .neg { color: #fca5a5; font-weight: 800; }
+:where(.room-scope-texas-holdem) .th-score-item .pos { color: #86efac; font-weight: 800; }
+:where(.room-scope-texas-holdem) .th-score-item .neg { color: #fca5a5; font-weight: 800; }
 
-.th-settlement-actions {
+:where(.room-scope-texas-holdem) .th-settlement-actions {
   display: flex;
   justify-content: center;
 }
 
 @media (max-width: 640px) {
-  .th-table { padding: 0.65rem; min-height: 460px; }
-  .th-card { width: 46px; height: 64px; }
-  .th-card-center { font-size: 1.15rem; }
+  :where(.room-scope-texas-holdem) .th-table { padding: 0.65rem; min-height: 460px; }
+  :where(.room-scope-texas-holdem) .th-card { width: 46px; height: 64px; }
+  :where(.room-scope-texas-holdem) .th-card-center { font-size: 1.15rem; }
 }

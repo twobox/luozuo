@@ -1,0 +1,20 @@
+import { lazy } from 'react';
+
+// Register game rooms here. Each import loads exactly that game's UI and scoped styles.
+export const gameRooms = new Map([
+  ['gomoku', lazy(() => import('../games/gomoku/Room.jsx').then(module => ({ default: module.Room })))],
+  ['go', lazy(() => import('../games/go/Room.jsx').then(module => ({ default: module.Room })))],
+  ['doudizhu', lazy(() => import('../games/doudizhu/Room.jsx').then(module => ({ default: module.Room })))],
+  ['xiangqi', lazy(() => import('../games/xiangqi/Room.jsx').then(module => ({ default: module.Room })))],
+  ['minesweeper', lazy(() => import('../games/minesweeper/Room.jsx').then(module => ({ default: module.Room })))],
+  ['guess-number', lazy(() => import('../games/guess-number/Room.jsx').then(module => ({ default: module.Room })))],
+  ['zhajinhua', lazy(() => import('../games/zhajinhua/Room.jsx').then(module => ({ default: module.Room })))],
+  ['niuniu', lazy(() => import('../games/niuniu/Room.jsx').then(module => ({ default: module.Room })))],
+  ['paodekuai', lazy(() => import('../games/paodekuai/Room.jsx').then(module => ({ default: module.Room })))],
+  ['checkers', lazy(() => import('../games/checkers/Room.jsx').then(module => ({ default: module.Room })))],
+  ['fengxin-mahjong', lazy(() => import('../games/fengxin-mahjong/Room.jsx').then(module => ({ default: module.Room })))],
+  ['texas-holdem', lazy(() => import('../games/texas-holdem/Room.jsx').then(module => ({ default: module.Room })))],
+  ['voice-room', lazy(() => import('../games/voice-room/Room.jsx').then(module => ({ default: module.Room })))],
+]);
+
+export const PlaceholderRoom = lazy(() => import('../games/placeholder/Room.jsx').then(module => ({ default: module.Room })));
