@@ -35,6 +35,7 @@ function leadScore(item, hand, difficulty, opponentMin) {
   const { cards, combo } = item;
   const left = hand.filter(card => !cards.includes(card));
   let score = cards.length * 22 - combo.high * 1.4;
+  score -= cards.reduce((sum, card) => sum + rankRisk(card), 0) * 0.8;
   score -= wildCount(cards) * 12;
   score -= leftoverCost(left) * 0.65;
   if (combo.kind === 'straight') score += 14;
@@ -48,11 +49,14 @@ function leadScore(item, hand, difficulty, opponentMin) {
 
 function followScore(item, hand, difficulty, opponentMin) {
   const { cards, combo } = item;
-  let score = combo.high * 3 + wildCount(cards) * 10;
-  score += cards.length * (opponentMin <= 2 ? -4 : 1);
-  if (combo.kind === 'bomb') score += opponentMin <= 2 || hand.length <= 5 ? -12 : 36;
-  if (difficulty === 'easy') score = combo.high * 2 + wildCount(cards) * 4 + Math.random() * 18;
-  if (difficulty === 'hard' && opponentMin <= 2) score -= cards.length * 7;
+  let score = 100 - combo.high * 4;
+  score -= wildCount(cards) * 12;
+  score -= cards.reduce((sum, card) => sum + rankRisk(card), 0) * 0.45;
+  score += cards.length * (opponentMin <= 2 ? 6 : 1);
+  if (combo.kind === 'bomb') score -= opponentMin <= 2 || hand.length <= 5 ? 24 : 80;
+  if (combo.kind === 'straight' || combo.kind === 'consecutivePairs') score += 4;
+  if (difficulty === 'easy') score = 80 - combo.high * 2 + Math.random() * 16;
+  if (difficulty === 'hard' && opponentMin <= 2) score += cards.length * 10;
   return score;
 }
 

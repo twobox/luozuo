@@ -114,3 +114,18 @@ test('跑得快机器人动作经过规则校验并能完成整局且零和计�
     assert.equal(sum, 0);
   }
 });
+
+test('V2 机器人跟牌优先使用更小的合法牌，保留 2 和炸弹', () => {
+  const target = interpretations([card(3)])[0];
+  const viewState = {
+    id: 'v2-bot-follow',
+    version: 4,
+    phase: 'play',
+    hand: [card(4), card(15)],
+    trick: { seat: 'seat1', cards: [card(3)], combo: target },
+    counts: { seat1: 3, seat2: 2, seat3: 4 },
+  };
+  const action = choosePaodekuaiV2BotAction({ seat: 'seat2', view: viewState, difficulty: 'standard' });
+  assert.equal(action.type, 'play');
+  assert.deepEqual(action.cards, [card(4)]);
+});

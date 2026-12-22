@@ -1189,3 +1189,32 @@
     min-height: 44px;
   }
 }
+
+:where(.room-scope-paodekuai-v2) .pdk-draw-banner {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+:where(.room-scope-paodekuai-v2) .pdk-phase-progress {
+  flex-basis: 100%;
+  color: var(--pdk-muted);
+  font-size: 11px;
+}
+
+:where(.room-scope-paodekuai-v2) .pdk-rematch-hint {
+  margin: 2px 0 0;
+  color: var(--pdk-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  :where(.room-scope-paodekuai-v2) .pdk-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 8;
+    margin-inline: -4px;
+    padding: 10px 4px max(10px, env(safe-area-inset-bottom));
+    background: linear-gradient(#103d31e8, #103d31f7);
+    backdrop-filter: blur(10px);
+  }
+}

@@ -234,6 +234,8 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
   const [selection, setSelection] = useState({ turnId: null, cards: [] });
   const [pickedComboKey, setPickedComboKey] = useState(null);
   const [hint, setHint] = useState({ turnId: null, index: -1 });
+  const [recentHistory, setRecentHistory] = useState([]);
+  const historyRef = useRef({ id: null, key: null });
 
   const memberFor = id => room.members.find(member => member.id === id);
   const seats = room.seats.map((seat, index) => ({
@@ -383,9 +385,31 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
   const base = state?.base ?? room.settings?.base ?? 1;
   const multiplier = result?.multiplier ?? 2 ** (state?.bombs ?? 0);
   const canPass = enabled && (Boolean(target) || suggestions.length === 0);
-  const recentHistory = (state?.history ?? [])
-    .filter(item => item.type === 'play' || item.type === 'pass')
-    .slice(-4);
+
+  useEffect(() => {
+    if (!state?.id) {
+      if (historyRef.current.id !== null) {
+        historyRef.current = { id: null, key: null };
+        setRecentHistory([]);
+      }
+      return;
+    }
+    if (historyRef.current.id !== state.id) {
+      historyRef.current = { id: state.id, key: null };
+      setRecentHistory([]);
+    }
+    const key = `${state.id}:${state.version}`;
+    if (historyRef.current.key === key) return;
+    historyRef.current.key = key;
+    const action = state.lastAction;
+    if (action?.type !== 'play' && action?.type !== 'pass') return;
+    setRecentHistory(previous => [...previous, {
+      key,
+      seat: action.seat,
+      type: action.type,
+      combo: action.combo,
+    }].slice(-4));
+  }, [state?.id, state?.version, state?.lastAction]);
 
   return (
     <section className="play-panel pdk-panel" aria-label="跑得快 V2 牌桌">
@@ -483,9 +507,10 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
 
           {active && drawing && (
             <div className="pdk-draw-stage">
-              <div className="pdk-lead-banner">
+              <div className="pdk-lead-banner pdk-draw-banner">
                 <Crown size={18} className="pdk-crown" aria-hidden="true" />
                 <span>首轮抽牌定庄 · 每人抽 1 张亮牌，点数最大者坐庄</span>
+                <small className="pdk-phase-progress">{Object.keys(state.draws ?? {}).length}/{state.players.length} 已亮牌</small>
               </div>
               <div className="pdk-draw-pool" role="group" aria-label="抽牌定庄牌堆">
                 {(state.drawPool ?? []).map((card, index) => {
@@ -562,7 +587,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
                 {match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} phase="play" hasTrick={Boolean(target)} />}
               </div>
               {recentHistory.length > 0 && (
-                <ol className="pdk-history-strip" aria-label="最近出牌">
+                <ol className="pdk-history-strip" aria-label="最近出牌" aria-live="polite">
                   {recentHistory.map((item, index) => (
                     <li key={`${item.at}-${index}`}>
                       <strong>{nameBySeat(item.seat)}</strong>
@@ -628,6 +653,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
                   <RotateCcw size={16} /> 再来一局
                 </button>
               )}
+              {!host && <p className="pdk-rematch-hint">等待房主开始下一局</p>}
             </div>
           )}
         </div>
