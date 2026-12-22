@@ -505,7 +505,7 @@
   width: min(100%, 290px);
 }
 .room-scope-paodekuai-v2 .pdk-draw-slot { flex: 0 0 calc((100% - (var(--pool-columns) - 1) * 4px) / var(--pool-columns)); }
-.room-scope-paodekuai-v2 .pdk-footer { width: min(100%, 720px); gap: 5px; }
+.room-scope-paodekuai-v2 .pdk-footer { width: min(100%, 720px); grid-template-columns: minmax(0,1fr); gap: 5px; }
 .room-scope-paodekuai-v2 .pdk-footer .pdk-meta-row { width: 100%; }
 .room-scope-paodekuai-v2 .pdk-self-avatar-tool {
   display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0;
@@ -578,4 +578,16 @@
   .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-seat[data-place="left-middle"],
   .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-seat[data-place="right-middle"] { align-self: start; }
   .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-board[data-opponents="2"] { grid-template-rows: minmax(94px,.9fr) minmax(0,1.1fr); }
+}
+
+@media (orientation: portrait) and (max-height: 640px) {
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-seat { grid-template-rows: auto 13px auto; gap: 1px; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-seat-status { height: 13px; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-center-area,
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick { gap: 2px; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-label { font-size: 13px; line-height: 1.1; gap: 2px; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-owner { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-cards { --card-w: 33px; --rank-size: 13px; --suit-size: 10px; --art-size: 15px; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-eyebrow,
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-round-note { font-size: 10px; line-height: 1.1; }
 }
