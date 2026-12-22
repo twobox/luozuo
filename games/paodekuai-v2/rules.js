@@ -151,7 +151,27 @@ export function view(state, seat, result) {
   };
 }
 
+// Presentation-only snapshot. The original rules engine below determines every
+// move, card, turn and score; the snapshot never participates in those decisions.
+// Unlike actions (which clears a seat before its turn), this survives reconnects
+// and retains the completed trick until a new lead is actually played.
 export function play(state, seat, action) {
+  const next = playCore(state, seat, action);
+  const updated = next.state;
+  if (action.type === 'play') {
+    const actions = state.trick ? { ...(state.tableDisplay?.actions ?? state.actions) } : {};
+    actions[seat] = { type: 'play', cards: updated.trick.cards, combo: updated.trick.combo };
+    return { ...next, state: { ...updated, tableDisplay: { actions, completed: null } } };
+  }
+  if (action.type === 'pass' && state.trick) {
+    const actions = { ...(state.tableDisplay?.actions ?? state.actions), [seat]: { type: 'pass' } };
+    const completed = updated.trick ? null : { trick: state.trick, drewSeat: updated.lastAction.drewSeat };
+    return { ...next, state: { ...updated, tableDisplay: { actions, completed } } };
+  }
+  return next;
+}
+
+function playCore(state, seat, action) {
   if (action?.id !== state.id || action.version !== state.version) {
     throw new Error('牌局已更新，请重试');
   }
