@@ -73,10 +73,11 @@ export function beats(combo, target) {
   if (target.kind === 'bomb') return false;
   if (combo.kind !== target.kind || combo.size !== target.size) return false;
   if (combo.kind === 'single' || combo.kind === 'pair') {
-    return combo.high > target.high;
+    if (target.high === 15) return false;
+    return combo.high === 15 || combo.high === target.high + 1;
   }
   if (combo.kind === 'straight' || combo.kind === 'consecutivePairs') {
-    return combo.high > target.high;
+    return combo.low === target.low + 1;
   }
   return false;
 }
@@ -85,17 +86,10 @@ export function interpretations(cards, target = null) {
   if (!Array.isArray(cards) || !cards.length) return [];
   const wilds = cards.filter(isWild);
   const normals = cards.filter(card => !isWild(card));
-  // V2 允许王在无普通牌时作为最高单张或对子收尾，避免残局无法操作。
+  // 大小王为癞子，不能脱离普通牌单独出（包括不能作为最后一张单独出）
+  if (!normals.length) return [];
+
   const size = cards.length;
-  if (!normals.length) {
-    const combo = size === 1
-      ? { kind: 'single', size: 1, low: 17, high: 17, label: '王' }
-      : size === 2
-        ? { kind: 'pair', size: 2, low: 17, high: 17, label: '对王' }
-        : { kind: 'bomb', size, low: 17, high: 17, label: `${size}王炸` };
-    if (!target || beats(combo, target)) return [{ ...combo, key: comboKey(combo) }];
-    return [];
-  }
   const counts = new Map();
   for (const card of normals) {
     const r = rank(card);
@@ -178,9 +172,7 @@ export function matchInterpretation(cards, target, requested) {
 export function suggestPlays(hand, target = null) {
   const wilds = hand.filter(isWild);
   const normals = hand.filter(card => !isWild(card));
-  if (!normals.length) {
-    return interpretations(wilds, target).map(combo => ({ cards: sortCards(wilds), combo }));
-  }
+  if (!normals.length) return [];
 
   const groups = new Map();
   for (const card of [...normals].sort((a, b) => rank(a) - rank(b) || a - b)) {
@@ -224,8 +216,8 @@ export function suggestPlays(hand, target = null) {
     const lengths = target ? [target.size] : [3, 4, 5, 6];
     for (const len of lengths) {
       if (len > hand.length) continue;
-      const startMin = 3;
-      const startMax = 14 - len + 1;
+      const startMin = target ? target.low + 1 : 3;
+      const startMax = target ? Math.min(14 - len + 1, target.low + 1) : 14 - len + 1;
       for (let start = startMin; start <= startMax; start++) {
         const picked = [];
         let missing = 0;
@@ -248,8 +240,8 @@ export function suggestPlays(hand, target = null) {
     const pairLens = target ? [target.size / 2] : [2, 3];
     for (const pLen of pairLens) {
       if (pLen * 2 > hand.length) continue;
-      const startMin = 3;
-      const startMax = 14 - pLen + 1;
+      const startMin = target ? target.low + 1 : 3;
+      const startMax = target ? Math.min(14 - pLen + 1, target.low + 1) : 14 - pLen + 1;
       for (let start = startMin; start <= startMax; start++) {
         const picked = [];
         let missing = 0;

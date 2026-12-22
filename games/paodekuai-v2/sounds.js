@@ -18,7 +18,7 @@ const bombNotes = [
   { type: 'square', frequency: 94, endFrequency: 46, duration: 0.095, volume: 0.045 },
 ];
 
-export function paodekuaiV2ActionNotes(state, before) {
+export function paodekuaiActionNotes(state, before) {
   if (!before || state.id !== before.id) return dealNotes;
   if (state.version === before.version) return null;
   if (state.lastAction?.type === 'pass') return passNotes;
@@ -28,7 +28,7 @@ export function paodekuaiV2ActionNotes(state, before) {
   return null;
 }
 
-export function paodekuaiV2ActionSpeech(state, before) {
+export function paodekuaiActionSpeech(state, before) {
   if (!before || state.id !== before.id) {
     return { sfx: state.phase === 'draw' ? '/voices/sfx/shuffle.mp3' : '/voices/sfx/deal.mp3', sfxDurationMs: state.phase === 'draw' ? 0 : 1250, voice: null };
   }

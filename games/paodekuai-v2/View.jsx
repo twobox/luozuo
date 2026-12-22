@@ -12,7 +12,7 @@ import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { cardFace, interpretations, suggestPlays } from './cards.js';
-import { cardNotes, paodekuaiV2ActionNotes, paodekuaiV2ActionSpeech } from './sounds.js';
+import { cardNotes, paodekuaiActionNotes, paodekuaiActionSpeech } from './sounds.js';
 import './paodekuai-v2.css';
 
 const forfeitLabels = {
@@ -176,11 +176,11 @@ function RulesDialog({ onClose }) {
     <Dialog title="跑得快 V2 玩法" icon={Spade} onClose={onClose}>
       <ol className="guide-list">
         <li><strong>抽牌定庄与发牌</strong><span>开局每人随机抽 1 张牌，点数最大者当庄家（大王 &gt; 小王 &gt; 2 &gt; A &gt; … &gt; 3）。庄家摸 6 张牌并先出，其他人摸 5 张。</span></li>
-        <li><strong>同型高牌压牌</strong><span>单张、对子、顺子和连对需要保持牌型与张数一致，点数更高即可压过上一手。2 是最高普通牌，不能进入顺子或连对。</span></li>
-        <li><strong>炸弹与癞子</strong><span>3 张及以上同点牌组成炸弹，炸弹可以压过普通牌，炸弹张数越多越大。大小王可以作为癞子补牌，但不能单独出。</span></li>
+        <li><strong>紧邻压牌规则</strong><span>普通单张、对子必须严格大 1 点才能压（如 3 必须用 4 或 2 压，5 必须用 6 或 2 压）；2 为最大牌，可压任意单张，对 2 可压任意对子。</span></li>
+        <li><strong>顺子与连对</strong><span>3 张及以上连续单牌为顺子（3–A，2 不进顺子），2 对及以上为连对。顺子/连对必须紧邻大 1 点压牌（如 3-4-5 必须用 4-5-6 或炸弹压）。</span></li>
         <li><strong>炸弹</strong><span>3 张同点即为 3 炸，4 张为 4 炸，5 张为 5 炸（可用癞子凑）。炸弹压所有非炸弹，张数越多越大，同张数比点数。每出一个炸弹总倍数翻倍。</span></li>
         <li><strong>大小王癞子</strong><span>大小王可当作任意牌配合其他牌组成对子、顺子、连对或炸弹，但不能单独出（也不能作为最后一张单独出）。含癞子有多种组合时（如 4、5、王 可组 3-4-5 或 4-5-6），可点选指定牌型。</span></li>
-        <li><strong>摸牌与胜负</strong><span>其余玩家都不出时，原赢家重新领出。率先出完手牌者获胜，输家按剩余牌数、未出牌加成和炸弹倍数计分，赢家获得所有输家扣分之和。</span></li>
+        <li><strong>摸牌与胜负</strong><span>其余玩家都不出时，原赢家从牌堆摸 1 张牌重新领出。率先出完手牌者获胜，按各输家剩余牌数与炸弹倍数零和计分。</span></li>
       </ol>
     </Dialog>
   );
@@ -263,8 +263,8 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
     connected,
     myTurn: available && myTurn,
     selfId: room.selfId,
-    actionNotes: paodekuaiV2ActionNotes,
-    actionSpeech: paodekuaiV2ActionSpeech,
+    actionNotes: paodekuaiActionNotes,
+    actionSpeech: paodekuaiActionSpeech,
     won: result?.winnerId === room.selfId,
     previewNotes: cardNotes,
   });
@@ -381,7 +381,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
 
   const bgm = useGameBgm({ src: '/voices/doudizhu/bgm.mp3', active: true, volume: 0.24 });
   const base = state?.base ?? room.settings?.base ?? 1;
-  const multiplier = result?.multiplier ?? Math.min(4, 1 + (state?.bombs ?? 0));
+  const multiplier = result?.multiplier ?? 2 ** (state?.bombs ?? 0);
   const canPass = enabled && (Boolean(target) || suggestions.length === 0);
   const recentHistory = (state?.history ?? [])
     .filter(item => item.type === 'play' || item.type === 'pass')

@@ -1,14 +1,16 @@
 import { randomInt } from 'node:crypto';
 import {
-  deck, drawStrength, interpretations, sortCards, suggestPlays,
+  deck, drawStrength, interpretations, matchInterpretation, sortCards, suggestPlays,
 } from './cards.js';
 
 export const allowedBases = [1, 2, 5, 10];
+
 export const createSeats = (count = 3) => Array.from({ length: count }, (_, index) => ({
   id: 'seat' + (index + 1),
   label: (index + 1) + '号位',
-  detail: '跑得快 V2',
+  detail: '癞子跑得快',
 }));
+
 export const seats = createSeats(3);
 
 export function defaultSettings() {
@@ -41,52 +43,16 @@ function shuffledDeck() {
 
 function dealHands(seatIds, banker, dealDeck) {
   const cards = dealDeck ? [...dealDeck] : shuffledDeck();
-  const count = seatIds.length;
-  const baseCount = Math.floor(cards.length / count);
-  const remainder = cards.length % count;
-  const bankerIndex = Math.max(0, seatIds.indexOf(banker));
   let cursor = 0;
   const hands = {};
   const plays = {};
-  for (let index = 0; index < seatIds.length; index += 1) {
-    const extra = ((index - bankerIndex + count) % count) < remainder ? 1 : 0;
-    const size = baseCount + extra;
-    const seat = seatIds[index];
-    hands[seat] = sortCards(cards.slice(cursor, cursor + size));
-    cursor += size;
+  for (const seat of seatIds) {
+    const count = seat === banker ? 6 : 5;
+    hands[seat] = sortCards(cards.slice(cursor, cursor + count));
+    cursor += count;
     plays[seat] = 0;
   }
   return { hands, plays, stock: cards.slice(cursor) };
-}
-
-function history(state, entry) {
-  return [...(state.history ?? []), { at: Date.now(), ...entry }].slice(-16);
-}
-
-function emptyPlayState({ seatIds, base, banker, hands, plays, stock, dealDeck = null, phase = 'play', drawPool = [], drawPicks = {}, draws = {}, turn }) {
-  return {
-    id: globalThis.crypto.randomUUID(),
-    version: 0,
-    scoringVersion: 2,
-    players: [...seatIds],
-    base,
-    phase,
-    drawPool,
-    drawPicks,
-    draws,
-    banker,
-    turn,
-    hands,
-    stock,
-    dealDeck,
-    trick: null,
-    passes: 0,
-    actions: {},
-    bombs: 0,
-    plays,
-    history: [],
-    lastAction: { type: phase === 'draw' ? 'start-draw' : 'deal', banker },
-  };
 }
 
 export function createState({
@@ -99,79 +65,76 @@ export function createState({
   const reuseBanker = previousWinner && seatIds.includes(previousWinner);
   if (reuseBanker) {
     const { hands, plays, stock } = dealHands(seatIds, previousWinner, dealDeck);
-    return emptyPlayState({
-      seatIds, base, banker: previousWinner, hands, plays, stock, dealDeck: null, turn: previousWinner,
-    });
+    return {
+      id: globalThis.crypto.randomUUID(),
+      version: 0,
+      players: [...seatIds],
+      base,
+      phase: 'play',
+      drawPool: [],
+      drawPicks: {},
+      draws: {},
+      banker: previousWinner,
+      turn: previousWinner,
+      hands,
+      stock,
+      trick: null,
+      passes: 0,
+      actions: {},
+      bombs: 0,
+      plays,
+      lastAction: { type: 'deal', banker: previousWinner },
+    };
   }
 
-  const cards = drawDeck ? [...drawDeck] : shuffledDeck();
+  // 该房间第一轮：先由玩家依次抽牌亮牌定庄
+  const drawCards = drawDeck ? [...drawDeck] : shuffledDeck();
   const poolSize = Math.max(6, seatIds.length + 2);
-  const drawPool = cards.slice(0, poolSize);
+  const drawPool = drawCards.slice(0, poolSize);
   const hands = Object.fromEntries(seatIds.map(seat => [seat, []]));
   const plays = Object.fromEntries(seatIds.map(seat => [seat, 0]));
-  return emptyPlayState({
-    seatIds,
+
+  return {
+    id: globalThis.crypto.randomUUID(),
+    version: 0,
+    players: [...seatIds],
     base,
-    banker: null,
-    hands,
-    plays,
-    stock: [],
-    dealDeck: dealDeck ? [...dealDeck] : null,
     phase: 'draw',
     drawPool,
     drawPicks: {},
     draws: {},
+    banker: null,
     turn: seatIds[0],
-  });
+    hands,
+    stock: [],
+    dealDeck: dealDeck ? [...dealDeck] : null,
+    trick: null,
+    passes: 0,
+    actions: {},
+    bombs: 0,
+    plays,
+    lastAction: { type: 'start-draw' },
+  };
 }
 
 function nextSeat(players, seat) {
   return players[(players.indexOf(seat) + 1) % players.length];
 }
 
-function scoreForLoser(state, seat) {
-  const remaining = state.hands[seat]?.length ?? 0;
-  const spring = state.plays[seat] === 0;
-  const lastCardPenalty = remaining === 1 ? 2 : 0;
-  const bombMultiplier = Math.min(4, 1 + state.bombs);
-  const points = state.base * (remaining + lastCardPenalty) * (spring ? 2 : 1) * bombMultiplier;
-  return {
-    remaining,
-    spring,
-    lastCardPenalty,
-    bombMultiplier,
-    score: -points,
-  };
-}
-
 function settle(state, winner, reason = 'win') {
+  const multiplier = 2 ** state.bombs;
   const scores = {};
-  const scoreDetails = {};
   let winTotal = 0;
   for (const seat of state.players) {
     if (seat === winner) continue;
-    const detail = scoreForLoser(state, seat);
-    scoreDetails[seat] = detail;
-    scores[seat] = detail.score;
-    winTotal += detail.score * -1;
+    const left = state.hands[seat].length;
+    const spring = state.plays[seat] === 0 ? 2 : 1;
+    const loss = Math.max(1, left) * state.base * multiplier * spring;
+    scores[seat] = -loss;
+    winTotal += loss;
   }
-  scoreDetails[winner] = {
-    remaining: 0,
-    spring: false,
-    lastCardPenalty: 0,
-    bombMultiplier: Math.min(4, 1 + state.bombs),
-    score: winTotal,
-  };
   scores[winner] = winTotal;
-  return {
-    winner,
-    reason,
-    scores,
-    scoreDetails,
-    multiplier: Math.min(4, 1 + state.bombs),
-    bombs: state.bombs,
-    scoringVersion: 2,
-  };
+  return { winner, reason, scores, multiplier, bombs: state.bombs };
 }
 
 export function view(state, seat, result) {
@@ -212,6 +175,7 @@ export function play(state, seat, action) {
     const drawPicks = { ...state.drawPicks, [index]: seat };
     const draws = { ...state.draws, [seat]: card };
     const remaining = state.players.find(player => draws[player] === undefined);
+
     if (remaining) {
       return {
         state: {
@@ -220,16 +184,18 @@ export function play(state, seat, action) {
           drawPicks,
           draws,
           turn: remaining,
-          history: history(state, { type: 'draw', seat, card, index }),
           lastAction: { type: 'draw', seat, card, index },
         },
         result: null,
       };
     }
 
+    // 所有人亮牌完毕，点数最大者当庄家并立即发牌
     let banker = state.players[0];
     for (const player of state.players) {
-      if (drawStrength(draws[player]) > drawStrength(draws[banker])) banker = player;
+      if (drawStrength(draws[player]) > drawStrength(draws[banker])) {
+        banker = player;
+      }
     }
     const { hands, plays, stock } = dealHands(state.players, banker, state.dealDeck);
     return {
@@ -245,7 +211,6 @@ export function play(state, seat, action) {
         plays,
         stock,
         dealDeck: null,
-        history: history(state, { type: 'banker', seat, card, banker }),
         lastAction: { type: 'banker', seat, card, banker },
       },
       result: null,
@@ -254,14 +219,15 @@ export function play(state, seat, action) {
 
   if (action.type === 'pass') {
     if (!state.trick) {
-      if (suggestPlays(state.hands[seat], null).length > 0) throw new Error('当前由你领出，不能不出');
+      if (suggestPlays(state.hands[seat], null).length > 0) {
+        throw new Error('当前由你领出，不能不出');
+      }
       return {
         state: {
           ...state,
           version: nextVersion,
           turn: nextTurn,
-          history: history(state, { type: 'pass', seat }),
-          lastAction: { type: 'pass', seat },
+          lastAction: { type: 'pass', seat, drewSeat: null },
         },
         result: null,
       };
@@ -270,6 +236,19 @@ export function play(state, seat, action) {
     const actions = { ...state.actions, [seat]: { type: 'pass' } };
     const trickCleared = passes >= state.players.length - 1;
     if (!trickCleared) delete actions[nextTurn];
+    let hands = state.hands;
+    let stock = state.stock;
+    let drewSeat = null;
+
+    // 所有其他人都不出，原赢家摸一张牌（若牌堆有牌）并重新领出
+    if (trickCleared && stock.length > 0) {
+      const winnerSeat = state.trick.seat;
+      const [drawn, ...restStock] = stock;
+      hands = { ...hands, [winnerSeat]: sortCards([...hands[winnerSeat], drawn]) };
+      stock = restStock;
+      drewSeat = winnerSeat;
+    }
+
     return {
       state: {
         ...state,
@@ -278,8 +257,9 @@ export function play(state, seat, action) {
         trick: trickCleared ? null : state.trick,
         passes: trickCleared ? 0 : passes,
         actions: trickCleared ? {} : actions,
-        history: history(state, { type: 'pass', seat, trickCleared }),
-        lastAction: { type: 'pass', seat, trickCleared },
+        hands,
+        stock,
+        lastAction: { type: 'pass', seat, drewSeat },
       },
       result: null,
     };
@@ -294,12 +274,22 @@ export function play(state, seat, action) {
   }
 
   const allOptions = interpretations(cards, null);
-  if (!allOptions.length) throw new Error('所选手牌无法组成有效牌型（大小王不能单出）');
+  if (!allOptions.length) {
+    throw new Error('所选手牌无法组成有效牌型（大小王不能单独出）');
+  }
   const legalOptions = interpretations(cards, state.trick?.combo ?? null);
-  if (!legalOptions.length) throw new Error('所选手牌不符合压牌规则');
-  if (legalOptions.length > 1 && !action.combo) throw new Error('含癞子存在多种牌型，请先选择要组成的牌型');
-  const chosenCombo = action.combo ? legalOptions.find(item => item.key === action.combo.key) : legalOptions[0];
-  if (!chosenCombo) throw new Error('所选癞子牌型无效');
+  if (!legalOptions.length) {
+    throw new Error('所选手牌不符合压牌规则');
+  }
+  if (legalOptions.length > 1 && !action.combo) {
+    throw new Error('含癞子存在多种牌型，请先选择要组成的牌型');
+  }
+  const chosenCombo = action.combo
+    ? matchInterpretation(cards, state.trick?.combo ?? null, action.combo)
+    : legalOptions[0];
+  if (!chosenCombo) {
+    throw new Error('所选癞子牌型无效');
+  }
 
   const left = hand.filter(card => !cards.includes(card));
   const hands = { ...state.hands, [seat]: left };
@@ -309,6 +299,8 @@ export function play(state, seat, action) {
   const trick = { seat, cards: sortedCards, combo: chosenCombo };
   const nextActions = state.trick ? { ...state.actions } : {};
   nextActions[seat] = { type: 'play', cards: sortedCards, combo: chosenCombo };
+  if (left.length) delete nextActions[nextTurn];
+
   const nextState = {
     ...state,
     version: nextVersion,
@@ -319,11 +311,12 @@ export function play(state, seat, action) {
     hands,
     plays,
     bombs,
-    history: history(state, { type: 'play', seat, cards: sortedCards, combo: chosenCombo }),
     lastAction: { type: 'play', seat, combo: chosenCombo, remaining: left.length },
   };
 
-  if (!left.length) return { state: nextState, result: settle(nextState, seat, 'win') };
+  if (!left.length) {
+    return { state: nextState, result: settle(nextState, seat, 'win') };
+  }
   return { state: nextState, result: null };
 }
 
@@ -350,12 +343,15 @@ export function onTimeout(state) {
     const index = state.drawPool.findIndex((_, i) => !state.drawPicks[i]);
     return play(state, seat, { id: state.id, version: state.version, type: 'draw', index });
   }
-  if (state.trick) return play(state, seat, { id: state.id, version: state.version, type: 'pass' });
+  if (state.trick) {
+    return play(state, seat, { id: state.id, version: state.version, type: 'pass' });
+  }
   const suggestions = suggestPlays(state.hands[seat], null);
   if (suggestions.length) {
     const pick = suggestions[0];
     return play(state, seat, { id: state.id, version: state.version, type: 'play', cards: pick.cards, combo: pick.combo });
   }
+  // 极端情况（仅剩单张癞子且无法领出）：跳过给下家或结束
   return {
     state: { ...state, version: state.version + 1, turn: nextSeat(state.players, seat) },
     result: null,
