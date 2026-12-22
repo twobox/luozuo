@@ -38,7 +38,13 @@ export function HandCards({ cards, chosen, onSelect, onReplaceSelected, disabled
   const drag = useRef(null);
   const container = useRef(null);
   useEffect(() => {
-    function endDrag() { drag.current = null; }
+    function endDrag(event) {
+      if (!drag.current || event.pointerId !== drag.current.pointerId) return;
+      drag.current = null;
+      if (container.current?.hasPointerCapture(event.pointerId)) {
+        try { container.current.releasePointerCapture(event.pointerId); } catch { /* already released */ }
+      }
+    }
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
     return () => {
@@ -63,15 +69,16 @@ export function HandCards({ cards, chosen, onSelect, onReplaceSelected, disabled
   }
   function startDrag(card, event) {
     const start = cards.indexOf(card);
-    if (start < 0) return;
+    if (start < 0 || !event.isPrimary || drag.current) return;
     const slots = [...container.current.querySelectorAll('[data-card]')].map(node => node.getBoundingClientRect());
-    drag.current = { start, lastIndex: -1, mode: !chosen.includes(card), base: new Set(chosen), count: chosen.length, slots };
+    drag.current = { start, lastIndex: -1, mode: !chosen.includes(card), base: new Set(chosen), count: chosen.length, slots, pointerId: event.pointerId, cardsKey: cards.join(',') };
     // Capture the real pointer so a touch sweep continues even as a card rises.
     try { container.current?.setPointerCapture(event.pointerId); } catch { /* pointer already released */ }
     applySweep(start);
   }
   function moveDrag(event) {
-    if (!drag.current || disabled) return;
+    if (!drag.current || disabled || drag.current.pointerId !== event.pointerId) return;
+    if (drag.current.cardsKey !== cards.join(',')) { drag.current = null; return; }
     const { slots } = drag.current;
     // Use the original slots, including the small gaps. Raised faces and card
     // animation never change the underlying gesture's coordinates.
@@ -83,7 +90,9 @@ export function HandCards({ cards, chosen, onSelect, onReplaceSelected, disabled
     applySweep(index);
   }
   return <div ref={container} className="pdk-hand pdk-card-row" role="group" aria-label="你的手牌"
-    data-count={cards.length} style={{ '--card-count': cards.length }} onPointerMove={moveDrag}>
+    data-count={cards.length} style={{ '--card-count': cards.length }} onPointerMove={moveDrag} onLostPointerCapture={event => {
+      if (drag.current?.pointerId === event.pointerId) drag.current = null;
+    }}>
     {cards.map(card => <Card key={card} card={card} selected={chosen.includes(card)} onSelect={onSelect}
       onDragStart={startDrag} disabled={disabled} />)}
   </div>;
@@ -120,15 +129,15 @@ export function LastAction({ action, drawing, drawCard, completed, label }) {
   </div>;
 }
 
-export function OpponentSeat({ seat, state, action, completed, totalScore, isTurn, clock, clockRunning, position, drawing, active, lastActor }) {
+export function OpponentSeat({ seat, state, action, completed, totalScore, isTurn, clock, clockRunning, position, drawing, active, managed, disconnected }) {
   const { id, label, member } = seat;
   const count = state?.counts?.[id];
   const banker = state?.banker === id;
-  const ownsTarget = active && !drawing && state?.trick?.seat === id;
-  return <article className={'pdk-seat' + (ownsTarget ? ' pdk-owns-target' : '') + (lastActor ? ' pdk-last-actor' : '') + (isTurn ? ' pdk-acting' : '') + (count === 1 && !drawing ? ' pdk-one-card' : '')}
+  const ownsTarget = active && !drawing && (state?.trick?.seat === id || (!state?.trick && completed && state?.tableDisplay?.completed?.trick?.seat === id));
+  return <article className={'pdk-seat' + (ownsTarget ? ' pdk-owns-target' : '') + (isTurn ? ' pdk-acting' : '') + (count === 1 && !drawing ? ' pdk-one-card' : '') + (action?.type === 'pass' && !ownsTarget ? ' pdk-passed' : '')}
     data-seat={id} data-place={position} aria-current={isTurn || undefined} aria-label={label + (member?.name ? ' ' + member.name : '')}>
     <div className="pdk-seat-head">
-      {member ? <Avatar name={member.name} /> : <span className="pdk-empty-avatar"><Spade size={15} /></span>}
+      {member ? <Avatar member={member} managed={managed} disconnected={disconnected}/> : <span className="pdk-empty-avatar"><Spade size={15} /></span>}
       <div className="pdk-seat-meta">
         <strong title={member?.name}><span className="pdk-seat-number">{label.replace('号位','号')}</span><span className="pdk-seat-name">{member?.name ?? '空座位'}</span> {banker && <Crown size={12} className="pdk-crown" aria-label="庄家" />}</strong>
         <small>{typeof totalScore === 'number' ? '累计 ' + (totalScore > 0 ? '+' : '') + totalScore : '累计 0'}{member && !member.online ? ' · 离线' : ''}</small>
@@ -141,7 +150,7 @@ export function OpponentSeat({ seat, state, action, completed, totalScore, isTur
     <span className="pdk-draw-indicator pdk-card pdk-back" aria-hidden="true"><Spade size={14}/></span>
     <div className="pdk-seat-status">
       {isTurn && clock ? <TurnClock key={clock.id} remaining={clock.remaining} running={clockRunning} />
-        : ownsTarget ? <span className="pdk-leading">当前出牌</span> : <span aria-hidden="true">&nbsp;</span>}
+        : ownsTarget ? <span className="pdk-leading">出牌</span> : <span aria-hidden="true">&nbsp;</span>}
     </div>
     <LastAction action={action} drawing={drawing} drawCard={state?.draws?.[id]} completed={completed} label={label + '本轮操作'} />
   </article>;
@@ -164,7 +173,7 @@ export function Settlement({ result, state, room, seats, nameBySeat, base, multi
           const cards = state?.remainingHands?.[seat.id] ?? [];
           return <li key={seat.id}>
             <div className="pdk-score-player">
-              <div className="pdk-score-name">{state?.banker === seat.id && <Crown size={13} className="pdk-crown" />}{nameBySeat(seat.id)}
+              <div className="pdk-score-name"><Avatar member={seat.member} name={nameBySeat(seat.id)}/>{state?.banker === seat.id && <Crown size={13} className="pdk-crown" />}{nameBySeat(seat.id)}
                 {(seat.playerId ?? seat.member?.id) === room.selfId && <small>你</small>} <small>{state?.phase === 'draw' ? '未发牌' : cards.length ? '剩 ' + cards.length + ' 张' : '已出完'}</small></div>
               {cards.length > 0 && <CardRow cards={cards} mini className="pdk-score-cards" label={nameBySeat(seat.id) + '剩余手牌'} />}
             </div>

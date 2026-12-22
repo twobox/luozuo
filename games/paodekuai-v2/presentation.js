@@ -57,7 +57,7 @@ export function freshTableAction(previous, state, connected) {
   if (!previous || !state || !connected || !previous.connected ||
       previous.id !== state.id || previous.version + 1 !== state.version) return null;
   const action = state.lastAction;
-  return action?.type === 'play' || action?.type === 'pass' ? action : null;
+  return ['play', 'pass', 'draw', 'banker'].includes(action?.type) ? action : null;
 }
 
 const seatPositions = {

@@ -8,12 +8,15 @@ import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.
 import { categories, chatVoices, gameById, games, reactions } from '../../shared/games.js';
 import { request } from '../../src/socket.js';
 import { Dialog } from '../../src/components/Common.jsx';
-import { Avatar, InviteDialog } from './RoomUI.jsx';
+import { Avatar, AvatarPicker, InviteDialog } from './RoomUI.jsx';
+import { validAvatarId } from './avatars.js';
 import { SeatMarker } from './MatchPlayers.jsx';
 import { PaodekuaiV2View as GameView } from './View.jsx';
 
 const IS_VOICE_ROOM = false;
 const V2_VOICE_VOLUME_KEY = 'luozuo:paodekuai-v2:voice-volume';
+const AVATAR_KEY = 'luozuo:paodekuai-v2:avatar';
+function savedAvatar() { try { return localStorage.getItem(AVATAR_KEY); } catch { return null; } }
 const SHARED_VOICE_VOLUME_KEY = 'luozuo.voice-volume';
 
 // Shared transport accepts fractional levels, but older game controls expect
@@ -74,7 +77,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
           const totalScore = member ? room.scores?.[member.id] : undefined;
           return (
             <div className="seat-row" key={seat.id}>
-              <SeatMarker seat={seat} />
+              {member ? <Avatar member={member} managed={active && room.match.managedSeats?.[seat.id]}/> : <SeatMarker seat={seat} />}
               <div className="seat-name">
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
                 <span>{seat.label} · {seat.detail}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{!active && member && seat.ready ? ' · 已准备' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 已离线' : ''}</span>
@@ -97,7 +100,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
           <div className="observers">
             {room.seats.length > 0 && <span><Eye size={15} /> 观战 {observers.length}</span>}
             <div>{observers.map(member => <span key={member.id} title={member.online ? '在线' : '离线'}
-              className={'observer' + (member.online ? '' : ' offline')}><Avatar name={member.name} />
+              className={'observer' + (member.online ? '' : ' offline')}><Avatar member={member} />
               <span>{member.name}{member.id === room.selfId ? ' · 你' : ''}</span>
               {member.id === room.hostId && <Crown size={13} className="crown" aria-label="房主" />}</span>)}</div>
           </div>
@@ -180,7 +183,12 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
     const value = text.trim();
     if (!value || pending) return;
     setPending(true);
-    if (await send('chat:send', { text: value })) setText(current => current.trim() === value ? '' : current);
+    if (await send('chat:send', { text: value })) {
+      setText(current => current.trim() === value ? '' : current);
+      if (immersive && window.matchMedia('(max-width: 900px), (orientation: landscape) and (max-height: 550px)').matches) {
+        chatInput.current?.blur(); onClose();
+      }
+    }
     setPending(false);
   }
 
@@ -189,6 +197,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
     setShowVoices(false);
     if (await send('chat:send', { voice: item.id })) {
       setVoiceCooldown(3);
+      if (immersive && window.matchMedia('(max-width: 900px), (orientation: landscape) and (max-height: 550px)').matches) onClose();
     }
   }
 
@@ -204,7 +213,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
         {room.messages.map(message => message.kind === 'system'
           ? <p key={message.id} className="system-message">{message.text}</p>
           : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
-            <Avatar name={message.name} />
+            <Avatar name={message.name} member={room.members.find(member => member.id === message.from)} />
             <div><span className="message-name">{message.name}</span>
               {message.kind === 'voice'
                 ? <button type="button" className="message-text voice-msg" title="点击重听"
@@ -220,7 +229,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
           {immersive && <button type="button" className="pdk-close-picker" aria-label="关闭表情" onClick={() => setShowEmoji(false)}><X size={17}/></button>}
           {reactions.map(emoji => <button type="button" key={emoji} onClick={() => {
             setShowEmoji(false);
-            void send('chat:send', { reaction: emoji });
+            void send('chat:send', { reaction: emoji }).then(ok => { if (ok && immersive && window.matchMedia('(max-width: 900px), (orientation: landscape) and (max-height: 550px)').matches) onClose(); });
           }}>{emoji}</button>)}
         </div>}
         {showVoices && <div className="voice-picker" aria-label="选择快捷语音">
@@ -253,6 +262,31 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   const [settingsDialog, setSettingsDialog] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [roomInfoOpen, setRoomInfoOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [avatarPending, setAvatarPending] = useState(false);
+  const avatarSynced = useRef(null);
+  const root = useRef(null);
+  const selfMember = room.members.find(member => member.id === room.selfId);
+  // Reuse the preference on this browser across V2 rooms. The server publishes
+  // only the validated preset ID, not the browser's storage or an image URL.
+  useEffect(() => {
+    if (!connected || !selfMember) { avatarSynced.current = null; return; }
+    const key = room.code + ':' + room.selfId;
+    if (avatarSynced.current === key) return;
+    avatarSynced.current = key;
+    const saved = savedAvatar();
+    if (validAvatarId(saved) && saved !== selfMember.pdkAvatar) void send('pdk-v2:avatar', { avatar: saved });
+  }, [connected, room.code, room.selfId, selfMember?.pdkAvatar, send]);
+  async function chooseAvatar(avatar) {
+    if (avatarPending || !connected) return;
+    setAvatarPending(true);
+    try {
+      if (await send('pdk-v2:avatar', { avatar })) {
+        try { localStorage.setItem(AVATAR_KEY, avatar); } catch { /* optional preference */ }
+        setAvatarOpen(false);
+      }
+    } finally { setAvatarPending(false); }
+  }
   const [returnedMatch, setReturnedMatch] = useState(null);
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
@@ -266,7 +300,48 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
       setChatOpen(false);
     }
   }, [immersive, myTurn]);
-  const lastChatId = room.messages.findLast(message => message.kind !== 'system')?.id ?? null;
+  const lastChat = room.messages.findLast(message => message.kind !== 'system');
+  const lastChatId = lastChat?.id ?? null;
+  const [preview, setPreview] = useState(null);
+  const previewId = useRef(lastChatId);
+  useEffect(() => {
+    if (!immersive || !lastChat || previewId.current === lastChat.id) return;
+    previewId.current = lastChat.id;
+    if (lastChat.from === room.selfId) { setPreview(null); return; }
+    setPreview(lastChat);
+    const timer = setTimeout(() => setPreview(null), 6500);
+    return () => clearTimeout(timer);
+  }, [lastChatId, immersive, room.selfId]);
+  // The mobile chat rail occupies only space reserved by the table. Keep the
+  // toolbar and hand fixed, even while its content or the viewport changes.
+  useEffect(() => {
+    if (!immersive || !root.current) return;
+    const main = root.current;
+    const panel = main.querySelector('.pdk-panel');
+    if (!panel) return;
+    const update = () => {
+      const toolbar = panel.querySelector('.pdk-toolbar');
+      const footer = panel.querySelector('.pdk-footer, .pdk-draw-self');
+      const rect = main.getBoundingClientRect();
+      const top = toolbar?.getBoundingClientRect().bottom ?? rect.top;
+      const bottom = footer?.getBoundingClientRect().top ?? rect.bottom;
+      main.style.setProperty('--pdk-chat-top', Math.max(0, top - rect.top) + 'px');
+      main.style.setProperty('--pdk-chat-bottom', Math.max(0, rect.bottom - bottom) + 'px');
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(main);
+    const bind = () => {
+      for (const element of panel.querySelectorAll('.pdk-toolbar, .pdk-footer, .pdk-draw-self, .pdk-table')) observer.observe(element);
+      update();
+    };
+    bind();
+    const mutations = new MutationObserver(() => bind());
+    mutations.observe(panel, { childList: true, subtree: false });
+    const viewport = window.visualViewport;
+    window.addEventListener('resize', update);
+    viewport?.addEventListener('resize', update);
+    return () => { observer.disconnect(); mutations.disconnect(); window.removeEventListener('resize', update); viewport?.removeEventListener('resize', update); };
+  }, [immersive, chatOpen, Boolean(room.match?.result), room.match?.state.phase]);
   const [seenChatId, setSeenChatId] = useState(lastChatId);
   const unreadChat = Boolean(lastChatId && lastChatId !== seenChatId);
   useEffect(() => {
@@ -305,13 +380,14 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   }
 
   return (
-    <main className={'container room-page room-scope-paodekuai-v2' + (immersive ? ' pdk-immersive' : '') + (immersive && chatOpen ? ' pdk-chat-open' : '')}>
+    <main ref={root} className={'container room-page room-scope-paodekuai-v2' + (immersive ? ' pdk-immersive' : '') + (immersive && chatOpen ? ' pdk-chat-open' : '')}>
       <div className="room-title-row">
         <div className="room-title">
           <h1>{game.name}</h1>
           <div className="room-label">房间 <b>{room.code}</b></div>
         </div>
         <div className="room-actions">
+          <button className="button button-outline pdk-avatar-tool" disabled={!connected} aria-label="选择头像" title="选择头像" onClick={() => setAvatarOpen(true)}><Avatar member={selfMember}/></button>
           {host && !IS_VOICE_ROOM && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
@@ -324,8 +400,8 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
       <div className="room-grid">
         <div className="room-main">
           <div className="play-stage">
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat }}
-              onRoom={() => setChatOpen(value => !value)} onRoomInfo={() => setRoomInfoOpen(true)}
+            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat, preview }}
+              onAvatar={() => setAvatarOpen(true)} onRoom={() => setChatOpen(value => !value)} onRoomInfo={() => setRoomInfoOpen(true)}
               onLeave={leave} onReturnToRoom={returnToRoom} />
           </div>
         </div>
@@ -336,11 +412,13 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
           {!immersive && <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>}
         </aside>
       </div>
+      {avatarOpen && <AvatarPicker member={selfMember} onChoose={chooseAvatar} pending={avatarPending} onClose={() => setAvatarOpen(false)}/>}
       {roomInfoOpen && immersive && <Dialog title={'房间 ' + room.code} icon={Users} onClose={() => setRoomInfoOpen(false)}>
         <div className="pdk-room-info-content">
           <Players {...{ room, connected, send, inviting }} onInvite={() => { setRoomInfoOpen(false); void invite(); }}
             onAddBot={seatId => { setRoomInfoOpen(false); setBotDialog({ seatId }); }}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
+          <button type="button" className="button button-outline" disabled={!connected} onClick={() => { setRoomInfoOpen(false); setAvatarOpen(true); }}><Avatar member={selfMember}/> 选择头像</button>
           {active && ownSeat && <button type="button" className="button button-outline" disabled={!connected}
             onClick={() => { setRoomInfoOpen(false); confirm({ title: '确定认输？', text: '认输后本局将提前结束并按剩余牌结算。', label: '认输', action: () => send('match:forfeit') }); }}><Flag size={16}/> 认输</button>}
           {!active && <button type="button" className="button button-outline" onClick={returnToRoom}>返回房间</button>}

@@ -33,6 +33,8 @@ test('只对同一牌局连续到达的真实动作做动画，跳过首次加�
   const state={id:'m',version:2,lastAction:{type:'play',seat:'seat2'}};
   assert.equal(freshTableAction(prev,state,true),state.lastAction);
   assert.equal(freshTableAction(prev,{...state,lastAction:{type:'pass',seat:'seat1'}},true).type,'pass');
+  assert.equal(freshTableAction(prev,{...state,lastAction:{type:'draw',seat:'seat1',index:2}},true).type,'draw');
+  assert.equal(freshTableAction(prev,{...state,lastAction:{type:'banker',seat:'seat2'}},true).type,'banker');
   assert.equal(freshTableAction(null,state,true),null);
   assert.equal(freshTableAction(prev,state,false),null);
   assert.equal(freshTableAction({...prev,connected:false},state,true),null);
