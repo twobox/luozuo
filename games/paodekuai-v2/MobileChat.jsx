@@ -46,10 +46,11 @@ export function useChatPreview(messages, immersive) {
 
 // Read live visible geometry; do not reserve a new grid track or shrink a
 // seat. Resize/orientation and turn/phase changes share one animation frame.
-export function usePhoneChatLayout(root, enabled, phase, version) {
+export function usePhoneChatLayout(root, enabled, phase, version, seatCount) {
   const [layout, setLayout] = useState(null);
+  const anchor = useRef(null);
   useLayoutEffect(() => {
-    if (!enabled || !root.current) { setLayout(null); return; }
+    if (!enabled || !root.current) { anchor.current = null; setLayout(null); return; }
     const main = root.current;
     let frame = 0;
     let disposed = false;
@@ -69,7 +70,10 @@ export function usePhoneChatLayout(root, enabled, phase, version) {
       const obstacles = [...main.querySelectorAll(selector)].filter(el => el.getClientRects().length).map(toBox);
       const viewport = window.visualViewport;
       const style = getComputedStyle(main.querySelector('.pdk-panel'));
+      const key = [Math.round(r.width), Math.round(r.height), phase, seatCount].join(':');
+      const previous = anchor.current?.key === key ? anchor.current.layout : null;
       const next = phoneChatLayout({
+        seatCount, previous,
         width: r.width, height: r.height, top: (preview?.bottom ?? t.bottom) - r.top,
         toolbarTop: t.top - r.top, toolbarBottom: t.bottom - r.top,
         previewTop: (preview?.top ?? t.bottom) - r.top, previewHeight: preview?.height || 18,
@@ -78,6 +82,7 @@ export function usePhoneChatLayout(root, enabled, phase, version) {
         visibleTop: viewport ? Math.max(0, viewport.offsetTop - r.top) : 0,
         insetLeft: parseFloat(style.paddingLeft) || 0, insetRight: parseFloat(style.paddingRight) || 0,
       });
+      if (!next.keyboard) anchor.current = { key, layout: next };
       setLayout(current => JSON.stringify(current) === JSON.stringify(next) ? current : next);
     };
     const queue = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
@@ -94,24 +99,24 @@ export function usePhoneChatLayout(root, enabled, phase, version) {
       window.visualViewport?.removeEventListener('resize', queue);
       window.visualViewport?.removeEventListener('scroll', queue);
     };
-  }, [root, enabled, phase, version]);
+  }, [root, enabled, phase, version, seatCount]);
   return layout;
 }
 export function chatPosition(box) {
   return box ? { left: box.x, top: box.y, width: box.width, height: box.height } : undefined;
 }
 
-export function MobileChatOverlay({ layout, recent, open, unread, selfId, onOpen }) {
+export function MobileChatOverlay({ layout, recent, open, unread, hasDraft, selfId, onOpen }) {
   if (!layout) return null;
   return <>
-    {!open && recent.length > 0 && <div className="pdk-floating-messages" style={chatPosition(layout.messages)} aria-live="polite" aria-label="实时聊天消息">
+    {!open && recent.length > 0 && <div className="pdk-floating-messages" style={{ ...chatPosition(layout.messages), '--pdk-message-height': Math.min(20, layout.messages.height) + 'px' }} aria-live="polite" aria-label="实时聊天消息">
       {recent.slice(-layout.messages.lines).map(message => <div key={message.id} className="pdk-floating-message" style={{'--pdk-fade-delay': Math.max(0, message.expires - Date.now() - 350) + 'ms'}}>
         <strong>{message.from === selfId ? '你' : message.name}</strong><span>{message.text}</span>
       </div>)}
     </div>}
     {!open && layout.entry && <button type="button" className="pdk-floating-chat-trigger" style={chatPosition(layout.entry)}
       aria-label="聊天" aria-expanded={false} title="聊天" onClick={onOpen}>
-      <MessageCircle size={21}/>{unread && <i className="pdk-chat-dot" aria-label="有新消息"/>}
+      <MessageCircle size={21}/>{unread && <i className="pdk-chat-dot" aria-label="有新消息"/>}{hasDraft && <i className="pdk-chat-draft-dot" aria-label="有未发送草稿"/>}
     </button>}
   </>;
 }

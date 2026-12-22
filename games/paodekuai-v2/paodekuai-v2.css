@@ -279,7 +279,7 @@
   box-shadow: 0 3px 7px #071f1950; transition: transform .12s, border-color .12s, box-shadow .12s;
 }
 .room-scope-paodekuai-v2 .pdk-wild .pdk-hand-face { background: linear-gradient(145deg, #fffdf2, #f9e8b5); border-color: #e1b968; }
-.room-scope-paodekuai-v2 .pdk-selected .pdk-hand-face { transform: translateY(-11px); border-color: #ffcb61; box-shadow: 0 0 0 2px #ffcc67, 0 5px 12px #051d16; }
+.room-scope-paodekuai-v2 .pdk-selected .pdk-hand-face { transform: translateY(-13px); border-color: #ffcb61; box-shadow: 0 0 0 2px #ffcc67, 0 5px 12px #051d16; }
 .room-scope-paodekuai-v2 .pdk-hand .pdk-card-art { transform: translate(5%, 25%); }
 .room-scope-paodekuai-v2 .pdk-extra-tools { display: flex; align-items: center; gap: 2px; }
 .room-scope-paodekuai-v2 .pdk-more-trigger { display: none; }
