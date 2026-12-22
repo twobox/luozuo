@@ -536,3 +536,136 @@
 .room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-message.own .message-text { color: #ffedd0; background: #f4cc8126; }
 .room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .emoji-picker button,
 .room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .voice-picker button { min-height: 36px; color: #eaf5ec; background: #ffffff12; border-color: #a8c4b340; }
+
+/* V2-local emoji subset. Other games keep their existing reaction font and
+   shared whitelist. See assets/OFL-emoji.txt for the subset's license. */
+@font-face {
+  font-family: "PDK V2 Emoji";
+  src: url("./assets/pdk-emoji.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+2764,U+FE0F,U+1F389,U+1F44D,U+1F44F,U+1F525,U+1F600,U+1F602,U+1F604-1F606,U+1F609,U+1F60D,U+1F60E,U+1F62E,U+1F633,U+1F62D,U+1F624,U+1F621,U+1F634,U+1F64F,U+1F91D,U+1F4AA,U+1F4AF,U+1F914;
+}
+.room-scope-paodekuai-v2 .pdk-emoji-grid button,
+.room-scope-paodekuai-v2 .pdk-v2-reaction,
+.room-scope-paodekuai-v2 .pdk-floating-message span {
+  font-family: "PDK V2 Emoji", Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Room Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+.room-scope-paodekuai-v2 .pdk-v2-reaction { font-size: 22px; line-height: 1.4; }
+
+/* Compact selectors, anchored just above the composer rather than taking
+   over the desktop conversation. This leaves the original sidebar/grid intact. */
+.room-scope-paodekuai-v2 .pdk-emoji-picker,
+.room-scope-paodekuai-v2 .pdk-voice-picker {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: start;
+  gap: 4px; padding: 6px; max-height: min(230px, 45dvh); overflow: auto;
+  overscroll-behavior: contain; white-space: normal;
+}
+.room-scope-paodekuai-v2 .pdk-inline-chat :is(.pdk-emoji-picker, .pdk-voice-picker) {
+  top: auto; bottom: max(54px, calc(48px + env(safe-area-inset-bottom)));
+  left: 7px; right: 7px; width: auto; max-height: min(230px, 45dvh);
+  border-radius: 12px;
+}
+.room-scope-paodekuai-v2 .pdk-picker-heading {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  min-height: 28px; padding-inline: 5px; gap: 8px; font-size: 12px; color: var(--muted);
+}
+.room-scope-paodekuai-v2 .pdk-picker-heading .pdk-close-picker {
+  flex: none; display: grid; place-items: center; width: 32px; height: 30px; min-height: 30px;
+  padding: 0; border: 0; border-radius: 6px; background: transparent;
+}
+.room-scope-paodekuai-v2 .pdk-emoji-grid {
+  flex: none; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 3px;
+}
+.room-scope-paodekuai-v2 .pdk-emoji-grid button {
+  display: grid; place-items: center; width: 100%; min-width: 0;
+  min-height: 36px; padding: 2px 0; font-size: 23px; line-height: 1.2;
+  border: 0; border-radius: 8px; background: transparent; touch-action: manipulation;
+}
+.room-scope-paodekuai-v2 .pdk-emoji-grid button:hover,
+.room-scope-paodekuai-v2 .pdk-emoji-grid button:focus-visible { background: var(--subtle); }
+.room-scope-paodekuai-v2 .pdk-emoji-grid button:disabled { opacity: .45; }
+.room-scope-paodekuai-v2 .pdk-history-jump {
+  flex: none; padding: 4px 6px; border: 0; border-radius: 6px;
+  background: var(--subtle); color: var(--pine-dark); font-size: 11px; white-space: nowrap;
+}
+
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-chat-draft-dot {
+  position: absolute; left: 5px; bottom: 5px; width: 8px; height: 8px;
+  border: 1px solid #0c2d25; border-radius: 2px; background: #f4ce85;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-floating-message {
+  height: var(--pdk-message-height, 20px); flex-basis: var(--pdk-message-height, 20px);
+  line-height: calc(var(--pdk-message-height, 20px) - 2px);
+}
+
+/* Mobile: one roomy text field, emoji, more tools and an always-available
+   close button. Only show Send when there's something to send. */
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat {
+  grid-template-columns: minmax(0,1fr) 36px;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-close-chat {
+  grid-column: 2; grid-row: 1; width: 36px; min-width: 0;
+  height: 100%; min-height: 0;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-form {
+  grid-column: 1; grid-row: 1; grid-template-columns: 40px minmax(0,1fr) 40px;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-form.pdk-has-chat-text {
+  grid-template-columns: 40px minmax(0,1fr) 36px 40px;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-form > .icon-button {
+  width: 100%; height: 100%; min-width: 0; min-height: 0;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-emoji-tool { grid-column: 1; grid-row: 1; }
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-form > input {
+  grid-column: 2; grid-row: 1; padding-inline: 8px; min-width: 0;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-form .chat-send { display: none; grid-column: 3; grid-row: 1; }
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .chat-form.pdk-has-chat-text .chat-send { display: grid; place-items: center; }
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-chat-more-tool { grid-column: -2 / -1; grid-row: 1; }
+
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat :is(.pdk-emoji-picker, .pdk-voice-picker, .pdk-chat-menu) {
+  position: absolute; z-index: 3; left: 0; right: 0; width: 100%; height: auto;
+  max-height: var(--pdk-popup-height, 176px); overflow: auto; overscroll-behavior: contain;
+  padding: 6px; border: 1px solid #b5d1bf70; border-radius: 10px;
+  background: #10372ff5; color: #e8f5ed; box-shadow: 0 3px 12px #051e1855;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .room-side[data-expand="up"] .pdk-inline-chat :is(.pdk-emoji-picker, .pdk-voice-picker, .pdk-chat-menu) {
+  top: auto; bottom: calc(100% + 4px);
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .room-side:not([data-expand="up"]) .pdk-inline-chat :is(.pdk-emoji-picker, .pdk-voice-picker, .pdk-chat-menu) {
+  top: calc(100% + 4px); bottom: auto;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-picker-heading { color: #bed6ca; }
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-emoji-grid button {
+  min-height: 36px; padding: 2px 0; font-size: 23px; background: #ffffff12;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-v2-reaction { font-size: 22px; }
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-chat-menu { display: flex; flex-direction: column; gap: 4px; }
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-chat-menu :is(button, label) {
+  display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 9px;
+  text-align: left; font-size: 13px; color: #e8f5ed; background: #ffffff12;
+  border: 0; border-radius: 7px; touch-action: manipulation;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-chat-menu label input {
+  width: 17px; height: 17px; min-height: 0; padding: 0; margin: 0; accent-color: #eac56e;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-history-jump { color: #f4d58d; background: #ffffff12; }
+
+/* The older portrait inline-picker rule aligns children to the start.
+   Stretch compact picker contents to use the space, and keep more/voice
+   menus narrow instead of covering the full table width. */
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat :is(.pdk-emoji-picker, .pdk-voice-picker) {
+  align-items: stretch; white-space: normal;
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-chat-menu {
+  left: auto; width: min(212px, 100%);
+}
+.room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-voice-picker {
+  left: auto; width: min(290px, 100%);
+}
+@media (min-width: 380px) {
+  .room-scope-paodekuai-v2.pdk-mobile-chat .pdk-inline-chat .pdk-emoji-grid {
+    grid-template-columns: repeat(8,minmax(0,1fr));
+  }
+}

@@ -29,36 +29,55 @@ function findSpace(bounds, obstacles, widths, heights, align = 'right', anchorOn
   return null;
 }
 
+// Only the two fixed lower corners are candidates for passive chat UI.
+// Keep a safe anchor from the preceding turn; once a corner becomes unsafe,
+// use the toolbar/preview strip until the viewport or match phase changes.
+function fits(box, bounds, obstacles) {
+  return box && box.x >= bounds.x && box.right <= bounds.right &&
+    box.y >= bounds.y && box.bottom <= bounds.bottom &&
+    !obstacles.some(o => overlaps(box, o));
+}
+
 export function phoneChatLayout({ width, height, top, footerTop, toolbarTop = 0, toolbarBottom = top,
-  previewTop = top, previewHeight = 18, obstacles = [], visibleBottom = height, visibleTop = 0, insetLeft = 0, insetRight = 0 }) {
+  previewTop = top, previewHeight = 18, obstacles = [], visibleBottom = height, visibleTop = 0,
+  insetLeft = 0, insetRight = 0, seatCount = 0, previous = null }) {
   const left = Math.ceil(insetLeft) + 6, right = Math.floor(width - insetRight) - 6;
   const end = Math.floor(Math.min(footerTop, visibleBottom));
   const start = Math.ceil(Math.max(top, visibleTop)) + 2;
   const bounds = rect(left, start, Math.max(0, right - left), Math.max(0, end - start - 2));
-  const entry = findSpace(bounds, obstacles, [44], [44], 'right', true);
-  // If a table has no unoccupied right-edge region, keep the original
-  // toolbar entry. Never put an interactive control on a player's cards.
+  const landscape = width >= height;
+  const dense = (landscape && seatCount >= 4) || (!landscape && width <= 360 && seatCount >= 5);
+  const corner = rect(bounds.right - 44, bounds.bottom - 44, 44, 44);
+  const candidate = previous ? previous.entry : corner;
+  const entry = !dense && fits(candidate, bounds, obstacles) ? candidate : null;
   const avoid = entry ? [...obstacles, entry] : obstacles;
   const messageWidth = Math.min(Math.round(width * (width < 600 ? .72 : .43)), 270, bounds.width);
-  let messages = findSpace(bounds, avoid, [messageWidth, Math.min(messageWidth, 180)], [60, 40, 20], 'left');
-  if (messages) messages = { ...messages, lines: Math.floor(messages.height / 20) };
-  else {
-    // The old mobile preview track still occupies the exact same 18/22px.
-    // Reuse it as a one-line fallback when the entire board is occupied.
-    messages = { ...rect(left, previewTop, Math.max(0, right - left), previewHeight), lines: 1 };
+  let messages = null;
+  if (previous) {
+    if (!previous.messages.fallback && fits(previous.messages, bounds, avoid)) messages = previous.messages;
+  } else {
+    for (const h of [60, 40, 20]) {
+      for (const w of [messageWidth, Math.min(messageWidth, 180)]) {
+        const box = rect(bounds.x, bounds.bottom - h, w, h);
+        if (w > 0 && fits(box, bounds, avoid)) { messages = { ...box, lines: h / 20, fallback: false }; break; }
+      }
+      if (messages) break;
+    }
+  }
+  if (!messages) {
+    // Reuse the existing preview track; never add a row or move the board.
+    messages = { ...rect(left, previewTop, Math.max(0, right - left), previewHeight), lines: 1, fallback: true };
   }
   const composeWidth = Math.min(Math.max(0, right - left), 440);
   const keyboard = height - visibleBottom > 90 || visibleTop > 40;
-  // Input is explicitly opened. Prefer a collision-free strip; only on
-  // very tight screens temporarily replace the toolbar rather than cards.
+  // Keep the composer wider than the old icon-heavy row. Prefer a free
+  // strip near the bottom, using the toolbar only when no strip fits.
   let composer = keyboard ? rect(right - composeWidth, Math.max(visibleTop, visibleBottom - 48), composeWidth, 44)
     : findSpace(bounds, obstacles, [composeWidth, Math.min(composeWidth, 300)], [44], 'right');
   if (!composer) composer = rect(right - composeWidth, Math.max(0, Math.round(toolbarTop)),
     composeWidth, Math.max(36, Math.min(44, Math.round(toolbarBottom - toolbarTop))));
-  // History/pickers open only on demand. Their scroll area never covers
-  // the lower hand or controls (except the OS keyboard's own occlusion).
   const above = composer.y - Math.max(0, visibleTop) - 4;
   const below = Math.min(footerTop, visibleBottom) - composer.bottom - 4;
   const expand = above >= below ? 'up' : 'down';
-  return { entry, messages, composer, expand, popupHeight: Math.max(0, Math.min(176, Math.floor(Math.max(above, below)))), keyboard };
+  return { entry, messages, composer, expand, popupHeight: Math.max(0, Math.min(216, Math.floor(Math.max(above, below)))), keyboard };
 }

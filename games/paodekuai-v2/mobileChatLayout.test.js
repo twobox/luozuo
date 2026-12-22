@@ -38,3 +38,21 @@ test('keyboard-adjusted input stays above visible viewport bottom', () => {
   assert.ok(l.composer.y>=18 && l.composer.bottom <=492);
   assert.ok(l.composer.right<=phone.width);
 });
+test('same-stage update retains safe corner positions and never jumps back from fallback', () => {
+  const first = phoneChatLayout(phone);
+  const next = phoneChatLayout({...phone,footerTop:phone.footerTop+8,previous:first,obstacles:[box(90,100,190,200)]});
+  assert.deepEqual(next.entry,first.entry);
+  assert.deepEqual(next.messages,first.messages);
+  const packed = phoneChatLayout({...phone,previous:next,obstacles:[box(0,68,390,622)]});
+  assert.equal(packed.entry,null);
+  assert.equal(packed.messages.fallback,true);
+  const cleared = phoneChatLayout({...phone,previous:packed});
+  assert.equal(cleared.entry,null);
+  assert.equal(cleared.messages.fallback,true);
+  const rotated = phoneChatLayout({...phone,width:844,height:390,footerTop:270});
+  assert.ok(rotated.entry);
+});
+test('dense landscape and small portrait tables keep the toolbar entry throughout play', () => {
+  assert.equal(phoneChatLayout({...phone,width:844,height:390,footerTop:260,seatCount:6}).entry,null);
+  assert.equal(phoneChatLayout({...phone,width:360,height:640,footerTop:465,seatCount:5}).entry,null);
+});

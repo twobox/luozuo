@@ -1,12 +1,11 @@
 import './room.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Bot, ChevronDown, Crown, Eye, Flag, Gamepad2, History, Link2, LogOut, MessageCircle, Settings2, X,
+  ArrowLeft, Bot, ChevronDown, Crown, Ellipsis, Eye, Flag, Gamepad2, History, Link2, LogOut, MessageCircle, Settings2, X,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
-import { categories, chatVoices, gameById, games, reactions } from '../../shared/games.js';
+import { categories, chatVoices, gameById, games } from '../../shared/games.js';
 import { request } from '../../src/socket.js';
 import { Dialog } from '../../src/components/Common.jsx';
 import { Avatar, AvatarPicker, InviteDialog } from './RoomUI.jsx';
@@ -14,6 +13,7 @@ import { validAvatarId } from './avatars.js';
 import { SeatMarker } from './MatchPlayers.jsx';
 import { PaodekuaiV2View as GameView } from './View.jsx';
 import { MobileChatOverlay, chatPosition, useChatPreview, usePhoneChat, usePhoneChatLayout } from './MobileChat.jsx';
+import { isChatReaction, reactionPayload, v2Reactions } from './chatReactions.js';
 
 const IS_VOICE_ROOM = false;
 const V2_VOICE_VOLUME_KEY = 'luozuo:paodekuai-v2:voice-volume';
@@ -112,33 +112,59 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
   );
 }
 
-function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, mobileChat, previewEnabled, onTogglePreview, voiceVolume }) {
+function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, mobileChat, previewEnabled, onTogglePreview, onDraftChange, voiceVolume }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showVoices, setShowVoices] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
   const [voiceCooldown, setVoiceCooldown] = useState(0);
   const [pending, setPending] = useState(false);
   const messages = useRef(null);
+  const historyWasVisible = useRef(false);
+  const followsLatest = useRef(true);
   const chatInput = useRef(null);
   const seenVoiceIds = useRef(null);
   const activeAudio = useRef(null);
   const lastId = room.messages.at(-1)?.id;
 
-  useEffect(() => {
+  const historyVisible = !immersive || (chatOpen && (!mobileChat || showHistory));
+
+  function jumpLatest() {
     if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
-  }, [lastId, chatOpen, showHistory]);
+    followsLatest.current = true;
+    setAtBottom(true);
+  }
+  function trackScroll() {
+    if (!historyVisible || !messages.current) return;
+    const { scrollHeight, scrollTop, clientHeight } = messages.current;
+    followsLatest.current = scrollHeight - scrollTop - clientHeight <= 24;
+    setAtBottom(followsLatest.current);
+  }
+  // On opening history we show the latest message. While someone is
+  // reading older messages, new messages never steal their scroll position.
+  useLayoutEffect(() => {
+    if (!historyVisible) { historyWasVisible.current = false; return; }
+    if (!historyWasVisible.current || followsLatest.current) jumpLatest();
+    historyWasVisible.current = true;
+  }, [lastId, historyVisible]);
+  useEffect(() => { onDraftChange(Boolean(text.trim())); }, [text, onDraftChange]);
   useEffect(() => {
-    if (!chatOpen) { setShowEmoji(false); setShowVoices(false); setShowHistory(false); }
+    if (!chatOpen) { setShowEmoji(false); setShowVoices(false); setShowHistory(false); setShowMore(false); }
   }, [chatOpen]);
   useEffect(() => {
-    if (!mobileChat) setShowHistory(false);
+    if (!mobileChat) { setShowHistory(false); setShowMore(false); }
   }, [mobileChat]);
 
-  function toggleMobileHistory() {
-    chatInput.current?.blur();
-    setShowEmoji(false); setShowVoices(false);
-    setShowHistory(current => !current);
+  function closePanels() {
+    setShowEmoji(false); setShowVoices(false); setShowHistory(false); setShowMore(false);
+  }
+  function togglePanel(panel) {
+    if (mobileChat) chatInput.current?.blur();
+    const open = { history: showHistory, emoji: showEmoji, voice: showVoices, more: showMore }[panel];
+    closePanels();
+    if (!open) ({ history: setShowHistory, emoji: setShowEmoji, voice: setShowVoices, more: setShowMore }[panel])(true);
   }
 
   useEffect(() => {
@@ -190,36 +216,47 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
     const value = text.trim();
     if (!value || pending) return;
     setPending(true);
-    if (await send('chat:send', { text: value })) {
-      setText(current => current.trim() === value ? '' : current);
-      if (mobileChat) {
-        chatInput.current?.blur(); onClose();
+    try {
+      if (await send('chat:send', { text: value })) {
+        setText(current => current.trim() === value ? '' : current);
+        if (mobileChat) { chatInput.current?.blur(); onClose(); }
       }
-    }
-    setPending(false);
+    } finally { setPending(false); }
   }
 
   async function sendVoice(item) {
-    if (!connected || voiceCooldown > 0) return;
-    setShowVoices(false);
-    if (await send('chat:send', { voice: item.id })) {
-      setVoiceCooldown(3);
-      if (mobileChat) onClose();
-    }
+    if (!connected || voiceCooldown > 0 || pending) return;
+    setPending(true);
+    try {
+      if (await send('chat:send', { voice: item.id })) {
+        setShowVoices(false); setVoiceCooldown(3);
+        if (mobileChat) onClose();
+      }
+    } finally { setPending(false); }
+  }
+
+  async function sendReaction(emoji) {
+    if (!connected || pending) return;
+    setPending(true);
+    try {
+      if (await send('chat:send', reactionPayload(emoji))) {
+        setShowEmoji(false);
+        if (mobileChat) onClose();
+      }
+    } finally { setPending(false); }
   }
 
   return (
     <section className={'side-panel chat-panel' + (immersive ? ' pdk-inline-chat' : '') + (mobileChat && showHistory ? ' pdk-chat-history-open' : '')} aria-label="房间聊天">
       <div className="side-heading">
         {immersive && <button type="button" className="icon-button pdk-chat-exit" aria-label="退出房间" title="退出房间" onClick={onLeave}><ArrowLeft size={21}/></button>}
-        {mobileChat && <button type="button" className="icon-button pdk-history-tool" aria-label={showHistory ? '关闭聊天记录' : '查看聊天记录'}
-          aria-expanded={showHistory} title="聊天记录" onClick={toggleMobileHistory}><History size={19}/></button>}
         <h2><MessageCircle size={17} /> 房间聊天</h2>
+        {!mobileChat && !atBottom && historyVisible && <button type="button" className="pdk-history-jump" onClick={jumpLatest}>回到最新</button>}
         {immersive && <button type="button" className="icon-button pdk-close-chat" aria-label="关闭聊天面板" title="关闭聊天" onClick={onClose}><X size={20}/></button>}
       </div>
-      <div className="messages" ref={messages} role="log" aria-label="聊天记录">
-        {mobileChat && <div className="pdk-history-header"><strong>聊天记录</strong><label><input type="checkbox" checked={previewEnabled} onChange={onTogglePreview}/> 显示悬浮消息</label></div>}
-        {immersive && !room.messages.some(message => message.kind !== 'system') && <p className="pdk-chat-empty">暂无聊天消息</p>}
+      <div className="messages" ref={messages} role="log" aria-label="聊天记录" onScroll={trackScroll}>
+        {mobileChat && <div className="pdk-history-header"><strong>聊天记录</strong>{!atBottom && <button type="button" className="pdk-history-jump" onClick={jumpLatest}>回到最新</button>}</div>}
+        {immersive && (mobileChat ? !room.messages.some(message => message.kind !== 'system') : !room.messages.length) && <p className="pdk-chat-empty">暂无聊天消息</p>}
         {(mobileChat ? room.messages.filter(message => message.kind !== 'system') : room.messages).map(message => message.kind === 'system'
           ? <p key={message.id} className="system-message">{message.text}</p>
           : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
@@ -230,33 +267,40 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
                   onClick={() => playChatAudio(message.src)}>
                   <Volume2 size={14} aria-hidden="true" /><span>{message.text}</span>
                 </button>
-                : <p className={'message-text' + (message.kind === 'reaction' ? ' reaction' : '')}>{message.text}</p>}
+                : <p className={'message-text' + (isChatReaction(message) ? ' reaction pdk-v2-reaction' : '')}>{message.text}</p>}
             </div>
           </div>)}
       </div>
-      <form className="chat-form" onSubmit={submit}>
-        {showEmoji && <div className="emoji-picker" aria-label="选择表情">
-          {immersive && <button type="button" className="pdk-close-picker" aria-label="关闭表情" onClick={() => setShowEmoji(false)}><X size={17}/></button>}
-          {reactions.map(emoji => <button type="button" key={emoji} onClick={() => {
-            setShowEmoji(false);
-            void send('chat:send', { reaction: emoji }).then(ok => { if (ok && mobileChat) onClose(); });
-          }}>{emoji}</button>)}
+      <form className={'chat-form' + (text.trim() ? ' pdk-has-chat-text' : '')} onSubmit={submit}>
+        {showEmoji && <div className="emoji-picker pdk-emoji-picker" aria-label="选择表情">
+          <div className="pdk-picker-heading"><strong>表情</strong><button type="button" className="pdk-close-picker" aria-label="关闭表情" onClick={() => setShowEmoji(false)}><X size={18}/></button></div>
+          <div className="pdk-emoji-grid">
+            {v2Reactions.map(({ emoji, label }) => <button type="button" key={emoji} title={label} aria-label={'发送表情：' + label}
+              disabled={pending || !connected} onClick={() => void sendReaction(emoji)}>{emoji}</button>)}
+          </div>
         </div>}
-        {showVoices && <div className="voice-picker" aria-label="选择快捷语音">
-          {immersive && <button type="button" className="pdk-close-picker" aria-label="关闭快捷语音" onClick={() => setShowVoices(false)}><X size={17}/></button>}
-          {chatVoices.map(item => <button type="button" key={item.id} disabled={voiceCooldown > 0}
+        {showVoices && <div className="voice-picker pdk-voice-picker" aria-label="选择快捷语音">
+          <div className="pdk-picker-heading"><strong>快捷语音</strong><button type="button" className="pdk-close-picker" aria-label="关闭快捷语音" onClick={() => setShowVoices(false)}><X size={18}/></button></div>
+          {chatVoices.map(item => <button type="button" key={item.id} disabled={voiceCooldown > 0 || pending}
             onClick={() => void sendVoice(item)}>
             <Volume2 size={13} aria-hidden="true" /><span>{item.text}</span>
           </button>)}
           {voiceCooldown > 0 && <p className="voice-cooldown-tip">发送冷却中（{voiceCooldown}s）</p>}
         </div>}
-        <button type="button" className="icon-button" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
-          onClick={() => { if (mobileChat) { chatInput.current?.blur(); setShowHistory(false); } setShowVoices(false); setShowEmoji(current => !current); }}><Smile size={19} /></button>
-        <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
-          aria-expanded={showVoices} disabled={!connected}
-          onClick={() => { if (mobileChat) { chatInput.current?.blur(); setShowHistory(false); } setShowEmoji(false); setShowVoices(current => !current); }}><Volume2 size={19} /></button>
-        <input ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text} onFocus={() => { if (mobileChat) { setShowHistory(false); setShowEmoji(false); setShowVoices(false); } }} onChange={event => setText(event.target.value)} />
+        {mobileChat && showMore && <div className="pdk-chat-menu" aria-label="更多聊天功能">
+          <button type="button" onClick={() => togglePanel('history')}><History size={18}/> 聊天记录</button>
+          <button type="button" disabled={!connected} onClick={() => togglePanel('voice')}><Volume2 size={18}/> 快捷语音</button>
+          <label><input type="checkbox" checked={previewEnabled} onChange={onTogglePreview}/> 显示悬浮消息</label>
+        </div>}
+        <button type="button" className="icon-button pdk-emoji-tool" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
+          onClick={() => togglePanel('emoji')}><Smile size={19} /></button>
+        {!mobileChat && <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
+          aria-expanded={showVoices} disabled={!connected} onClick={() => togglePanel('voice')}><Volume2 size={19}/></button>}
+        <input ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text}
+          onFocus={() => { if (mobileChat) closePanels(); }} onChange={event => setText(event.target.value)} />
         <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
+        {mobileChat && <button type="button" className="icon-button pdk-chat-more-tool" aria-label="更多聊天功能" title="更多聊天功能"
+          aria-expanded={showMore || showHistory || showVoices} onClick={() => togglePanel('more')}><Ellipsis size={20}/></button>}
       </form>
     </section>
   );
@@ -271,6 +315,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   const [botDialog, setBotDialog] = useState(null);
   const [settingsDialog, setSettingsDialog] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [hasChatDraft, setHasChatDraft] = useState(false);
   const [roomInfoOpen, setRoomInfoOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [avatarPending, setAvatarPending] = useState(false);
@@ -305,25 +350,23 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   const myTurn = active && ownSeat?.id === room.match.state.turn;
   const phone = usePhoneChat();
   const mobileChat = immersive && phone;
-  const layout = usePhoneChatLayout(root, mobileChat, room.match?.result ? 'finished' : room.match?.state.phase, room.match?.state.version);
+  const layout = usePhoneChatLayout(root, mobileChat, room.match?.result ? 'finished' : room.match?.state.phase, room.match?.state.version, room.seats.length);
   const chatPreview = useChatPreview(room.messages, mobileChat);
   const lastChat = room.messages.findLast(message => message.kind !== 'system');
   const lastChatId = lastChat?.id ?? null;
   function closeChat() {
-    if (mobileChat) root.current?.querySelector('.chat-form input')?.blur();
+    if (mobileChat) root.current?.querySelector('.chat-form input[aria-label="聊天消息"]')?.blur();
     setChatOpen(false);
   }
   function toggleChat() {
     if (chatOpen) { closeChat(); return; }
-    if (!mobileChat) { setChatOpen(true); return; }
-    // Mount/show before focusing, in the same tap. iOS requires a user
-    // gesture to show its keyboard; a delayed effect cannot reliably do it.
-    flushSync(() => setChatOpen(true));
-    root.current?.querySelector('.chat-form input')?.focus({ preventScroll: true });
+    // A tap reveals tools and the input, but only tapping the text field
+    // invokes the system keyboard. Reactions/history need no keyboard.
+    setChatOpen(true);
   }
   useEffect(() => {
     if (mobileChat && myTurn) {
-      root.current?.querySelector('.chat-form input')?.blur();
+      root.current?.querySelector('.chat-form input[aria-label="聊天消息"]')?.blur();
       setChatOpen(false);
     }
   }, [mobileChat, myTurn]);
@@ -385,7 +428,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
       <div className="room-grid">
         <div className="room-main">
           <div className="play-stage">
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat }} mobileChat={mobileChat} floatChatEntry={Boolean(mobileChat && layout?.entry)}
+            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat }} mobileChat={mobileChat} hasChatDraft={hasChatDraft} floatChatEntry={Boolean(mobileChat && layout?.entry)}
               onAvatar={() => setAvatarOpen(true)} onRoom={toggleChat} onRoomInfo={() => setRoomInfoOpen(true)}
               onLeave={leave} onReturnToRoom={returnToRoom} />
           </div>
@@ -396,11 +439,11 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
           {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
           <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, mobileChat }} voiceVolume={voice.volume}
-            previewEnabled={chatPreview.enabled} onTogglePreview={chatPreview.toggle} onClose={closeChat} onLeave={leave} />
+            previewEnabled={chatPreview.enabled} onTogglePreview={chatPreview.toggle} onDraftChange={setHasChatDraft} onClose={closeChat} onLeave={leave} />
           {!immersive && <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>}
         </aside>
       </div>
-      {mobileChat && <MobileChatOverlay layout={layout} recent={chatPreview.recent} open={chatOpen} unread={unreadChat} selfId={room.selfId} onOpen={toggleChat}/>}
+      {mobileChat && <MobileChatOverlay layout={layout} recent={chatPreview.recent} open={chatOpen} unread={unreadChat} hasDraft={hasChatDraft} selfId={room.selfId} onOpen={toggleChat}/>}
       {avatarOpen && <AvatarPicker member={selfMember} onChoose={chooseAvatar} pending={avatarPending} onClose={() => setAvatarOpen(false)}/>}
       {roomInfoOpen && immersive && <Dialog title={'房间 ' + room.code} icon={Users} onClose={() => setRoomInfoOpen(false)}>
         <div className="pdk-room-info-content">
