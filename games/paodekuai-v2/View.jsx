@@ -38,7 +38,7 @@ function RulesDialog({ onClose }) {
   );
 }
 
-export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, preview, onAvatar }) {
+export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, mobileChat, floatChatEntry, onAvatar }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -217,12 +217,10 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
         </>}
           </div>
         </div>
-        {immersive && <button type="button" className={'icon-button pdk-room-tool' + (chatOpen ? ' pdk-chat-active' : '')} aria-label={chatOpen ? "关闭聊天" : "聊天"} aria-expanded={chatOpen} title={chatOpen ? "关闭聊天" : "聊天"} onClick={onRoom}><MessageCircle size={20}/>{unreadChat && !chatOpen && <i className="pdk-chat-dot" aria-label="有新消息"/>}</button>}
+        {immersive && <button type="button" className={'icon-button pdk-room-tool' + (chatOpen ? ' pdk-chat-active' : '') + (mobileChat && floatChatEntry ? ' pdk-chat-entry-reserved' : '')} aria-label={chatOpen ? "关闭聊天" : "聊天"} aria-expanded={chatOpen} aria-hidden={mobileChat && floatChatEntry || undefined} tabIndex={mobileChat && floatChatEntry ? -1 : undefined} title={chatOpen ? "关闭聊天" : "聊天"} onClick={onRoom}><MessageCircle size={20}/>{unreadChat && !chatOpen && <i className="pdk-chat-dot" aria-label="有新消息"/>}</button>}
       </div>
     </header>
-    {immersive && <div className="pdk-mobile-chat-preview" aria-live="polite">
-      {preview && !chatOpen && <button type="button" onClick={onRoom} aria-label="查看新聊天消息"><MessageCircle size={13}/><strong>{preview.name}</strong><span>{preview.text}</span></button>}
-    </div>}
+    {immersive && <div className="pdk-mobile-chat-preview" aria-hidden="true"/>}
     <div className={'pdk-table' + (drawing ? ' pdk-drawing' : '') + (result && !finalMove ? ' pdk-finished' : '') + (!match ? ' pdk-lobby' : '')}>
       {result && !finalMove ? <Settlement {...{ result, state, room, seats, nameBySeat, base, multiplier, host, allReady, connected, pending, immersive }}
         onRematch={() => submit('match:start')} onRoom={onReturnToRoom} />
