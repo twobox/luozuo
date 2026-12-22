@@ -11,6 +11,7 @@ export const gameRooms = new Map([
   ['zhajinhua', lazy(() => import('../games/zhajinhua/Room.jsx').then(module => ({ default: module.Room })))],
   ['niuniu', lazy(() => import('../games/niuniu/Room.jsx').then(module => ({ default: module.Room })))],
   ['paodekuai', lazy(() => import('../games/paodekuai/Room.jsx').then(module => ({ default: module.Room })))],
+  ['paodekuai-v2', lazy(() => import('../games/paodekuai-v2/Room.jsx').then(module => ({ default: module.Room })))],
   ['checkers', lazy(() => import('../games/checkers/Room.jsx').then(module => ({ default: module.Room })))],
   ['fengxin-mahjong', lazy(() => import('../games/fengxin-mahjong/Room.jsx').then(module => ({ default: module.Room })))],
   ['texas-holdem', lazy(() => import('../games/texas-holdem/Room.jsx').then(module => ({ default: module.Room })))],

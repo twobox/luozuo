@@ -7,6 +7,7 @@ import * as guessNumber from '../games/guess-number/rules.js';
 import * as zhajinhua from '../games/zhajinhua/rules.js';
 import * as niuniu from '../games/niuniu/rules.js';
 import * as paodekuai from '../games/paodekuai/rules.js';
+import * as paodekuaiV2 from '../games/paodekuai-v2/rules.js';
 import * as checkers from '../games/checkers/rules.js';
 import * as fengxinMahjong from '../games/fengxin-mahjong/rules.js';
 import * as texasHoldem from '../games/texas-holdem/rules.js';
@@ -17,6 +18,7 @@ export const rulesByGame = new Map([
   ['gomoku', gomoku], ['go', go], ['doudizhu', doudizhu], ['xiangqi', xiangqi],
   ['minesweeper', minesweeper], ['guess-number', guessNumber],
   ['zhajinhua', zhajinhua], ['niuniu', niuniu], ['paodekuai', paodekuai],
+  ['paodekuai-v2', paodekuaiV2],
   ['checkers', checkers], ['fengxin-mahjong', fengxinMahjong], ['texas-holdem', texasHoldem],
 ]);
 export const botByGame = new Map(BOT_GAMES.map(game => [game, botRules]));

@@ -1,7 +1,7 @@
 export const BOT_NAME = '小落';
 
 export const BOT_GAMES = [
-  'gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai',
+  'gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai', 'paodekuai-v2',
   'fengxin-mahjong', 'texas-holdem',
 ];
 
@@ -23,6 +23,11 @@ const difficultyDescriptions = {
     easy: '基础顺接出牌，适合熟悉紧邻压牌规则。',
     standard: '合理搭配癞子与顺子，避免手留单王。',
     hard: '积极控牌与果断出炸，节奏更快。',
+  },
+  'paodekuai-v2': {
+    easy: '节奏轻松，优先出基础牌型。',
+    standard: '会保留组合牌，关注对手剩余牌数。',
+    hard: '根据对手牌数控牌，关键时刻主动压制。',
   },
   zhajinhua: {
     easy: '偏保守跟牌，适合熟悉规则。',

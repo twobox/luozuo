@@ -10,7 +10,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [code, setCode] = useState(fixedCode ?? '');
   const [observe, setObserve] = useState(initialObserve ?? false);
   const [inviteOnly, setInviteOnly] = useState(false);
-  const [players, setPlayers] = useState(() => (game?.id === 'paodekuai' ? 3 : 2));
+  const [players, setPlayers] = useState(() => (['paodekuai', 'paodekuai-v2'].includes(game?.id) ? 3 : 2));
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(100);
   const [ante, setAnte] = useState(1);
