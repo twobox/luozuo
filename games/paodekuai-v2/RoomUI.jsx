@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { Bot, Link2, WifiOff, UserRound } from 'lucide-react';
+import { avatarById, avatarPresets, defaultAvatarId } from './avatars.js';
 import { Dialog } from '../../src/components/Common.jsx';
 
 export function InviteDialog({ code, url, expiresAt, onClose }) {
@@ -34,8 +35,25 @@ export function InviteDialog({ code, url, expiresAt, onClose }) {
   );
 }
 
-export function Avatar({ name }) {
-  let sum = 0;
-  for (const character of name) sum += character.codePointAt(0);
-  return <span className={'avatar avatar-' + sum % 5} aria-hidden="true">{[...name][0]}</span>;
+export function Avatar({ name, member, avatar, managed = false, disconnected = false, bot = false }) {
+  const isBot = bot || member?.bot;
+  const preset = avatarById.get(avatar || member?.pdkAvatar) ?? avatarById.get(defaultAvatarId(member?.id ?? name));
+  const offline = disconnected || (member && !member.online && !isBot);
+  const status = isBot ? '机器人' : managed ? (offline ? '掉线托管' : '托管中') : offline ? '离线' : null;
+  return <span className={'avatar pdk-avatar pdk-avatar-' + (isBot ? 'bot' : preset.color)} title={status ?? preset.label}>
+    {isBot ? <Bot size="58%" aria-hidden="true"/> : <span aria-hidden="true">{preset.glyph}</span>}
+    {!isBot && status && <span className={'pdk-avatar-status' + (managed ? ' is-managed' : '')} role="img" aria-label={status}>
+      {managed ? <Bot size="75%" aria-hidden="true"/> : <WifiOff size="70%" aria-hidden="true"/>}
+    </span>}
+  </span>;
+}
+
+export function AvatarPicker({ member, onChoose, onClose, pending }) {
+  const current = member?.pdkAvatar || defaultAvatarId(member?.id ?? member?.name);
+  return <Dialog title="选择头像" icon={UserRound} onClose={onClose}>
+    <div className="pdk-avatar-picker" role="group" aria-label="内置头像">
+      {avatarPresets.map(item => <button type="button" key={item.id} aria-label={item.label + '头像'} aria-pressed={current === item.id}
+        disabled={pending} onClick={() => onChoose(item.id)}><Avatar avatar={item.id}/><span>{item.label}</span></button>)}
+    </div>
+  </Dialog>;
 }

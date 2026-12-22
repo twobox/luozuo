@@ -757,3 +757,80 @@ test('独立语音房支持创建、公开列表、实时语音成员状态和�
     await env.cleanup();
   }
 });
+
+test('跑得快 V2 头像广播、短暂断线、自动托管接管并恢复；主动托管保持', async () => {
+  const env = await startRuntime({ sweepInterval: 20, reconnectWindow: 5000, disconnectHostingGrace: 180, botDelay: 120 });
+  const ack = (socket, event, payload = {}) => socket.timeout(1500).emitWithAck(event, payload);
+  const waitFor = async predicate => {
+    for (let i = 0; i < 120; i++) { if (predicate()) return; await delay(10); }
+    assert.fail('未在预期时间内收到房间状态');
+  };
+  try {
+    const cookieA = await env.loginCookie(), cookieB = await env.loginCookie();
+    let a = await env.connectClient(cookieA);
+    const b = await env.connectClient(cookieB);
+    let latest;
+    b.on('room:update', room => { latest = room; });
+    const created = await ack(a, 'room:create', { name: '甲', game: 'paodekuai-v2', players: 2 });
+    assert.equal(created.ok, true);
+    const { token, room: { code, selfId } } = created;
+    assert.equal((await ack(b, 'room:join', { code, name: '乙' })).ok, true);
+    assert.equal((await ack(a, 'pdk-v2:avatar', { avatar: 'fox' })).ok, true);
+    await waitFor(() => latest?.members.find(m => m.id === selfId)?.pdkAvatar === 'fox');
+    assert.ok((await ack(a, 'pdk-v2:avatar', { avatar: 'https://invalid.example/avatar' })).error);
+    assert.equal((await ack(a, 'match:start')).ok, true);
+    await waitFor(() => latest?.match?.state?.phase === 'draw');
+    const seat = latest.seats.find(s => s.playerId === selfId).id;
+    a.disconnect();
+    await waitFor(() => latest?.match?.paused === true);
+    // Reconnect within the grace period: don't accidentally switch hosting on.
+    a = await env.connectClient(cookieA);
+    let restored = await ack(a, 'room:join', { code, token });
+    assert.equal(restored.ok, true);
+    assert.equal(restored.room.match.paused, false);
+    assert.equal(restored.room.match.managedSeats[seat], undefined);
+    assert.equal(restored.room.members.find(m => m.id === selfId).pdkAvatar, 'fox');
+    await delay(210);
+    assert.equal(latest.match.managedSeats[seat], undefined);
+    // An offline human's draw is done by the normal V2 robot strategy.
+    a.disconnect();
+    await waitFor(() => latest?.match?.paused === true);
+    await waitFor(() => latest?.match?.disconnectManagedSeats?.[seat] === true);
+    assert.equal(latest.match.paused, false);
+    assert.equal(latest.match.managedSeats[seat], true);
+    assert.equal(latest.members.find(m => m.id === selfId).online, false);
+    await waitFor(() => Object.values(latest.match.state.drawPicks).includes(seat));
+    a = await env.connectClient(cookieA);
+    restored = await ack(a, 'room:join', { code, token });
+    assert.equal(restored.room.match.paused, false);
+    assert.equal(restored.room.match.managedSeats[seat], undefined);
+    assert.equal(restored.room.match.disconnectManagedSeats[seat], undefined);
+    assert.equal(restored.room.selfId, selfId);
+    assert.equal(restored.room.members.find(m => m.id === selfId).pdkAvatar, 'fox');
+    // Manual hosting is visible to other clients and survives a reconnect.
+    assert.equal((await ack(a, 'match:manage', { enabled: true })).ok, true);
+    await waitFor(() => latest.match.managedSeats[seat] === true);
+    a.disconnect();
+    await waitFor(() => latest.members.find(m => m.id === selfId)?.online === false);
+    assert.equal(latest.match.paused, false);
+    assert.equal(latest.match.disconnectManagedSeats[seat], undefined);
+    a = await env.connectClient(cookieA);
+    restored = await ack(a, 'room:join', { code, token });
+    assert.equal(restored.room.match.managedSeats[seat], true);
+    assert.equal((await ack(a, 'match:manage', { enabled: false })).ok, true);
+    await waitFor(() => latest.match.managedSeats[seat] === undefined);
+    // V2 policy never changes the original game's existing pause semantics.
+    const c = await env.connectClient(cookieA), d = await env.connectClient(cookieB);
+    const original = await ack(c, 'room:create', { name: '原版甲', game: 'paodekuai', players: 2 });
+    assert.equal((await ack(d, 'room:join', { code: original.room.code, name: '原版乙' })).ok, true);
+    let originalRoom;
+    d.on('room:update', room => { originalRoom = room; });
+    assert.ok((await ack(c, 'pdk-v2:avatar', { avatar: 'fox' })).error);
+    assert.equal((await ack(c, 'match:start')).ok, true);
+    c.disconnect();
+    await waitFor(() => originalRoom?.match?.paused === true);
+    await delay(250);
+    assert.equal(originalRoom.match.paused, true);
+    assert.equal(originalRoom.match.disconnectManagedSeats, undefined);
+  } finally { await env.cleanup(); }
+});

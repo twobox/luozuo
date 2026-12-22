@@ -44,7 +44,7 @@
 .room-scope-paodekuai-v2 .pdk-sound-mute { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); color: var(--ink); }
 
 .room-scope-paodekuai-v2 .pdk-table {
-  position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  position: relative; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0; min-width: 0; gap: 10px; padding: 12px clamp(12px, 2.4vw, 38px) max(10px, env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 50% 35%, #2d6952, #194d3d 55%, #10382f 100%);
   border-radius: 0 0 17px 17px;
@@ -76,7 +76,7 @@
 .room-scope-paodekuai-v2 .pdk-seat-head { display: flex; align-items: center; gap: 7px; min-width: 0; height: 35px; }
 .room-scope-paodekuai-v2 .pdk-seat-head .avatar, .room-scope-paodekuai-v2 .pdk-empty-avatar {
   width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 50%; flex: none;
-  background: #dce9da; color: #265342; font-weight: 800; font-size: 16px;
+  background: var(--avatar-bg, #dce9da); color: var(--avatar-fg, #265342); font-weight: 800; font-size: 16px;
 }
 .room-scope-paodekuai-v2 .pdk-seat-meta { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .room-scope-paodekuai-v2 .pdk-seat-meta strong { display: flex; align-items: center; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
@@ -148,7 +148,7 @@
 .room-scope-paodekuai-v2 .pdk-pass-primary { color: #fff6de; border-color: #d6b97a; background: #4a6742; }
 
 .room-scope-paodekuai-v2 .pdk-footer {
-  display: grid; grid-template-areas: "meta" "feedback" "actions" "hand";
+  display: grid; grid-template-areas: "meta" "actions" "hand";
   gap: 5px; justify-items: center; min-width: 0; width: min(100%, 980px); margin: 0 auto;
   padding-top: 7px; border-top: 1px solid var(--pdk-edge);
 }
@@ -170,15 +170,6 @@
 .room-scope-paodekuai-v2 .pdk-auto-pass { justify-self: end; display: inline-flex; align-items: center; min-height: 38px; gap: 6px; color: var(--pdk-muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
 .room-scope-paodekuai-v2 .pdk-auto-pass input { width: 17px; height: 17px; margin: 0; accent-color: #f4cc81; cursor: pointer; }
 .room-scope-paodekuai-v2 .pdk-auto-pass.is-enabled { color: #ffe3a5; }
-.room-scope-paodekuai-v2 .pdk-feedback {
-  grid-area: feedback; display: flex; justify-content: center; align-items: center; gap: 6px;
-  height: 28px; min-width: 0; width: 100%; color: #d0e0d5; font-size: 12px; white-space: nowrap;
-}
-.room-scope-paodekuai-v2 .pdk-feedback > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.room-scope-paodekuai-v2 .pdk-feedback-alert { color: #ffdf9c; font-weight: 650; }
-.room-scope-paodekuai-v2 .pdk-feedback select { max-width: 45%; min-width: 0; color: #382b15; background: #f4cc81; border: 0; border-radius: 5px; padding: 3px 4px; font-size: 12px; }
-.room-scope-paodekuai-v2 .pdk-clear { width: 30px; height: 28px; border: 0; color: #c9dfd1; background: #ffffff12; border-radius: 6px; display: grid; place-items: center; flex: none; }
-.room-scope-paodekuai-v2 .pdk-clear:disabled { visibility: hidden; }
 .room-scope-paodekuai-v2 .pdk-actions { grid-area: actions; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; }
 .room-scope-paodekuai-v2 .pdk-actions .button { width: 100px; min-width: 0; min-height: 44px; height: 44px; padding: 0 6px; border-radius: 9px; font-size: 15px; gap: 5px; }
 .room-scope-paodekuai-v2 .pdk-actions .button:disabled { opacity: .38; }
@@ -219,7 +210,7 @@
 .room-scope-paodekuai-v2 .pdk-chat-active { background:#f4cc8133; color:var(--pdk-gold); }
 .room-scope-paodekuai-v2 .pdk-room-tool { position:relative; }
 .room-scope-paodekuai-v2 .pdk-chat-dot { position:absolute; right:5px; top:5px; width:8px; height:8px; border-radius:50%; background:#ffac96; border:1px solid #0c2d25; }
-.room-scope-paodekuai-v2 .pdk-seat.pdk-last-actor:not(.pdk-acting) .pdk-seat-head .avatar { outline:2px solid #e5c580; outline-offset:1px; }
+.room-scope-paodekuai-v2 .pdk-seat.pdk-owns-target:not(.pdk-acting) .pdk-seat-head .avatar { outline:2px solid #e5c580; outline-offset:1px; }
 .room-scope-paodekuai-v2 .pdk-seat.pdk-owns-target .pdk-leading { color:#bcead5; font-size:11px; }
 .room-scope-paodekuai-v2 .pdk-trick-label { display:flex; align-items:center; justify-content:center; gap:7px; flex-wrap:wrap; }
 .room-scope-paodekuai-v2 .pdk-trick-owner { display:inline-flex; align-items:center; justify-content:center; border-radius:6px; padding:2px 6px; color:#c5efdc; background:#103b2fc9; font-size:.78em; max-width:100%; overflow-wrap:anywhere; }
@@ -238,7 +229,6 @@
 .room-scope-paodekuai-v2 .pdk-footer-my-turn { border-top-color:#f2cb7f8c; }
 .room-scope-paodekuai-v2 .pdk-my-turn { background:#f4cc8130; box-shadow:inset 0 0 0 1px #f4cc8175; }
 .room-scope-paodekuai-v2 .pdk-my-turn strong { font-size:15px; font-weight:850; }
-.room-scope-paodekuai-v2 .pdk-feedback-alert { color:#ffdfa0; }
 .room-scope-paodekuai-v2 .pdk-auto-pass { padding:0 3px; }
 
 /* One counterclockwise seat map for every screen and both match phases.
@@ -259,7 +249,7 @@
 .room-scope-paodekuai-v2 .pdk-seat-head .avatar {
   box-shadow: 0 2px 7px #06271f66; outline: 2px solid transparent; outline-offset: 2px;
 }
-.room-scope-paodekuai-v2 .pdk-seat.pdk-last-actor:not(.pdk-acting) .pdk-seat-head .avatar { outline-color: #a8e4d2; }
+.room-scope-paodekuai-v2 .pdk-seat.pdk-owns-target:not(.pdk-acting) .pdk-seat-head .avatar { outline-color: #a8e4d2; }
 .room-scope-paodekuai-v2 .pdk-seat.pdk-acting .pdk-seat-head .avatar { outline-color: #f4cc81; box-shadow: 0 0 12px #f4cc8155; }
 .room-scope-paodekuai-v2 .pdk-seat.pdk-acting .pdk-seat-meta strong { color: #ffe1a2; }
 .room-scope-paodekuai-v2 .pdk-seat-number { flex: none; color: var(--pdk-muted); font-weight: 650; }
@@ -364,8 +354,6 @@
   .room-scope-paodekuai-v2 .pdk-self-turn { grid-area: turn; padding: 2px 6px; min-height: 25px; }
   .room-scope-paodekuai-v2 .pdk-my-turn strong { font-size: 13px; }
   .room-scope-paodekuai-v2 .pdk-auto-pass { grid-area: auto; min-height: 32px; font-size: 11px; gap: 4px; }
-  .room-scope-paodekuai-v2 .pdk-feedback { height: 27px; font-size: 11px; gap: 4px; }
-  .room-scope-paodekuai-v2 .pdk-clear { height: 26px; width: 28px; }
   .room-scope-paodekuai-v2 .pdk-actions { gap: 6px; }
   .room-scope-paodekuai-v2 .pdk-actions .button { width: 90px; height: 42px; min-height: 42px; font-size: 14px; }
   .room-scope-paodekuai-v2 .pdk-hand .pdk-card { --rank-size: 19px; --suit-size: 14px; --art-size: 27px; }
@@ -391,15 +379,6 @@
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat .pdk-last-action { height: 31px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat .pdk-seat-cards .pdk-card { height: 29px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-draw-slot .pdk-card { width: min(100%, 36px); }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-footer { --hand-h: 56px; gap: 1px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-seat { grid-template-rows: auto 13px auto; gap: 1px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-seat-head { min-height: 32px; grid-template-rows: 25px auto; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-seat-head .avatar { width: 21px; height: 21px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-seat-status { height: 13px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-seat .pdk-last-action { height: 24px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-seat .pdk-seat-cards .pdk-card { height: 23px; --suit-size: 8px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-cards { --card-w: 33px; --art-size: 14px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-center-area { gap: 2px; }
 }
 @media (orientation: landscape) and (max-height: 550px) {
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-toolbar { padding: 1px 7px; gap: 4px; }
@@ -429,7 +408,7 @@
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-footer {
     --hand-w: 49px; --hand-h: 60px; --hand-gap: 4px;
     grid-template-columns: minmax(0,1fr) minmax(0, 1.35fr);
-    grid-template-areas: "meta meta" "feedback actions" "hand hand"; gap: 2px 5px; padding-top: 2px;
+    grid-template-areas: "meta meta" "actions actions" "hand hand"; gap: 2px 5px; padding-top: 2px;
   }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-meta-row { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); grid-template-areas: "self turn auto"; gap: 3px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-self-head { grid-area: self; height: 26px; }
@@ -441,7 +420,6 @@
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-self-turn strong { font-size: 11px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-auto-pass { grid-area: auto; min-height: 28px; font-size: 10px; gap: 3px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-auto-pass input { width: 15px; height: 15px; }
-  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-feedback { height: 30px; font-size: 11px; gap: 3px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-actions { gap: 4px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-actions .button { width: 76px; min-height: 34px; height: 34px; font-size: 13px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-hand .pdk-card { --rank-size: 16px; --suit-size: 12px; --art-size: 21px; }
@@ -496,21 +474,108 @@
 }
 
 /* Keep dismiss/clear in a stable hit area; the feedback can change every turn. */
-.room-scope-paodekuai-v2 .pdk-feedback { position: relative; max-width: 520px; padding-inline: 34px; }
-.room-scope-paodekuai-v2 .pdk-clear { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
-@media (orientation: portrait) and (max-height: 700px) {
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-has-top-seat {
-    grid-template-rows: minmax(0,.8fr) minmax(0,1.2fr);
-  }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-label { font-size: 13px; gap: 2px; }
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-trick-eyebrow,
-  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-round-note { font-size: 10px; }
-}
 @media (orientation: landscape) and (max-height: 400px) {
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-has-top-seat {
     grid-template-rows: minmax(0,.84fr) minmax(0,1.16fr);
   }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-trick-eyebrow,
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-round-note { font-size: 10px; }
-  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-feedback { padding-left: 0; padding-right: 29px; }
+}
+
+/* V2 experience: a cohesive ring, a stable bottom control group, and a
+   distinct mint target owner / gold active turn. No explanatory selection row. */
+.room-scope-paodekuai-v2 .pdk-board {
+  position: relative; width: min(100%, 900px); max-height: 420px;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);
+}
+.room-scope-paodekuai-v2 .pdk-board::before {
+  content: ''; position: absolute; inset: 8% 8%; border-radius: 50%; pointer-events: none;
+  border: 1px solid #b6d6bc23; background: radial-gradient(ellipse, #4c97721e, #0c352b10);
+}
+.room-scope-paodekuai-v2 .pdk-arena { position: relative; z-index: 2; }
+.room-scope-paodekuai-v2 .pdk-seat { z-index: 1; }
+.room-scope-paodekuai-v2 .pdk-seat.pdk-passed:not(.pdk-acting) .pdk-pass-tag { color: #a9c5b6; font-weight: 550; }
+.room-scope-paodekuai-v2 .pdk-seat.pdk-owns-target .pdk-leading { color: #b8f2d2; }
+.room-scope-paodekuai-v2 .pdk-seat.pdk-owns-target .pdk-seat-cards .pdk-card { box-shadow: 0 0 0 1px #a8e4d27f; }
+.room-scope-paodekuai-v2 .pdk-trick-eyebrow:empty { display: none; }
+.room-scope-paodekuai-v2 .pdk-trick-owner { color: #b8f2d2; }
+.room-scope-paodekuai-v2 .pdk-drawing .pdk-board { max-height: 440px; }
+.room-scope-paodekuai-v2 .pdk-draw-pool {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
+  width: min(100%, 290px);
+}
+.room-scope-paodekuai-v2 .pdk-draw-slot { flex: 0 0 calc((100% - (var(--pool-columns) - 1) * 4px) / var(--pool-columns)); }
+.room-scope-paodekuai-v2 .pdk-footer { width: min(100%, 720px); gap: 5px; }
+.room-scope-paodekuai-v2 .pdk-footer .pdk-meta-row { width: 100%; }
+.room-scope-paodekuai-v2 .pdk-self-avatar-tool {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0;
+  border: 0; border-radius: 50%; color: inherit; background: transparent; touch-action: manipulation;
+}
+.room-scope-paodekuai-v2 .pdk-self-avatar-tool .avatar { width: 34px; height: 34px; border-radius: 50%; font-size: 21px; }
+.room-scope-paodekuai-v2 .pdk-self-head.pdk-owns-target .avatar { outline: 2px solid #a8e4d2; outline-offset: 2px; }
+.room-scope-paodekuai-v2 .pdk-self-head.pdk-acting .avatar { outline: 2px solid #f4cc81; outline-offset: 2px; }
+.room-scope-paodekuai-v2 .pdk-draw-identity { display: flex; align-items: center; gap: 4px; justify-content: end; min-width: 0; }
+.room-scope-paodekuai-v2 .pdk-draw-identity .pdk-self-meta { text-align: left; }
+.room-scope-paodekuai-v2 .pdk-draw-identity .pdk-self-meta strong { justify-content: start; }
+.room-scope-paodekuai-v2 .pdk-combo-picker { max-width: 124px; min-width: 0; border: 1px solid #e5cf96; border-radius: 6px; padding: 3px; background: #f4cc81; color: #26382e; font-size: 12px; }
+.room-scope-paodekuai-v2 .pdk-actions { justify-content: center; flex-wrap: nowrap; gap: 7px; }
+.room-scope-paodekuai-v2 .pdk-actions .button { flex: 0 1 100px; width: 100px; }
+.room-scope-paodekuai-v2 .pdk-clear {
+  flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center;
+  background: #0d362bc0; color: #e2eee5; border: 1px solid #b2d0bc57; border-radius: 9px; touch-action: manipulation;
+}
+.room-scope-paodekuai-v2 .pdk-clear:disabled { opacity: .28; }
+.room-scope-paodekuai-v2 .pdk-clear:hover:not(:disabled) { background: #29634c; }
+.room-scope-paodekuai-v2 .pdk-actions .pdk-auto-countdown { font-variant-numeric: tabular-nums; font-size: 12px; color: #ffe1a2; }
+.room-scope-paodekuai-v2 .pdk-mobile-chat-preview { display: none; }
+.room-scope-paodekuai-v2 .pdk-score-name .avatar { width: 25px; height: 25px; border-radius: 50%; }
+@container (max-width: 650px) {
+  .room-scope-paodekuai-v2 .pdk-board { max-height: 410px; grid-template-columns: minmax(0,.92fr) minmax(0,1.65fr) minmax(0,.92fr); }
+  .room-scope-paodekuai-v2 .pdk-board::before { inset: 5% 5%; }
+  .room-scope-paodekuai-v2 .pdk-self-avatar-tool { width: 36px; height: 36px; }
+  .room-scope-paodekuai-v2 .pdk-self-avatar-tool .avatar { width: 28px; height: 28px; font-size: 17px; }
+  .room-scope-paodekuai-v2 .pdk-actions { gap: 5px; }
+  .room-scope-paodekuai-v2 .pdk-actions .button { flex-basis: 86px; width: 86px; height: 44px; min-height: 44px; }
+  .room-scope-paodekuai-v2 .pdk-clear { flex-basis: 40px; width: 40px; }
+  .room-scope-paodekuai-v2 .pdk-combo-picker { font-size: 11px; max-width: 104px; }
+  .room-scope-paodekuai-v2 .pdk-draw-pool { width: min(100%, 220px); }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .room-scope-paodekuai-v2 .pdk-panel-immersive { grid-template-rows: auto 22px minmax(0,1fr); }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive { grid-template-rows: auto var(--pdk-chat-height) minmax(0,1fr); }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-mobile-chat-preview { display: flex; align-items: center; justify-content: center; background: #163f33; min-width: 0; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-mobile-chat-preview { visibility: hidden; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-seat[data-place="left-middle"],
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-seat[data-place="right-middle"] { grid-row: 1; align-self: end; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-arena { grid-row: 2; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-board { max-height: 400px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-board[data-opponents="2"] { grid-template-rows: minmax(0,.9fr) minmax(0,1.1fr); }
+  .room-scope-paodekuai-v2 .pdk-self-head { height: 36px; }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .room-scope-paodekuai-v2 .pdk-panel-immersive { grid-template-rows: auto 18px minmax(0,1fr); }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-mobile-chat-preview { display: flex; align-items: center; justify-content: center; background: #163f33; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-mobile-chat-preview { visibility: hidden; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-board { max-height: none; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-board { width: calc(100% - var(--pdk-chat-width)); margin-inline: 0 auto; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-finished { padding-right: var(--pdk-chat-width); }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-footer { grid-template-columns: minmax(0,1fr); grid-template-areas: "meta" "actions" "hand"; gap: 3px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-actions .button { flex-basis: 82px; height: 36px; min-height: 36px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-clear { width: 38px; height: 36px; flex-basis: 38px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-self-avatar-tool { width: 28px; height: 28px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-self-avatar-tool .avatar { width: 24px; height: 24px; font-size: 15px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-draw-pool { width: min(100%, 260px); }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-head .pdk-avatar { font-size: 14px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-head .pdk-avatar-status { width: 13px; height: 13px; }
+}
+.room-scope-paodekuai-v2 .pdk-mobile-chat-preview button { display: flex; justify-content: center; align-items: center; gap: 5px; max-width: 96%; width: auto; min-width: 0; height: 100%; border: 0; background: transparent; color: #d0e6d7; font-size: 11px; padding: 0; }
+.room-scope-paodekuai-v2 .pdk-mobile-chat-preview button strong { flex: none; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-scope-paodekuai-v2 .pdk-mobile-chat-preview button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* On short portrait screens the chat track and the first ring row must never
+   share space, even when a player has a full last-action row. */
+@media (orientation: portrait) and (max-height: 640px) {
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-seat[data-place="left-middle"],
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-board[data-opponents="2"] .pdk-seat[data-place="right-middle"] { align-self: start; }
+  .room-scope-paodekuai-v2.pdk-chat-open .pdk-panel-immersive .pdk-table:not(.pdk-drawing) .pdk-board[data-opponents="2"] { grid-template-rows: minmax(94px,.9fr) minmax(0,1.1fr); }
 }

@@ -1,6 +1,8 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { VOICE_ROOM_ID, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
 import { botByGame, rulesByGame } from './games.js';
+import { validAvatarId } from '../games/paodekuai-v2/avatars.js';
+import { isV2Room, offlineHosted, scheduleDisconnectHosting, restoreDisconnectHosting, clearDisconnectTimer } from '../games/paodekuai-v2/roomPolicy.js';
 
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const defaultReconnectWindow = 3 * 60_000;
@@ -56,15 +58,17 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     return {
       code: room.code, title: room.title, game: room.game, settings: room.settings, hostId: room.hostId, seats: room.seats,
       scores: Object.fromEntries(room.scores),
-      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName }) => ({
+      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName, pdkAvatar }) => ({
         id, name, online: Boolean(socketId) || Boolean(bot), voice, bot: Boolean(bot), botDifficultyName,
+        ...(isV2Room(room) && pdkAvatar && { pdkAvatar }),
       })),
       selfId: member.id, messages: room.messages,
       match: match && {
         players: match.players,
         result: match.result,
         state: rules.view ? rules.view(match.state, seat?.id, match.result) : match.state,
-        paused: !match.result && !allSeatedOnline(room),
+        paused: !match.result && !canRunMatch(room),
+        ...(isV2Room(room) && { disconnectManagedSeats: match.disconnectManagedSeats ?? {} }),
         ...(rules.supportsHosting && { managedSeats: match.managedSeats ?? {} }),
         ...(clock && { clock: { id: clock.id, remaining: clockRemaining(clock) } }),
       },
@@ -89,6 +93,17 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     return occupied.length > 0 && occupied.every(seat => {
       const member = room.members.get(seat.playerId);
       return member?.bot || member?.socketId;
+    });
+  }
+
+  // Seating/start requirements remain unchanged for every game. Only V2 can
+  // keep an active match running when an offline seat is server-hosted.
+  function canRunMatch(room) {
+    if (!isV2Room(room)) return allSeatedOnline(room);
+    const occupied = occupiedSeats(room);
+    return occupied.length > 0 && occupied.every(seat => {
+      const member = room.members.get(seat.playerId);
+      return member && (member.bot || member.socketId || offlineHosted(room, seat));
     });
   }
 
@@ -146,11 +161,12 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     stopClock(room.match);
     stopBot(room);
     room.scores.clear();
+    for (const member of room.members.values()) clearDisconnectTimer(member);
     rooms.delete(room.code);
   }
 
   function scheduleBot(room) {
-    if (!active(room) || !allSeatedOnline(room)) {
+    if (!active(room) || !canRunMatch(room)) {
       stopBot(room);
       return;
     }
@@ -173,7 +189,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     if (offer && responder?.playerId) {
       room.botTimer = setTimeout(() => {
         room.botTimer = null;
-        if (!active(room) || !allSeatedOnline(room) || room.match.state.offer !== offer) return;
+        if (!active(room) || !canRunMatch(room) || room.match.state.offer !== offer) return;
         const rules = rulesByGame.get(room.game);
         const playerView = rules.view ? rules.view(room.match.state, responder.id, room.match.result) : room.match.state;
         const action = botRules.chooseBotAction({
@@ -191,18 +207,26 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     if (room.botTimer) return;
     if ((!member?.bot && !rules?.supportsHosting) || !botRules || !isAutomatedSeat(room, seat)) return;
     const botWait = fixedBotDelay ?? rulesByGame.get(room.game)?.botDelay?.(room.match.state, seat.id) ?? 500;
+    const expectedMatch = room.match;
+    const v2AtDispatch = isV2Room(room);
+    const expectedVersion = expectedMatch.state.version;
+    const expectedClock = expectedMatch.clock?.id;
     room.botTimer = setTimeout(async () => {
       room.botTimer = null;
       const stillExpected = () => {
         const currentRules = rulesByGame.get(room.game);
         if (!active(room) || !isAutomatedSeat(room, seat)) return false;
+        if (v2AtDispatch && (room.match !== expectedMatch || room.match.state.version !== expectedVersion || room.match.clock?.id !== expectedClock)) return false;
         const currentSeat = currentRules?.botSeat?.(room.match.state, room)
           ?? currentRules?.managedSeat?.(room.match.state, room);
         if (currentRules?.botSeat) return currentSeat?.id === seat.id;
         if (currentRules?.managedSeat) return room.match.state.turn === seat.id;
         return room.match.state.turn === seat.id || room.match.state.lastSeat !== seat.id;
       };
-      if (!active(room) || !allSeatedOnline(room) || room.match.state.offer || !stillExpected()) return;
+      if (!active(room) || !canRunMatch(room) || room.match.state.offer || !stillExpected()) {
+        if (isV2Room(room)) scheduleBot(room);
+        return;
+      }
       room.botThinking = true;
       let action;
       try {
@@ -214,11 +238,11 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       } finally {
         room.botThinking = false;
       }
-      if (!action) return;
+      if (!action) { if (isV2Room(room)) scheduleBot(room); return; }
       action.turnId = room.match.clock?.id;
-      if (active(room) && allSeatedOnline(room) && !room.match.state.offer && stillExpected()) {
+      if (active(room) && canRunMatch(room) && !room.match.state.offer && stillExpected()) {
         advanceMatch(room, rulesByGame.get(room.game).play(room.match.state, seat.id, action));
-      }
+      } else if (isV2Room(room)) scheduleBot(room);
     }, botWait);
     room.botTimer.unref();
   }
@@ -235,7 +259,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     if (!active(room) || !rules.turnLimit) return;
     const match = room.match;
     const clock = match.clock ??= { id: randomUUID(), remaining: rules.turnLimit(match.state), deadline: null };
-    if (!allSeatedOnline(room)) {
+    if (!canRunMatch(room)) {
       clock.remaining = clockRemaining(clock);
       clock.deadline = null;
       clearTimeout(clock.timer);
@@ -244,7 +268,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     if (clock.deadline !== null) return;
     clock.deadline = Date.now() + clock.remaining;
     clock.timer = setTimeout(() => {
-      if (active(room) && room.match === match && match.clock === clock && allSeatedOnline(room)) {
+      if (active(room) && room.match === match && match.clock === clock && canRunMatch(room)) {
         advanceMatch(room, rules.onTimeout(match.state));
       }
     }, clock.remaining);
@@ -276,6 +300,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
 
   function finish(room, result) {
     stopClock(room.match);
+    if (isV2Room(room)) for (const member of room.members.values()) clearDisconnectTimer(member);
     const player = room.members.get(room.seats.find(seat => seat.id === result.winner)?.playerId);
     if (result.scores) {
       room.seats.forEach((seat, index) => {
@@ -301,6 +326,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   }
 
   function removeMember(room, member, cause) {
+    clearDisconnectTimer(member);
     const seat = room.seats.find(item => item.playerId === member.id);
     if (seat) {
       if (active(room)) forfeitMatch(room, seat, member, cause);
@@ -341,6 +367,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     socket.data.membership = { code: room.code, id: member.id };
     member.socketId = socket.id;
     member.disconnectedAt = null;
+    if (restoreDisconnectHosting(room, member)) stopBot(room);
     room.emptySince = null;
     publish(room);
     return { room: view(room, member), token: member.token };
@@ -579,6 +606,12 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       return addMember(socket, room, name, observe === true);
     });
 
+    // V2 preset avatar IDs are scoped to the member and room, never other games.
+    inRoom('pdk-v2:avatar', (room, member, { avatar }) => {
+      if (!isV2Room(room) || !validAvatarId(avatar)) throw new Error('请选择跑得快 V2 内置头像');
+      if (member.pdkAvatar !== avatar) { member.pdkAvatar = avatar; publish(room); }
+    });
+
     inRoom('room:invite', room => {
       const now = Date.now();
       if (!room.invite || room.invite.expiresAt <= now) {
@@ -698,7 +731,8 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       if (!active(room)) throw new Error('当前没有进行中的对局');
       const seat = room.seats.find(item => item.playerId === member.id);
       if (!seat) throw new Error('观战时不能参与对局操作');
-      if (!allSeatedOnline(room)) throw new Error('正在等待玩家重连');
+      if (!canRunMatch(room)) throw new Error('正在等待玩家重连');
+      if (isV2Room(room) && room.match.managedSeats?.[seat.id]) throw new Error('请先取消托管');
       const rules = rulesByGame.get(room.game);
       const clock = room.match.clock;
       if (clock) {
@@ -720,6 +754,10 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       const next = typeof enabled === 'boolean' ? enabled : !room.match.managedSeats[seat.id];
       if (next) room.match.managedSeats[seat.id] = true;
       else delete room.match.managedSeats[seat.id];
+      if (isV2Room(room)) {
+        if (room.match.disconnectManagedSeats) delete room.match.disconnectManagedSeats[seat.id];
+        if (!next && room.match.state.turn === seat.id) stopBot(room);
+      }
       publish(room);
     });
 
@@ -816,6 +854,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       member.socketId = null;
       member.voice = false;
       member.disconnectedAt = Date.now();
+      scheduleDisconnectHosting(room, member, publish, timings.disconnectHostingGrace);
       if (!humanMembers(room).some(player => player.socketId)) room.emptySince ??= Date.now();
       publish(room);
     });
@@ -846,6 +885,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       for (const room of rooms.values()) {
         stopClock(room.match);
         stopBot(room);
+        for (const member of room.members.values()) clearDisconnectTimer(member);
       }
     },
   };

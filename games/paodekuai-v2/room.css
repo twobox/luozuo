@@ -402,3 +402,47 @@
   .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form .icon-button { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
   .room-scope-paodekuai-v2 .pdk-inline-chat .emoji-picker, .room-scope-paodekuai-v2 .pdk-inline-chat .voice-picker { top: 38px; bottom: 72px; }
 }
+
+/* Preset identities and their small independent connection/hosting badge. */
+.room-scope-paodekuai-v2 .pdk-avatar { position: relative; font-size: 17px; border-radius: 50%; overflow: visible; line-height: 1; }
+.room-scope-paodekuai-v2 .pdk-avatar-peach { --avatar-bg: #f3deca; --avatar-fg: #6f492e; background: var(--avatar-bg); color: var(--avatar-fg); }
+.room-scope-paodekuai-v2 .pdk-avatar-mint { --avatar-bg: #d6e9d8; --avatar-fg: #325547; background: var(--avatar-bg); color: var(--avatar-fg); }
+.room-scope-paodekuai-v2 .pdk-avatar-gold { --avatar-bg: #f1e3b8; --avatar-fg: #684e1e; background: var(--avatar-bg); color: var(--avatar-fg); }
+.room-scope-paodekuai-v2 .pdk-avatar-rose { --avatar-bg: #eadbe6; --avatar-fg: #6a4264; background: var(--avatar-bg); color: var(--avatar-fg); }
+.room-scope-paodekuai-v2 .pdk-avatar-blue { --avatar-bg: #d7e6ef; --avatar-fg: #36596c; background: var(--avatar-bg); color: var(--avatar-fg); }
+.room-scope-paodekuai-v2 .pdk-avatar-bot { --avatar-bg: #cfdfce; --avatar-fg: #31594a; background: var(--avatar-bg); color: var(--avatar-fg); }
+.room-scope-paodekuai-v2 .pdk-avatar-status {
+  position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center;
+  width: 18px; height: 18px; border: 1.5px solid #164139; border-radius: 50%; background: #606f67; color: white;
+}
+.room-scope-paodekuai-v2 .pdk-avatar-status.is-managed { background: #d8ab5e; color: #27372b; }
+.room-scope-paodekuai-v2 .pdk-avatar-picker { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.room-scope-paodekuai-v2 .pdk-avatar-picker button { display: grid; justify-items: center; gap: 5px; min-height: 70px; padding: 7px 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font-size: 12px; }
+.room-scope-paodekuai-v2 .pdk-avatar-picker button[aria-pressed="true"] { border: 2px solid var(--pine); background: #e5eee5; }
+.room-scope-paodekuai-v2 .pdk-avatar-picker .avatar { width: 39px; height: 39px; font-size: 25px; }
+.room-scope-paodekuai-v2 .pdk-avatar-tool { padding: 5px; min-width: 44px; }
+.room-scope-paodekuai-v2 .pdk-avatar-tool .avatar { width: 29px; height: 29px; }
+
+/* Mobile: the header never moves and the footer owns its original full width.
+   The detailed panel occupies a reserved top/side board track, not an overlay. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .room-scope-paodekuai-v2.pdk-immersive { --pdk-chat-height: clamp(104px, 16dvh, 132px); }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-grid { display: block; }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-side {
+    position: absolute; z-index: 12; inset: var(--pdk-chat-top,47px) 0 auto;
+    height: var(--pdk-chat-height); padding: 0; border: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .room-scope-paodekuai-v2.pdk-immersive { --pdk-chat-width: clamp(168px, 26vw, 245px); }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-grid { display: block; }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-side {
+    position: absolute; z-index: 12; top: var(--pdk-chat-top,38px); bottom: var(--pdk-chat-bottom,0px);
+    right: 0; width: var(--pdk-chat-width); height: auto;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .side-heading { min-height: 30px; height: 30px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .pdk-close-chat { min-height: 28px; height: 28px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form { grid-template-columns: 28px 28px minmax(0,1fr) 28px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form input { height: 30px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .emoji-picker, .room-scope-paodekuai-v2 .pdk-inline-chat .voice-picker { top: 30px; bottom: 66px; }
+}

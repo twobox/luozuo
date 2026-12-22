@@ -59,18 +59,28 @@ export function useTableMotion({ root, state, result, connected, ownSeat }) {
           if (!end || !start) continue;
           const dx = start.x - end.x, dy = start.y - end.y;
           animate(node, [
-            { transform: `translate(${dx}px,${dy}px) scale(.55)`, opacity: .35, zIndex: 4 },
+            { transform: `translate(${dx}px,${dy}px) scale(.70)`, opacity: .92, zIndex: 4 },
             { transform: `translate(${dx*.08}px,${dy*.08}px) scale(1.035)`, opacity: 1, offset: .86, zIndex: 4 },
             { transform: 'translate(0,0) scale(1)', opacity: 1, zIndex: 4 },
-          ], { duration: 420, delay: Math.min(index*12,48), easing: 'cubic-bezier(.23,.75,.24,1)', fill: 'backwards' });
+          ], { duration: 420, delay: Math.min(index*8,32), easing: 'cubic-bezier(.23,.75,.24,1)', fill: 'backwards' });
         }
         selectedOrigins.current = null;
       }
       const ownAction = source?.querySelector('.pdk-last-action');
       animate(ownAction, [{opacity:.5,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}], {duration:220,easing:'ease-out'});
-      // Mint marks the confirmed action's origin; gold belongs only to the next turn.
-      animate(isSelf ? source : source?.querySelector('.pdk-seat-head .avatar'),
-        [{filter:'drop-shadow(0 0 7px #a8e4d2)',opacity:.78},{filter:'none',opacity:1}], {duration:520,easing:'ease-out'});
+      // A green pulse belongs to a genuine play only. Passing updates the
+      // subdued seat record but never identifies that seat as the target owner.
+      if (action.type === 'play') animate(isSelf ? source?.querySelector('.pdk-avatar') : source?.querySelector('.pdk-seat-head .avatar'),
+        [{filter:'drop-shadow(0 0 9px #a8e4d2)',transform:'scale(1.13)'},{filter:'none',transform:'scale(1)'}], {duration:520,easing:'ease-out'});
+      if (action.type === 'draw') {
+        const face = panel.querySelector(`.pdk-draw-slot[data-draw-index="${action.index}"] .pdk-card`);
+        animate(face, [{transform:'rotateY(85deg)',opacity:.7},{transform:'rotateY(0)',opacity:1}], {duration:280,easing:'ease-out'});
+      }
+      if (action.type === 'banker') {
+        for (const [index, face] of Array.from(panel.querySelectorAll('.pdk-hand-face')).entries()) {
+          animate(face, [{opacity:.45},{opacity:1}], {duration:240,delay:Math.min(index*16,65),easing:'ease-out'});
+        }
+      }
       if (action.drewSeat) {
         const stock = center(panel.querySelector('.pdk-stock'));
         const selfDraw = action.drewSeat === ownSeat?.id;
