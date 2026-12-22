@@ -59,3 +59,17 @@ export function freshTableAction(previous, state, connected) {
   const action = state.lastAction;
   return action?.type === 'play' || action?.type === 'pass' ? action : null;
 }
+
+const seatPositions = {
+  1: ['top'],
+  2: ['right-middle', 'left-middle'],
+  3: ['right-middle', 'top', 'left-middle'],
+  4: ['right-bottom', 'right-top', 'left-top', 'left-bottom'],
+  5: ['right-bottom', 'right-top', 'top', 'left-top', 'left-bottom'],
+  6: ['right-bottom', 'right-top', 'top-right', 'top-left', 'left-top', 'left-bottom'],
+};
+
+export function opponentPosition(count, index) {
+  return seatPositions[count]?.[index];
+}
+

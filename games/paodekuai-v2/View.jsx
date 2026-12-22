@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Bot, CircleHelp, Crown, Layers, Lightbulb, MessageCircle, Play,
+  ArrowLeft, Bot, CircleHelp, Crown, Ellipsis, Layers, Lightbulb, MessageCircle, Play,
   Spade, X, WifiOff,
 } from 'lucide-react';
 import { Dialog } from '../../src/components/Common.jsx';
 import { FloatingSoundControl } from './FloatingSoundControl.jsx';
 import { FloatingVoiceControl } from './FloatingVoiceControl.jsx';
-import { Card, CardRow, HandCards, LastAction, OpponentSeat, Settlement, TurnClock, opponentPosition } from './TableUI.jsx';
+import { Card, CardRow, HandCards, LastAction, OpponentSeat, Settlement, TurnClock } from './TableUI.jsx';
 import { playCardSelectSound, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
 import { interpretations, suggestPlays } from './cards.js';
-import { presentationSeats } from './presentation.js';
+import { opponentPosition, presentationSeats } from './presentation.js';
 import { useTableMotion } from './useTableMotion.js';
 import { cardNotes, paodekuaiActionNotes, paodekuaiActionSpeech } from './sounds.js';
 import './paodekuai-v2.css';
@@ -46,6 +46,17 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
   const [rulesOpen, setRulesOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  const [pendingKind, setPendingKind] = useState(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const outside = e => { if (!moreRef.current?.contains(e.target)) setMoreOpen(false); };
+    const escape = e => { if (e.key === 'Escape') setMoreOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    window.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('keydown', escape); };
+  }, [moreOpen]);
   const [selection, setSelection] = useState({ matchId: null, cards: [] });
   const [pickedComboKey, setPickedComboKey] = useState(null);
   const [hint, setHint] = useState({ turnId: null, index: -1 });
@@ -106,10 +117,11 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
     return fallback || seat?.label || seatId || '';
   }
 
-  async function submit(event, payload) {
+  async function submit(event, payload, automatic = false) {
     if (pendingRef.current || !connected) return;
     pendingRef.current = true;
     setPending(true);
+    setPendingKind(automatic ? "auto-pass" : event);
     try {
       const ok = await send(event, payload);
       if (ok && event === 'match:play' && payload?.type === 'play') {
@@ -119,13 +131,14 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
     } finally {
       pendingRef.current = false;
       setPending(false);
+      setPendingKind(null);
     }
   }
 
-  function act(payload) {
+  function act(payload, automatic = false) {
     if (!state || !enabled || pendingRef.current) return;
     if (payload.type === 'play') rememberHand(payload.cards);
-    return submit('match:play', { ...payload, id: state.id, version: state.version, turnId });
+    return submit('match:play', { ...payload, id: state.id, version: state.version, turnId }, automatic);
   }
 
   function replaceSelected(nextCards) {
@@ -169,7 +182,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
     const clock = setInterval(update, 100);
     const timer = setTimeout(() => {
       const current = autoRef.current;
-      if (current?.key === autoKey && current.allowed) void current.act({ type: 'pass' });
+      if (current?.key === autoKey && current.allowed) void current.act({ type: 'pass' }, true);
       setAutoPassRemaining(0);
     }, 3000);
     return () => { clearInterval(clock); clearTimeout(timer); };
@@ -180,7 +193,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
       : '等待 ' + nameBySeat(turn) + (drawing ? ' 抽牌' : ' 出牌');
   let feedback = managed ? '托管中，可随时取消' : '可提前选牌';
   if (finalMove) feedback = '本局结束';
-  else if (pending && myTurn) feedback = '操作提交中…';
+  else if (pending && myTurn) feedback = pendingKind === 'auto-pass' ? '自动不出中…' : '操作提交中…';
   else if (shouldAutoPass) feedback = '无可压牌 · ' + (autoPassRemaining || 3) + ' 秒后自动不出';
   else if (cannotBeat) feedback = '当前没有可压牌';
   else if (chosen.length) {
@@ -202,18 +215,23 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
       </div>
       <div className="pdk-stakes" aria-label="牌局信息">
         <span className="pdk-stake">底 <b>{base}</b></span>
-        {state && !drawing && <span className="pdk-stake" aria-label="剩余牌堆"><Layers size={14} aria-hidden="true"/> <b>{state.stockCount}</b><span className="pdk-stake-unit">张</span></span>}
+        {state && !drawing && <span className="pdk-stake pdk-stock" aria-label="剩余牌堆"><Layers size={14} aria-hidden="true"/> <b>{state.stockCount}</b><span className="pdk-stake-unit">张</span></span>}
         {state && <span className="pdk-stake"><b>{multiplier} 倍</b>{state.bombs > 0 && <small className="pdk-bombs"> · 炸 {state.bombs}</small>}</span>}
       </div>
       <div className="pdk-tools">
+        <div ref={moreRef} className={'pdk-more' + (moreOpen ? ' is-open' : '')}>
+          <button type="button" className="icon-button pdk-more-trigger" aria-label="更多工具" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}><Ellipsis size={22}/></button>
+          <div className="pdk-extra-tools">
         <FloatingSoundControl bgmLevel={bgm.level} soundLevel={sound.level} onBgmChange={bgm.setLevel} onSoundChange={sound.setLevel} />
         <FloatingVoiceControl voice={voice} connected={connected} />
-        <button type="button" className="icon-button pdk-help" aria-label="跑得快 V2 玩法" title="玩法" onClick={() => setRulesOpen(true)}><CircleHelp size={19}/></button>
+        <button type="button" className="icon-button pdk-help" aria-label="跑得快 V2 玩法" title="玩法" onClick={() => { setMoreOpen(false); setRulesOpen(true); }}><CircleHelp size={19}/></button>
         {active && ownSeat && <>
           <button type="button" className={'icon-button pdk-manage-tool' + (managed ? ' pdk-managing' : '')}
             disabled={!connected || pending} aria-label={managed ? '取消托管' : '托管'} aria-pressed={managed}
-            title={managed ? '取消托管' : '托管'} onClick={() => submit('match:manage', { enabled: !managed })}><Bot size={20}/></button>
+            title={managed ? '取消托管' : '托管'} onClick={() => { setMoreOpen(false); void submit('match:manage', { enabled: !managed }); }}><Bot size={20}/></button>
         </>}
+          </div>
+        </div>
         {immersive && <button type="button" className={'icon-button pdk-room-tool' + (chatOpen ? ' pdk-chat-active' : '')} aria-label={chatOpen ? "关闭聊天" : "聊天"} aria-expanded={chatOpen} title={chatOpen ? "关闭聊天" : "聊天"} onClick={onRoom}><MessageCircle size={20}/>{unreadChat && !chatOpen && <i className="pdk-chat-dot" aria-label="有新消息"/>}</button>}
       </div>
     </header>
@@ -253,8 +271,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
                   </div>;
                 })}
               </div>
-              <div className="pdk-turn-row"><strong role="status">{turnText}</strong>
-                {myTurn && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}</div>
+              {!ownSeat && <div className="pdk-turn-row"><strong role="status">{turnText}</strong></div>}
             </div>}
             {showBoard && !drawing && <div className={'pdk-center-area' + (completed ? ' pdk-center-completed' : '')}>
               <div className="pdk-trick">
@@ -268,11 +285,19 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
                   <span className="pdk-trick-eyebrow">{nameBySeat(turn)}</span>
                 </>}
               </div>
-              {completed && <span className="pdk-round-note">{nameBySeat(completed.trick.seat)}{completed.drewSeat ? ' 摸 1 张牌，等待重新领出' : ' 等待重新领出'}</span>}
+              {completed && <span className="pdk-round-note">{nameBySeat(completed.trick.seat)}{completed.drewSeat ? ' · 摸1张，重新领出' : ' · 重新领出'}</span>}
               {!ownSeat && <div className="pdk-turn-row"><strong role="status">{turnText}</strong></div>}
             </div>}
           </div>
         </div>
+        {ownSeat && drawing && <div className="pdk-draw-self">
+          <div className="pdk-self-meta"><strong>你 · {ownSeat.label}</strong><small>{ownSeat.member?.name}</small></div>
+          <LastAction drawing drawCard={state.draws?.[ownSeat.id]} label="你的抽牌"/>
+          <div className={'pdk-turn-row pdk-self-turn' + (myTurn ? ' pdk-my-turn' : '')}>
+            <strong role="status">{pending && myTurn ? '抽牌中…' : turnText}</strong>
+            {myTurn && !pending && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}
+          </div>
+        </div>}
         {ownSeat && showBoard && !drawing && <div className={'pdk-footer' + (myTurn ? ' pdk-footer-my-turn' : '')}>
           <div className="pdk-meta-row">
             <div className="pdk-self-head" data-self-seat={ownSeat.id}>
@@ -280,11 +305,11 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
                 <strong>{state.banker === ownSeat.id && <Crown size={13} className="pdk-crown" aria-label="庄家"/>}{ownSeat.member?.name ?? '你'} <small>你 · {ownSeat.label}</small></strong>
                 <small>手牌 {hand.length} 张 · 累计 {room.scores?.[room.selfId] ?? 0}</small>
               </div>
-              <div className="pdk-self-action">{actions[ownSeat.id] && <small>{actions[ownSeat.id].type === 'play' ? '我刚出' : '我'}</small>}<LastAction action={actions[ownSeat.id]} completed={Boolean(completed)} label="我的最近操作"/></div>
+              <div className="pdk-self-action">{actions[ownSeat.id] && <small>{completed ? '上轮' : '本轮'}</small>}<LastAction action={actions[ownSeat.id]} completed={Boolean(completed)} label="我的最近操作"/></div>
             </div>
             <div className={'pdk-turn-row pdk-self-turn' + (myTurn ? ' pdk-my-turn' : '')}>
               {!connected && <WifiOff size={14}/>}<strong role="status">{turnText}</strong>
-              {myTurn && !shouldAutoPass && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}
+              {myTurn && !shouldAutoPass && !pending && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}
             </div>
             <label className={'pdk-auto-pass' + (autoPass ? ' is-enabled' : '')}>
               <input type="checkbox" checked={autoPass} onChange={event => setAutoPassPreference(event.target.checked)} />

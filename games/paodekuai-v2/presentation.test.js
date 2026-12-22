@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { interpretations } from './cards.js';
-import { playedCards, presentationSeats, freshTableAction } from './presentation.js';
+import { playedCards, presentationSeats, freshTableAction, opponentPosition } from './presentation.js';
 const card = (rank, suit = 0) => (rank - 3) * 4 + suit;
 
 test('已确认的癞子顺子按对应点数排序，不修改原牌或牌型', () => {
@@ -38,4 +38,17 @@ test('只对同一牌局连续到达的真实动作做动画，跳过首次加�
   assert.equal(freshTableAction({...prev,connected:false},state,true),null);
   assert.equal(freshTableAction(prev,{...state,version:4},true),null);
   assert.equal(freshTableAction(prev,{...state,id:'new'},true),null);
+});
+test('2–6 人以及六人观战都沿右、上、左的逆时针顺序排座', () => {
+  const expected = [
+    ['top'],
+    ['right-middle','left-middle'],
+    ['right-middle','top','left-middle'],
+    ['right-bottom','right-top','left-top','left-bottom'],
+    ['right-bottom','right-top','top','left-top','left-bottom'],
+    ['right-bottom','right-top','top-right','top-left','left-top','left-bottom'],
+  ];
+  for (let count=1;count<=6;count++) {
+    assert.deepEqual(Array.from({length:count},(_,i)=>opponentPosition(count,i)),expected[count-1]);
+  }
 });

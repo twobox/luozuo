@@ -5,19 +5,6 @@ import { cardFace, rankLabel } from './cards.js';
 import { playedCards } from './presentation.js';
 import { playCardSelectSound, playCountdownBeep } from '../../src/gameAudio.js';
 
-const seatPositions = {
-  1: ['top'],
-  2: ['right-middle', 'left-middle'],
-  3: ['right-middle', 'top', 'left-middle'],
-  4: ['right-bottom', 'right-top', 'left-top', 'left-bottom'],
-  5: ['right-bottom', 'right-top', 'top', 'left-top', 'left-bottom'],
-  6: ['right-bottom', 'right-top', 'top-right', 'top-left', 'left-top', 'left-bottom'],
-};
-
-export function opponentPosition(count, index) {
-  return seatPositions[count]?.[index];
-}
-
 export function Card({ card, asRank, selected, onSelect, onDragStart, disabled, mini = false }) {
   if (card === undefined || card === null) return <span className="pdk-card pdk-back" aria-hidden="true" />;
   const { face, suit, label, red, wild } = cardFace(card);
@@ -36,7 +23,7 @@ export function Card({ card, asRank, selected, onSelect, onDragStart, disabled, 
       if (!disabled && (event.pointerType !== 'mouse' || event.button === 0)) onDragStart(card, event);
     }}
     onClick={event => { if (event.detail === 0) onSelect(card); }}>
-    {content}
+    <span className="pdk-hand-face">{content}</span>
   </button>;
 }
 
@@ -77,17 +64,23 @@ export function HandCards({ cards, chosen, onSelect, onReplaceSelected, disabled
   function startDrag(card, event) {
     const start = cards.indexOf(card);
     if (start < 0) return;
-    drag.current = { start, lastIndex: -1, mode: !chosen.includes(card), base: new Set(chosen), count: chosen.length };
+    const slots = [...container.current.querySelectorAll('[data-card]')].map(node => node.getBoundingClientRect());
+    drag.current = { start, lastIndex: -1, mode: !chosen.includes(card), base: new Set(chosen), count: chosen.length, slots };
     // Capture the real pointer so a touch sweep continues even as a card rises.
     try { container.current?.setPointerCapture(event.pointerId); } catch { /* pointer already released */ }
     applySweep(start);
   }
   function moveDrag(event) {
     if (!drag.current || disabled) return;
-    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-card]');
-    if (!hit || !container.current?.contains(hit)) return;
-    const index = cards.indexOf(Number(hit.dataset.card));
-    if (index >= 0) applySweep(index);
+    const { slots } = drag.current;
+    // Use the original slots, including the small gaps. Raised faces and card
+    // animation never change the underlying gesture's coordinates.
+    const first = slots[0], last = slots.at(-1);
+    if (!first || event.clientY < first.top - 24 || event.clientY > first.bottom + 20) return;
+    if (event.clientX < first.left - 14 || event.clientX > last.right + 14) return;
+    const index = slots.reduce((best, r, i) => Math.abs(event.clientX - (r.left + r.right) / 2) <
+      Math.abs(event.clientX - (slots[best].left + slots[best].right) / 2) ? i : best, 0);
+    applySweep(index);
   }
   return <div ref={container} className="pdk-hand pdk-card-row" role="group" aria-label="你的手牌"
     data-count={cards.length} style={{ '--card-count': cards.length }} onPointerMove={moveDrag}>
@@ -137,7 +130,7 @@ export function OpponentSeat({ seat, state, action, completed, totalScore, isTur
     <div className="pdk-seat-head">
       {member ? <Avatar name={member.name} /> : <span className="pdk-empty-avatar"><Spade size={15} /></span>}
       <div className="pdk-seat-meta">
-        <strong title={member?.name}>{label.replace('号位','号')} · {member?.name ?? '空座位'} {banker && <Crown size={12} className="pdk-crown" aria-label="庄家" />}</strong>
+        <strong title={member?.name}><span className="pdk-seat-number">{label.replace('号位','号')}</span><span className="pdk-seat-name">{member?.name ?? '空座位'}</span> {banker && <Crown size={12} className="pdk-crown" aria-label="庄家" />}</strong>
         <small>{typeof totalScore === 'number' ? '累计 ' + (totalScore > 0 ? '+' : '') + totalScore : '累计 0'}{member && !member.online ? ' · 离线' : ''}</small>
       </div>
       {count !== undefined && !drawing && <div className="pdk-seat-count">
@@ -145,11 +138,12 @@ export function OpponentSeat({ seat, state, action, completed, totalScore, isTur
         {count === 1 && <span className="pdk-last-one">报单</span>}
       </div>}
     </div>
+    <span className="pdk-draw-indicator pdk-card pdk-back" aria-hidden="true"><Spade size={14}/></span>
     <div className="pdk-seat-status">
       {isTurn && clock ? <TurnClock key={clock.id} remaining={clock.remaining} running={clockRunning} />
         : ownsTarget ? <span className="pdk-leading">当前出牌</span> : <span aria-hidden="true">&nbsp;</span>}
     </div>
-    <LastAction action={action} drawing={drawing} drawCard={state?.draws?.[id]} completed={completed} label={label + '最近操作'} />
+    <LastAction action={action} drawing={drawing} drawCard={state?.draws?.[id]} completed={completed} label={label + '本轮操作'} />
   </article>;
 }
 

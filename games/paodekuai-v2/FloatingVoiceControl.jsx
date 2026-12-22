@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Users, Volume2 } from 'lucide-react';
 
-const LEVEL_LABELS = ['静音', '1 档', '2 档', '3 档', '4 档'];
+import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../../src/gameAudio.js';
 
 export function FloatingVoiceControl({ voice, connected }) {
   const [open, setOpen] = useState(false);
@@ -54,15 +54,16 @@ export function FloatingVoiceControl({ voice, connected }) {
             </span>
           </div>
           <label className="voice-volume-level">
-            <span><Volume2 size={15} />接收音量<small>{LEVEL_LABELS[voice.volume] ?? ''}</small></span>
+            <span><Volume2 size={15} />接收音量<small>{gameVolumeLabel(voice.volume)}</small></span>
             <input
               type="range"
               min="0"
-              max="4"
+              max="100"
               step="1"
-              value={voice.volume}
+              value={gameVolumePercent(voice.volume)}
               aria-label="语音接收音量"
-              onChange={event => voice.setVolume(Number(event.target.value))}
+              aria-valuetext={gameVolumeLabel(voice.volume)}
+              onChange={event => voice.setVolume(gameVolumeLevelFromPercent(event.target.value))}
             />
           </label>
           {voice.enabled && (

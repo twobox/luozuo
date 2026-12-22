@@ -1,5 +1,5 @@
 import './room.css';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Bot, ChevronDown, Crown, Eye, Flag, Gamepad2, Link2, LogOut, MessageCircle, Settings2, X,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
@@ -13,6 +13,42 @@ import { SeatMarker } from './MatchPlayers.jsx';
 import { PaodekuaiV2View as GameView } from './View.jsx';
 
 const IS_VOICE_ROOM = false;
+const V2_VOICE_VOLUME_KEY = 'luozuo:paodekuai-v2:voice-volume';
+const SHARED_VOICE_VOLUME_KEY = 'luozuo.voice-volume';
+
+// Shared transport accepts fractional levels, but older game controls expect
+// integer levels. Keep V2's precise preference independent of those controls.
+function useV2Voice(voice) {
+  const sharedAtEntry = useRef(voice.volume);
+  const sharedSetter = voice.setVolume;
+  const [volume, setVolume] = useState(() => {
+    try {
+      const saved = localStorage.getItem(V2_VOICE_VOLUME_KEY);
+      return saved !== null && Number.isFinite(Number(saved))
+        ? Math.max(0, Math.min(4, Number(saved))) : voice.volume;
+    } catch { return voice.volume; }
+  });
+  const apply = useCallback(next => {
+    let original;
+    try { original = localStorage.getItem(SHARED_VOICE_VOLUME_KEY); } catch { /* unavailable storage */ }
+    sharedSetter(next);
+    try {
+      if (original === null) localStorage.removeItem(SHARED_VOICE_VOLUME_KEY);
+      else if (original !== undefined) localStorage.setItem(SHARED_VOICE_VOLUME_KEY, original);
+    } catch { /* unavailable storage */ }
+  }, [sharedSetter]);
+  useEffect(() => {
+    apply(volume);
+  }, [apply, volume]);
+  useEffect(() => () => {
+    // Restore the previous shared level when switching to another game.
+    apply(sharedAtEntry.current);
+  }, [apply]);
+  return { ...voice, volume, setVolume(next) {
+    setVolume(next);
+    try { localStorage.setItem(V2_VOICE_VOLUME_KEY, String(next)); } catch { /* unavailable storage */ }
+  } };
+}
 
 
 
@@ -71,7 +107,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
   );
 }
 
-function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, myTurn }) {
+function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, myTurn, voiceVolume }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showVoices, setShowVoices] = useState(false);
@@ -91,9 +127,13 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   }, [chatOpen]);
   useEffect(() => {
     // Don't lose a player's draft or hide the table behind a software keyboard
-    // on the arrival of their turn. The chat itself remains open.
+    // on the arrival of their turn. Keep the draft mounted when chat closes.
     if (immersive && myTurn && window.matchMedia('(max-width: 900px), (orientation: landscape) and (max-height: 550px)').matches) chatInput.current?.blur();
   }, [immersive, myTurn]);
+
+  useEffect(() => {
+    if (activeAudio.current) activeAudio.current.volume = voiceVolume / 4;
+  }, [voiceVolume]);
 
   function playChatAudio(src) {
     if (!src) return;
@@ -103,7 +143,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
         activeAudio.current.currentTime = 0;
       }
       const audio = new Audio(src);
-      audio.volume = 0.9;
+      audio.volume = voiceVolume / 4;
       activeAudio.current = audio;
       void audio.play().catch(() => {});
     } catch { /* ignore autoplay restriction */ }
@@ -203,7 +243,8 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   );
 }
 
-export function Room({ room, connected, send, notify, leave, confirm, voice }) {
+export function Room({ room, connected, send, notify, leave, confirm, voice: sharedVoice }) {
+  const voice = useV2Voice(sharedVoice);
   const game = gameById.get(room.game);
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
@@ -218,6 +259,13 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   const immersive = Boolean(room.match && (active || returnedMatch !== room.match.state.id));
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
   const myTurn = active && ownSeat?.id === room.match.state.turn;
+  useEffect(() => {
+    if (immersive && myTurn && window.matchMedia('(max-width: 900px), (orientation: landscape) and (max-height: 550px)').matches) {
+      // Only on the arrival of the turn, not when the player deliberately reopens chat.
+      document.querySelector('.room-scope-paodekuai-v2 .chat-form input')?.blur();
+      setChatOpen(false);
+    }
+  }, [immersive, myTurn]);
   const lastChatId = room.messages.findLast(message => message.kind !== 'system')?.id ?? null;
   const [seenChatId, setSeenChatId] = useState(lastChatId);
   const unreadChat = Boolean(lastChatId && lastChatId !== seenChatId);
@@ -284,7 +332,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
         <aside className="room-side" aria-label="房间与聊天">
           {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
-          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, myTurn }} onClose={() => setChatOpen(false)} onLeave={leave} />
+          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, myTurn }} voiceVolume={voice.volume} onClose={() => setChatOpen(false)} onLeave={leave} />
           {!immersive && <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>}
         </aside>
       </div>
