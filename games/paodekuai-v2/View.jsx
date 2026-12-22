@@ -234,6 +234,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
   const [selection, setSelection] = useState({ turnId: null, cards: [] });
   const [pickedComboKey, setPickedComboKey] = useState(null);
   const [hint, setHint] = useState({ turnId: null, index: -1 });
+  const [autoPass, setAutoPass] = useState(false);
   const [recentHistory, setRecentHistory] = useState([]);
   const historyRef = useRef({ id: null, key: null });
 
@@ -337,8 +338,8 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
     prevTurnRef.current = state.turn;
   }, [available, state?.turn, ownSeat?.id]);
 
-  // 吃不起牌时保留短暂自动不出，给玩家一个明确的倒计时
-  const cannotBeat = Boolean(enabled && !drawing && suggestions.length === 0 && chosen.length === 0);
+  // 只有玩家主动开启后，吃不起牌才会短暂自动不出。
+  const cannotBeat = Boolean(autoPass && enabled && !drawing && suggestions.length === 0 && chosen.length === 0);
   const actRef = useRef(null);
   actRef.current = act;
   const [autoPassRemaining, setAutoPassRemaining] = useState(0);
@@ -376,9 +377,11 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
   if (chosen.length) {
     if (!allCombos.length) selectionLabel = '无效牌型（大小王不能单出）';
     else if (!legalCombos.length) selectionLabel = allCombos[0].label + ' · 压不过桌面牌';
-    else selectionLabel = activeCombo?.label ?? '';
+    else selectionLabel = activeCombo ? `${activeCombo.label} · 已选 ${chosen.length} 张` : '';
   } else if (cannotBeat) {
     selectionLabel = `${autoPassRemaining || 3} 秒后自动不出`;
+  } else if (enabled && !drawing && suggestions.length === 0) {
+    selectionLabel = '当前没有可压牌';
   }
 
   const bgm = useGameBgm({ src: '/voices/doudizhu/bgm.mp3', active: true, volume: 0.24 });
@@ -678,6 +681,14 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
 
             {active && !drawing && (
               <div className="pdk-actions" role="group" aria-label="出牌操作">
+                <label className={'pdk-auto-pass' + (autoPass ? ' is-enabled' : '')}>
+                  <input
+                    type="checkbox"
+                    checked={autoPass}
+                    onChange={event => setAutoPass(event.target.checked)}
+                  />
+                  <span>无牌可压时自动不出</span>
+                </label>
                 <button type="button" className="button pdk-secondary" disabled={!canPass} onClick={() => act({ type: 'pass' })}>
                   不出
                 </button>
@@ -699,7 +710,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, fullsc
               <div className="pdk-self-meta">
                 <strong>
                   {state?.banker === ownSeat.id && <Crown size={14} className="pdk-crown" aria-label="庄家" />}
-                  {ownSeat.member?.name ?? '你'} <small>你 · {ownSeat.label}{ownSeat.member && typeof room.scores?.[ownSeat.member.id] === 'number' ? ` · 累计 ${room.scores[ownSeat.member.id] > 0 ? '+' : ''}${room.scores[ownSeat.member.id]}` : ''}</small>
+                  {ownSeat.member?.name ?? '你'} <small>你 · {ownSeat.label} · 手牌 {hand.length} 张{ownSeat.member && typeof room.scores?.[ownSeat.member.id] === 'number' ? ` · 累计 ${room.scores[ownSeat.member.id] > 0 ? '+' : ''}${room.scores[ownSeat.member.id]}` : ''}</small>
                 </strong>
                 {myTurn && match?.clock && (
                   <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow />

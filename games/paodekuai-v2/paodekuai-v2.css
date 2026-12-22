@@ -1218,3 +1218,49 @@
     backdrop-filter: blur(10px);
   }
 }
+
+:where(.room-scope-paodekuai-v2) .pdk-auto-pass {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d8e6d950;
+  border-radius: 10px;
+  background: #0b3027a8;
+  color: var(--pdk-muted);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+:where(.room-scope-paodekuai-v2) .pdk-auto-pass:hover {
+  border-color: #f0c66e88;
+  color: var(--pdk-cream);
+}
+
+:where(.room-scope-paodekuai-v2) .pdk-auto-pass.is-enabled {
+  border-color: #f0c66e;
+  background: #f0c66e22;
+  color: #ffe8a8;
+}
+
+:where(.room-scope-paodekuai-v2) .pdk-auto-pass input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #e4bd62;
+}
+
+:where(.room-scope-paodekuai-v2) .pdk-auto-pass:focus-within {
+  outline: 2px solid #f0c66e;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  :where(.room-scope-paodekuai-v2) .pdk-auto-pass {
+    width: 100%;
+    justify-content: center;
+    min-height: 38px;
+  }
+}
