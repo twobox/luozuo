@@ -1,7 +1,7 @@
 import './room.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2, Settings2,
+  Bot, ChevronDown, Crown, Eye, Flag, Gamepad2, Link2, LogOut, MessageCircle, Settings2, X,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
@@ -13,7 +13,7 @@ import { SeatMarker } from './MatchPlayers.jsx';
 import { PaodekuaiV2View as GameView } from './View.jsx';
 
 const IS_VOICE_ROOM = false;
-const INLINE_FULLSCREEN = true;
+
 
 
 
@@ -185,101 +185,6 @@ function RoomChat({ room, connected, send }) {
   );
 }
 
-function VoiceAction({ voice, connected }) {
-  const count = voice.voiceMembers.length;
-  return (
-    <div className="voice-header-actions" aria-label="房间语音">
-      {voice.enabled && (
-        <button
-          type="button"
-          className="button button-outline voice-mute-btn"
-          aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}
-          title={voice.muted ? '开启麦克风' : '静音麦克风'}
-          onClick={voice.toggleMute}
-        >
-          {voice.muted ? <MicOff size={17} /> : <Mic size={17} />}
-        </button>
-      )}
-      <button
-        type="button"
-        className={'button ' + (voice.enabled ? 'button-outline' : 'button-primary')}
-        onClick={voice.toggle}
-        disabled={!connected || voice.busy}
-      >
-        <Volume2 size={17} />
-        <span>
-          {voice.busy ? '连接中…' : voice.enabled ? `退出语音${count ? ` (${count})` : ''}` : `加入语音${count ? ` (${count})` : ''}`}
-        </span>
-      </button>
-    </div>
-  );
-}
-
-function usePlayFullscreen() {
-  const stageRef = useRef(null);
-  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
-  const [nativeFullscreen, setNativeFullscreen] = useState(false);
-  const isFullscreen = nativeFullscreen || pseudoFullscreen;
-
-  useEffect(() => {
-    const onChange = () => setNativeFullscreen(document.fullscreenElement === stageRef.current);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-
-  useEffect(() => {
-    if (!pseudoFullscreen) return undefined;
-    const onKey = event => { if (event.key === 'Escape') setPseudoFullscreen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [pseudoFullscreen]);
-
-  const toggleFullscreen = useCallback(async () => {
-    const el = stageRef.current;
-    if (!el) return;
-    if (document.fullscreenElement === el) {
-      try { await document.exitFullscreen(); } catch { setNativeFullscreen(false); }
-      return;
-    }
-    if (pseudoFullscreen) {
-      setPseudoFullscreen(false);
-      return;
-    }
-    if (typeof el.requestFullscreen === 'function') {
-      try {
-        await el.requestFullscreen();
-        return;
-      } catch {
-        // Fallback to CSS fullscreen when native API is blocked (e.g. iOS Safari)
-      }
-    }
-    setPseudoFullscreen(true);
-  }, [pseudoFullscreen]);
-
-  return { stageRef, isFullscreen, toggleFullscreen };
-}
-
-function PlayStage({ children, fullscreen, inlineFullscreen = false }) {
-  const { stageRef, isFullscreen, toggleFullscreen } = fullscreen;
-
-  return (
-    <div ref={stageRef} className={'play-stage' + (isFullscreen ? ' is-fullscreen' : '')}>
-      {children}
-      {isFullscreen && !inlineFullscreen && (
-        <button
-          type="button"
-          className="stage-fullscreen-btn"
-          aria-label="退出全屏"
-          title="退出全屏"
-          onClick={() => void toggleFullscreen()}
-        >
-          <Minimize2 size={19} />
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   const game = gameById.get(room.game);
   const [choose, setChoose] = useState(false);
@@ -287,9 +192,29 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   const [inviting, setInviting] = useState(false);
   const [botDialog, setBotDialog] = useState(null);
   const [settingsDialog, setSettingsDialog] = useState(false);
-  const fullscreen = usePlayFullscreen();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [returnedMatch, setReturnedMatch] = useState(null);
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
+  const immersive = Boolean(room.match && (active || returnedMatch !== room.match.state.id));
+
+  useEffect(() => {
+    if (!immersive) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [immersive]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = event => { if (event.key === 'Escape') setDrawerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
+  function returnToRoom() {
+    setDrawerOpen(false);
+    setReturnedMatch(room.match?.state.id);
+  }
 
   async function invite() {
     if (inviting) return;
@@ -304,7 +229,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   }
 
   return (
-    <main className="container room-page room-scope-paodekuai-v2">
+    <main className={'container room-page room-scope-paodekuai-v2' + (immersive ? ' pdk-immersive' : '')}>
       <div className="room-title-row">
         <div className="room-title">
           <h1>{game.name}</h1>
@@ -317,24 +242,24 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
           </button>}
           {host && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
-          {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
-            aria-label="牌桌全屏" title="牌桌全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
-          {IS_VOICE_ROOM
-            ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
-            : !INLINE_FULLSCREEN && <VoiceAction {...{ voice, connected }} />}
         </div>
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
         <div className="room-main">
-          <PlayStage fullscreen={fullscreen} inlineFullscreen={INLINE_FULLSCREEN}>
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, fullscreen }} />
-          </PlayStage>
+          <div className="play-stage">
+            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive }}
+              onRoom={() => setDrawerOpen(true)} onReturnToRoom={returnToRoom} />
+          </div>
         </div>
-        <aside className="room-side">
+        {immersive && drawerOpen && <button type="button" className="pdk-drawer-scrim" aria-label="关闭房间面板" onClick={() => setDrawerOpen(false)} />}
+        <aside className={'room-side' + (drawerOpen ? ' pdk-drawer-open' : '')} aria-label="房间与聊天">
+          {immersive && <div className="pdk-drawer-header"><strong>房间 {room.code}</strong><button type="button" className="icon-button" aria-label="关闭房间面板" onClick={() => setDrawerOpen(false)}><X size={20}/></button></div>}
           {!IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
           <RoomChat {...{ room, connected, send }} />
+          {active && room.seats.some(seat => seat.playerId === room.selfId) && <button type="button" className="button button-outline" disabled={!connected}
+            onClick={() => confirm({ title: '确定认输？', text: '认输后本局将提前结束并按剩余牌结算。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16}/> 认输</button>}
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
       </div>
