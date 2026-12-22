@@ -1,0 +1,87 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { freshTableAction } from './presentation.js';
+
+const center = node => {
+  if (!node) return null;
+  const r = node.getBoundingClientRect();
+  return r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+};
+
+export function useTableMotion({ root, state, result, connected, ownSeat }) {
+  const previous = useRef(null);
+  const selectedOrigins = useRef(null);
+  const [heldResult, setHeldResult] = useState(null);
+  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const liveWin = !reduce && Boolean(result && previous.current?.result === false &&
+    freshTableAction(previous.current, state, connected)?.type === 'play');
+  // Show the real winning move for a short moment before its result panel.
+  // The match is already ended on the server, and no action becomes enabled.
+  const finalMove = liveWin || Boolean(result && heldResult === state?.id);
+
+  function rememberHand(cards) {
+    const coords = {};
+    for (const node of root.current?.querySelectorAll('.pdk-hand [data-card]') ?? []) {
+      if (cards.includes(Number(node.dataset.card))) coords[node.dataset.card] = center(node);
+    }
+    selectedOrigins.current = { id: state?.id, version: state?.version, coords };
+  }
+
+  useLayoutEffect(() => {
+    const prior = previous.current;
+    const action = freshTableAction(prior, state, connected);
+    previous.current = state ? { id: state.id, version: state.version, connected, result: Boolean(result), hand: state.hand ?? [] } : null;
+    const panel = root.current;
+    const animations = [];
+    const animate = (element, frames, options) => {
+      if (!element?.animate) return;
+      animations.push(element.animate(frames, options));
+    };
+    let holdTimer;
+    if (liveWin) {
+      setHeldResult(state.id);
+      holdTimer = setTimeout(() => setHeldResult(null), 480);
+    } else setHeldResult(null);
+
+    if (action && panel && !reduce && document.visibilityState !== 'hidden') {
+      const isSelf = action.seat === ownSeat?.id;
+      const source = isSelf ? panel.querySelector('.pdk-self-head') :
+        Array.from(panel.querySelectorAll('.pdk-seat')).find(node => node.dataset.seat === action.seat);
+      const sourceHead = isSelf ? panel.querySelector('.pdk-hand') : source?.querySelector('.pdk-seat-head');
+      if (action.type === 'play' && state.trick?.seat === action.seat) {
+        const ownOrigins = selectedOrigins.current;
+        const origin = center(sourceHead) ?? center(source);
+        const cards = panel.querySelectorAll('.pdk-trick-cards [data-played-card]');
+        for (const [index, node] of Array.from(cards).entries()) {
+          const end = center(node);
+          const cardOrigin = isSelf && ownOrigins?.id === state.id && ownOrigins.version === prior.version
+            ? ownOrigins.coords[node.dataset.playedCard] : null;
+          const start = cardOrigin ?? origin;
+          if (!end || !start) continue;
+          const dx = start.x - end.x, dy = start.y - end.y;
+          animate(node, [
+            { transform: `translate(${dx}px,${dy}px) scale(.55)`, opacity: .35, zIndex: 4 },
+            { transform: `translate(${dx*.08}px,${dy*.08}px) scale(1.035)`, opacity: 1, offset: .86, zIndex: 4 },
+            { transform: 'translate(0,0) scale(1)', opacity: 1, zIndex: 4 },
+          ], { duration: 320, delay: Math.min(index*12,48), easing: 'cubic-bezier(.23,.75,.24,1)', fill: 'backwards' });
+        }
+        selectedOrigins.current = null;
+      }
+      const ownAction = source?.querySelector('.pdk-last-action');
+      animate(ownAction, [{opacity:.5,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}], {duration:220,easing:'ease-out'});
+      // The source seat always gets visual acknowledgement, even on a pass.
+      animate(source, [{boxShadow:'0 0 0 2px #f8d983, 0 0 16px #e9c26e66'},{boxShadow:'none'}], {duration:520,easing:'ease-out'});
+      if (action.drewSeat === ownSeat?.id) {
+        const newCard = Array.from(panel.querySelectorAll('.pdk-hand [data-card]'))
+          .find(node => !prior.hand.includes(Number(node.dataset.card)));
+        animate(newCard, [{filter:'brightness(1.23)',boxShadow:'0 0 0 3px #ffce70'},{filter:'brightness(1)',boxShadow:'0 3px 7px #071f1950'}],
+          {duration:700,easing:'ease-out'});
+      }
+    }
+    return () => {
+      clearTimeout(holdTimer);
+      for (const animation of animations) animation.cancel();
+    };
+    // Clock, chat and selection updates must never replay a confirmed action.
+  }, [state?.id, state?.version, connected, Boolean(result)]);
+  return { finalMove, rememberHand };
+}
