@@ -1,7 +1,7 @@
 import './room.css';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bot, ChevronDown, Crown, Eye, Flag, Gamepad2, Link2, LogOut, MessageCircle, Settings2, X,
+  ArrowLeft, Bot, ChevronDown, Crown, Eye, Flag, Gamepad2, Link2, LogOut, MessageCircle, Settings2, X,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
@@ -71,18 +71,29 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
   );
 }
 
-function RoomChat({ room, connected, send }) {
+function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, myTurn }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showVoices, setShowVoices] = useState(false);
   const [voiceCooldown, setVoiceCooldown] = useState(0);
   const [pending, setPending] = useState(false);
   const messages = useRef(null);
+  const chatInput = useRef(null);
   const seenVoiceIds = useRef(null);
   const activeAudio = useRef(null);
   const lastId = room.messages.at(-1)?.id;
 
-  useEffect(() => { messages.current.scrollTop = messages.current.scrollHeight; }, [lastId]);
+  useEffect(() => {
+    if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
+  }, [lastId, chatOpen]);
+  useEffect(() => {
+    if (!chatOpen) { setShowEmoji(false); setShowVoices(false); }
+  }, [chatOpen]);
+  useEffect(() => {
+    // Don't lose a player's draft or hide the table behind a software keyboard
+    // on the arrival of their turn. The chat itself remains open.
+    if (immersive && myTurn && window.matchMedia('(max-width: 900px), (orientation: landscape) and (max-height: 550px)').matches) chatInput.current?.blur();
+  }, [immersive, myTurn]);
 
   function playChatAudio(src) {
     if (!src) return;
@@ -142,9 +153,14 @@ function RoomChat({ room, connected, send }) {
   }
 
   return (
-    <section className="side-panel chat-panel" aria-label="房间聊天">
-      <div className="side-heading"><h2><MessageCircle size={17} /> 房间聊天</h2></div>
+    <section className={'side-panel chat-panel' + (immersive ? ' pdk-inline-chat' : '')} aria-label="房间聊天">
+      <div className="side-heading">
+        {immersive && <button type="button" className="icon-button pdk-chat-exit" aria-label="退出房间" title="退出房间" onClick={onLeave}><ArrowLeft size={21}/></button>}
+        <h2><MessageCircle size={17} /> 房间聊天</h2>
+        {immersive && <button type="button" className="icon-button pdk-close-chat" aria-label="关闭聊天面板" title="关闭聊天" onClick={onClose}><X size={20}/></button>}
+      </div>
       <div className="messages" ref={messages} role="log" aria-label="聊天记录">
+        {immersive && !room.messages.some(message => message.kind !== 'system') && <p className="pdk-chat-empty">暂无聊天消息</p>}
         {room.messages.map(message => message.kind === 'system'
           ? <p key={message.id} className="system-message">{message.text}</p>
           : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
@@ -161,12 +177,14 @@ function RoomChat({ room, connected, send }) {
       </div>
       <form className="chat-form" onSubmit={submit}>
         {showEmoji && <div className="emoji-picker" aria-label="选择表情">
+          {immersive && <button type="button" className="pdk-close-picker" aria-label="关闭表情" onClick={() => setShowEmoji(false)}><X size={17}/></button>}
           {reactions.map(emoji => <button type="button" key={emoji} onClick={() => {
             setShowEmoji(false);
             void send('chat:send', { reaction: emoji });
           }}>{emoji}</button>)}
         </div>}
         {showVoices && <div className="voice-picker" aria-label="选择快捷语音">
+          {immersive && <button type="button" className="pdk-close-picker" aria-label="关闭快捷语音" onClick={() => setShowVoices(false)}><X size={17}/></button>}
           {chatVoices.map(item => <button type="button" key={item.id} disabled={voiceCooldown > 0}
             onClick={() => void sendVoice(item)}>
             <Volume2 size={13} aria-hidden="true" /><span>{item.text}</span>
@@ -178,7 +196,7 @@ function RoomChat({ room, connected, send }) {
         <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
           aria-expanded={showVoices} disabled={!connected}
           onClick={() => { setShowEmoji(false); setShowVoices(current => !current); }}><Volume2 size={19} /></button>
-        <input aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text} onChange={event => setText(event.target.value)} />
+        <input ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text} onChange={event => setText(event.target.value)} />
         <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
       </form>
     </section>
@@ -192,11 +210,20 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   const [inviting, setInviting] = useState(false);
   const [botDialog, setBotDialog] = useState(null);
   const [settingsDialog, setSettingsDialog] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [roomInfoOpen, setRoomInfoOpen] = useState(false);
   const [returnedMatch, setReturnedMatch] = useState(null);
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
   const immersive = Boolean(room.match && (active || returnedMatch !== room.match.state.id));
+  const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
+  const myTurn = active && ownSeat?.id === room.match.state.turn;
+  const lastChatId = room.messages.findLast(message => message.kind !== 'system')?.id ?? null;
+  const [seenChatId, setSeenChatId] = useState(lastChatId);
+  const unreadChat = Boolean(lastChatId && lastChatId !== seenChatId);
+  useEffect(() => {
+    if (chatOpen || !immersive) setSeenChatId(lastChatId);
+  }, [lastChatId, chatOpen, immersive]);
 
   useEffect(() => {
     if (!immersive) return;
@@ -205,14 +232,15 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
     return () => { document.body.style.overflow = previous; };
   }, [immersive]);
   useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = event => { if (event.key === 'Escape') setDrawerOpen(false); };
+    if (!chatOpen) return;
+    const onKey = event => { if (event.key === 'Escape') setChatOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
+  }, [chatOpen]);
 
   function returnToRoom() {
-    setDrawerOpen(false);
+    setChatOpen(false);
+    setRoomInfoOpen(false);
     setReturnedMatch(room.match?.state.id);
   }
 
@@ -229,7 +257,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   }
 
   return (
-    <main className={'container room-page room-scope-paodekuai-v2' + (immersive ? ' pdk-immersive' : '')}>
+    <main className={'container room-page room-scope-paodekuai-v2' + (immersive ? ' pdk-immersive' : '') + (immersive && chatOpen ? ' pdk-chat-open' : '')}>
       <div className="room-title-row">
         <div className="room-title">
           <h1>{game.name}</h1>
@@ -248,21 +276,28 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
       <div className="room-grid">
         <div className="room-main">
           <div className="play-stage">
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive }}
-              onRoom={() => setDrawerOpen(true)} onReturnToRoom={returnToRoom} />
+            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat }}
+              onRoom={() => setChatOpen(value => !value)} onRoomInfo={() => setRoomInfoOpen(true)}
+              onLeave={leave} onReturnToRoom={returnToRoom} />
           </div>
         </div>
-        {immersive && drawerOpen && <button type="button" className="pdk-drawer-scrim" aria-label="关闭房间面板" onClick={() => setDrawerOpen(false)} />}
-        <aside className={'room-side' + (drawerOpen ? ' pdk-drawer-open' : '')} aria-label="房间与聊天">
-          {immersive && <div className="pdk-drawer-header"><strong>房间 {room.code}</strong><button type="button" className="icon-button" aria-label="关闭房间面板" onClick={() => setDrawerOpen(false)}><X size={20}/></button></div>}
-          {!IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
+        <aside className="room-side" aria-label="房间与聊天">
+          {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
-          <RoomChat {...{ room, connected, send }} />
-          {active && room.seats.some(seat => seat.playerId === room.selfId) && <button type="button" className="button button-outline" disabled={!connected}
-            onClick={() => confirm({ title: '确定认输？', text: '认输后本局将提前结束并按剩余牌结算。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16}/> 认输</button>}
-          <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
+          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, myTurn }} onClose={() => setChatOpen(false)} onLeave={leave} />
+          {!immersive && <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>}
         </aside>
       </div>
+      {roomInfoOpen && immersive && <Dialog title={'房间 ' + room.code} icon={Users} onClose={() => setRoomInfoOpen(false)}>
+        <div className="pdk-room-info-content">
+          <Players {...{ room, connected, send, inviting }} onInvite={() => { setRoomInfoOpen(false); void invite(); }}
+            onAddBot={seatId => { setRoomInfoOpen(false); setBotDialog({ seatId }); }}
+            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
+          {active && ownSeat && <button type="button" className="button button-outline" disabled={!connected}
+            onClick={() => { setRoomInfoOpen(false); confirm({ title: '确定认输？', text: '认输后本局将提前结束并按剩余牌结算。', label: '认输', action: () => send('match:forfeit') }); }}><Flag size={16}/> 认输</button>}
+          {!active && <button type="button" className="button button-outline" onClick={returnToRoom}>返回房间</button>}
+        </div>
+      </Dialog>}
       {choose && <Dialog title="切换游戏" icon={Gamepad2} onClose={() => setChoose(false)}>
         <p className="dialog-description">房间号和邀请链接可以继续使用。</p>
         <div className="game-picker">

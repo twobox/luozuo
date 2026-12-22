@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clock3, Crown, Spade, Trophy, RotateCcw, ArrowLeft } from 'lucide-react';
 import { Avatar } from './RoomUI.jsx';
-import { cardFace } from './cards.js';
+import { cardFace, rankLabel } from './cards.js';
+import { playedCards } from './presentation.js';
 import { playCardSelectSound, playCountdownBeep } from '../../src/gameAudio.js';
 
 const seatPositions = {
@@ -17,17 +18,18 @@ export function opponentPosition(count, index) {
   return seatPositions[count]?.[index];
 }
 
-export function Card({ card, selected, onSelect, onDragStart, disabled, mini = false }) {
+export function Card({ card, asRank, selected, onSelect, onDragStart, disabled, mini = false }) {
   if (card === undefined || card === null) return <span className="pdk-card pdk-back" aria-hidden="true" />;
   const { face, suit, label, red, wild } = cardFace(card);
-  const classes = 'pdk-card' + (mini ? ' pdk-mini' : '') + (red ? ' pdk-red' : '')
+  const assignment = asRank !== undefined ? rankLabel(asRank) : null;
+  const classes = 'pdk-card' + (assignment ? ' pdk-assigned' : '') + (mini ? ' pdk-mini' : '') + (red ? ' pdk-red' : '')
     + (wild ? ' pdk-wild' : '') + (selected ? ' pdk-selected' : '');
   const content = <>
     <span className="pdk-corner" aria-hidden="true"><strong>{face}</strong><span>{suit}</span></span>
-    {!mini && <span className="pdk-card-art" aria-hidden="true">{wild ? <Spade size="1em" /> : suit}</span>}
-    {wild && !mini && <span className="pdk-wild-tag" aria-hidden="true">癞</span>}
+    {!mini && !assignment && <span className="pdk-card-art" aria-hidden="true">{wild ? <Spade size="1em" /> : suit}</span>}
+    {assignment ? <span className="pdk-wild-assignment" aria-hidden="true">代{assignment}</span> : wild && !mini && <span className="pdk-wild-tag" aria-hidden="true">癞</span>}
   </>;
-  if (!onSelect) return <span className={classes} role="img" aria-label={label}>{content}</span>;
+  if (!onSelect) return <span className={classes} data-played-card={card} role="img" aria-label={label + (assignment ? "，代 " + assignment : "")}>{content}</span>;
   return <button type="button" data-card={card} className={classes}
     aria-label={label + (wild ? '（癞子）' : '')} aria-pressed={selected} disabled={disabled}
     onPointerDown={event => {
@@ -38,10 +40,10 @@ export function Card({ card, selected, onSelect, onDragStart, disabled, mini = f
   </button>;
 }
 
-export function CardRow({ cards, mini = false, className = '', label }) {
+export function CardRow({ cards, combo, mini = false, className = '', label }) {
   return <div className={'pdk-card-row ' + className} role={label ? 'group' : undefined} aria-label={label}
     data-count={cards.length} style={{ '--card-count': cards.length }}>
-    {cards.map(card => <Card key={card} card={card} mini={mini} />)}
+    {playedCards(cards, combo).map(({card, asRank}) => <Card key={card} card={card} asRank={asRank} mini={mini} />)}
   </div>;
 }
 
@@ -116,20 +118,21 @@ export function TurnClock({ remaining, running, beepOnLow = false }) {
 }
 
 export function LastAction({ action, drawing, drawCard, completed, label }) {
-  return <div className={'pdk-last-action' + (completed ? ' pdk-completed' : '')} aria-label={label}>
+  return <div className={'pdk-last-action' + (action?.type === 'play' ? ' pdk-last-play' : action?.type === 'pass' ? ' pdk-last-pass' : '') + (completed ? ' pdk-completed' : '')} aria-label={label}>
     {drawing ? (drawCard === undefined ? <span className="pdk-action-empty">待抽牌</span>
       : <CardRow cards={[drawCard]} mini className="pdk-seat-cards" />)
-      : action?.type === 'play' ? <CardRow cards={action.cards} mini className="pdk-seat-cards" label={action.combo?.label} />
+      : action?.type === 'play' ? <CardRow cards={action.cards} combo={action.combo} mini className="pdk-seat-cards" label={action.combo?.label} />
         : action?.type === 'pass' ? <span className="pdk-pass-tag">不出</span>
           : <span className="pdk-action-empty">—</span>}
   </div>;
 }
 
-export function OpponentSeat({ seat, state, action, completed, totalScore, isTurn, clock, clockRunning, position, drawing, active }) {
+export function OpponentSeat({ seat, state, action, completed, totalScore, isTurn, clock, clockRunning, position, drawing, active, lastActor }) {
   const { id, label, member } = seat;
   const count = state?.counts?.[id];
   const banker = state?.banker === id;
-  return <article className={'pdk-seat' + (isTurn ? ' pdk-acting' : '') + (count === 1 && !drawing ? ' pdk-one-card' : '')}
+  const ownsTarget = active && !drawing && state?.trick?.seat === id;
+  return <article className={'pdk-seat' + (ownsTarget ? ' pdk-owns-target' : '') + (lastActor ? ' pdk-last-actor' : '') + (isTurn ? ' pdk-acting' : '') + (count === 1 && !drawing ? ' pdk-one-card' : '')}
     data-seat={id} data-place={position} aria-current={isTurn || undefined} aria-label={label + (member?.name ? ' ' + member.name : '')}>
     <div className="pdk-seat-head">
       {member ? <Avatar name={member.name} /> : <span className="pdk-empty-avatar"><Spade size={15} /></span>}
@@ -144,14 +147,14 @@ export function OpponentSeat({ seat, state, action, completed, totalScore, isTur
     </div>
     <div className="pdk-seat-status">
       {isTurn && clock ? <TurnClock key={clock.id} remaining={clock.remaining} running={clockRunning} />
-        : active && state?.trick?.seat === id ? <span className="pdk-leading">当前最大</span> : <span aria-hidden="true">&nbsp;</span>}
+        : ownsTarget ? <span className="pdk-leading">当前出牌</span> : <span aria-hidden="true">&nbsp;</span>}
     </div>
     <LastAction action={action} drawing={drawing} drawCard={state?.draws?.[id]} completed={completed} label={label + '最近操作'} />
   </article>;
 }
 
 const forfeitLabels = { left: '离开房间', timedOut: '断线超时', resigned: '认输' };
-export function Settlement({ result, state, room, seats, nameBySeat, base, multiplier, host, allReady, connected, pending, onRematch, onRoom }) {
+export function Settlement({ result, state, room, seats, nameBySeat, base, multiplier, host, allReady, connected, pending, onRematch, onRoom, immersive }) {
   return <section className="pdk-settlement" aria-label="本局结算">
     <div className="pdk-result-header">
       <Trophy size={30} aria-hidden="true" />
@@ -163,12 +166,12 @@ export function Settlement({ result, state, room, seats, nameBySeat, base, multi
       <ul className="pdk-scores" aria-label="本局得分">
         {seats.map(seat => {
           const score = result.scores?.[seat.id] ?? 0;
-          const total = room.scores?.[seat.member?.id] ?? 0;
+          const total = room.scores?.[seat.playerId ?? seat.member?.id] ?? 0;
           const cards = state?.remainingHands?.[seat.id] ?? [];
           return <li key={seat.id}>
             <div className="pdk-score-player">
               <div className="pdk-score-name">{state?.banker === seat.id && <Crown size={13} className="pdk-crown" />}{nameBySeat(seat.id)}
-                {seat.member?.id === room.selfId && <small>你</small>} <small>{cards.length ? '剩 ' + cards.length + ' 张' : '已出完'}</small></div>
+                {(seat.playerId ?? seat.member?.id) === room.selfId && <small>你</small>} <small>{state?.phase === 'draw' ? '未发牌' : cards.length ? '剩 ' + cards.length + ' 张' : '已出完'}</small></div>
               {cards.length > 0 && <CardRow cards={cards} mini className="pdk-score-cards" label={nameBySeat(seat.id) + '剩余手牌'} />}
             </div>
             <strong className={score > 0 ? 'pdk-positive' : score < 0 ? 'pdk-negative' : ''}>{score > 0 ? '+' : ''}{score}</strong>
@@ -178,7 +181,7 @@ export function Settlement({ result, state, room, seats, nameBySeat, base, multi
       </ul>
     </div>
     <div className="pdk-result-actions">
-      <button type="button" className="button pdk-secondary" onClick={onRoom}><ArrowLeft size={16} /> 返回房间</button>
+      {immersive && <button type="button" className="button pdk-secondary" onClick={onRoom}><ArrowLeft size={16} /> 返回房间</button>}
       {host ? <button type="button" className="button pdk-primary" disabled={!connected || !allReady || pending} onClick={onRematch}><RotateCcw size={16}/> 再来一局</button>
         : <span className="pdk-rematch-hint">等待房主开始下一局</span>}
     </div>

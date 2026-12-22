@@ -313,8 +313,8 @@
   background: var(--subtle);
 }
 
-/* Only V2 enters this full-viewport layout. The room tools remain available
-   in a dismissible drawer; no shared header or global stylesheet is changed. */
+/* Only V2 enters this full-viewport layout. Chat occupies an independent
+   grid track, never a scrim or an overlay on an active table. */
 .room-scope-paodekuai-v2.pdk-immersive {
   position: fixed; inset: 0; z-index: 8; width: 100%; max-width: none;
   height: 100vh; height: 100dvh; padding: 0; margin: 0;
@@ -326,15 +326,93 @@
 .room-scope-paodekuai-v2.pdk-immersive .room-main,
 .room-scope-paodekuai-v2.pdk-immersive .play-stage { display: block; height: 100%; min-height: 0; min-width: 0; }
 .room-scope-paodekuai-v2.pdk-immersive .room-side { display: none; }
-.room-scope-paodekuai-v2.pdk-immersive .room-side.pdk-drawer-open {
-  display: flex; position: absolute; z-index: 52; right: 0; top: 0; bottom: 0;
-  width: min(400px, 92vw); padding: max(10px, env(safe-area-inset-top)) 11px max(12px, env(safe-area-inset-bottom));
-  background: var(--white); overflow-y: auto; overscroll-behavior: contain;
-  box-shadow: -12px 0 40px #051a1480;
+
+.room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-grid {
+  display: grid; grid-template-columns: minmax(0,1fr) clamp(260px,23vw,320px);
+  gap: 0; align-items: stretch;
 }
-.room-scope-paodekuai-v2 .pdk-drawer-header { display: flex; align-items: center; justify-content: space-between; color: var(--ink); }
-.room-scope-paodekuai-v2 .pdk-drawer-header .icon-button { width: 44px; height: 44px; }
-.room-scope-paodekuai-v2 .pdk-drawer-scrim {
-  position: absolute; z-index: 51; inset: 0; width: 100%; height: 100%;
-  border: 0; background: #03110cbc; cursor: default;
+.room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-side {
+  display: flex; height: 100%; min-height: 0; min-width: 0; gap: 0;
+  background: var(--white); border-left: 1px solid #c4d5c9; padding: 0;
+  overflow: hidden;
+}
+.room-scope-paodekuai-v2 .pdk-inline-chat {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;
+  border: 0; border-radius: 0;
+}
+.room-scope-paodekuai-v2 .pdk-inline-chat .side-heading { min-height: 50px; padding: 5px 10px; }
+.room-scope-paodekuai-v2 .pdk-inline-chat .messages { flex: 1; height: auto; min-height: 0; }
+.room-scope-paodekuai-v2 .pdk-inline-chat .chat-form { flex: none; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.room-scope-paodekuai-v2 .pdk-inline-chat .pdk-chat-exit { display: none; }
+.room-scope-paodekuai-v2 .pdk-close-chat { width: 40px; height: 40px; }
+.room-scope-paodekuai-v2 .pdk-chat-empty { text-align:center; font-size:12px; color:var(--muted); padding:4px; }
+.room-scope-paodekuai-v2 .pdk-room-info-content { display: grid; gap: 12px; min-width:0; }
+.room-scope-paodekuai-v2 .pdk-room-info-content .side-panel { max-height: min(55dvh, 480px); overflow:auto; }
+.room-scope-paodekuai-v2 .pdk-close-picker { color: var(--pine-dark); }
+
+@media (max-width: 900px), (orientation: landscape) and (max-height: 550px) {
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-grid {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
+  }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-main { grid-row:2; }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-side {
+    grid-row:1; height:auto; padding-top:env(safe-area-inset-top); border-left:0; border-bottom:1px solid #b9c9bb;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat {
+    display:grid; grid-template-columns:minmax(0,1fr) 42px;
+    grid-template-rows: 20px 36px; grid-template-areas:"log head" "form head";
+    gap:0; background:#f7f8f3;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .side-heading {
+    grid-area:head; padding:0; border:0; min-height:0; justify-content:center;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .side-heading h2 { display:none; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .messages {
+    grid-area:log; padding:0 7px; height:20px; line-height:20px; scrollbar-width:none; overflow:auto;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .system-message { display:none; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-message { display:block; margin:0; height:20px; overflow:hidden; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-message .avatar { display:none; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-message > div { max-width:100%; display:flex; align-items:center; gap:5px; height:20px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .message-name { flex:none; max-width:30%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:0; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .message-text { padding:0; font-size:12px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .pdk-chat-empty { padding:0; text-align:left; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form {
+    grid-area:form; border:0; padding:0 4px; gap:3px; min-width:0; height:36px;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form input { height:32px; min-height:0; border:1px solid #d6dfd3; padding:0 6px; font-size:16px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form .icon-button {
+    width:34px; min-width:34px; height:34px; min-height:34px; padding:3px;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .emoji-picker,
+  .room-scope-paodekuai-v2 .pdk-inline-chat .voice-picker {
+    display:flex; align-items:center; justify-content:start; position:absolute;
+    top:0; bottom:0; left:0; right:0; padding:0 3px; border:0; border-radius:0; gap:3px; box-shadow:none;
+    overflow-x:auto; overflow-y:hidden; white-space:nowrap;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .emoji-picker button,
+  .room-scope-paodekuai-v2 .pdk-inline-chat .voice-picker button { flex:none; min-height:32px; padding:3px 6px; font-size:13px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .emoji-picker button { font-size:19px; }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-grid {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
+  }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-main { grid-row:2; }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .room-side {
+    grid-row:1; height:auto; padding-top:env(safe-area-inset-top); border-left:0;
+  }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .pdk-panel { grid-template-rows:minmax(0,1fr); padding-top:0; }
+  .room-scope-paodekuai-v2.pdk-immersive.pdk-chat-open .pdk-toolbar { display:none; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat {
+    display:grid; grid-template-rows:40px; grid-template-columns:80px minmax(0,1fr) minmax(0,1.6fr);
+    grid-template-areas:"head log form"; gap:4px;
+  }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .side-heading { grid-area:head; justify-content:start; padding:0 2px; border:0; min-height:0; gap:0; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .side-heading h2 { display:none; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .pdk-chat-exit { display:grid; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .pdk-chat-exit,
+  .room-scope-paodekuai-v2 .pdk-inline-chat .pdk-close-chat { width:38px; min-width:38px; height:38px; min-height:38px; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .messages { grid-area:log; padding:0 4px; height:40px; overflow:auto; }
+  .room-scope-paodekuai-v2 .pdk-inline-chat .chat-form { grid-area:form; height:40px; padding:0 5px; gap:3px; border:0; }
 }

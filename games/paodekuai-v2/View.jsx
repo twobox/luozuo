@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bot, CircleHelp, Crown, Layers, Lightbulb, MessageCircle, Play,
+  ArrowLeft, Bot, CircleHelp, Crown, Layers, Lightbulb, MessageCircle, Play,
   Spade, X, WifiOff,
 } from 'lucide-react';
 import { Dialog } from '../../src/components/Common.jsx';
@@ -11,7 +11,9 @@ import { playCardSelectSound, playTurnSwitchSound } from '../../src/gameAudio.js
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
-import { cardFace, interpretations, suggestPlays } from './cards.js';
+import { interpretations, suggestPlays } from './cards.js';
+import { presentationSeats } from './presentation.js';
+import { useTableMotion } from './useTableMotion.js';
 import { cardNotes, paodekuaiActionNotes, paodekuaiActionSpeech } from './sounds.js';
 import './paodekuai-v2.css';
 
@@ -35,7 +37,7 @@ function RulesDialog({ onClose }) {
   );
 }
 
-export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onReturnToRoom, immersive }) {
+export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -50,11 +52,14 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
   const [autoPass, setAutoPass] = useState(readAutoPass);
   const [autoPassRemaining, setAutoPassRemaining] = useState(0);
   const memberFor = id => room.members.find(member => member.id === id);
-  const seats = room.seats.map((seat, index) => ({
-    ...seat, member: memberFor(match ? match.players[index] : seat.playerId),
-  }));
+  const memberMemory = useRef({});
+  for (const member of room.members) memberMemory.current[member.id] = member;
+  const seats = presentationSeats(room, memberMemory.current);
   const ownIndex = match ? match.players.indexOf(room.selfId) : seats.findIndex(seat => seat.playerId === room.selfId);
   const ownSeat = seats[ownIndex] ?? null;
+  const panelRef = useRef(null);
+  const { finalMove, rememberHand } = useTableMotion({ root: panelRef, state, result, connected, ownSeat });
+  const showBoard = active || finalMove;
   const otherSeats = ownSeat ? [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)] : seats;
   const allReady = room.seats.length >= 2 && room.seats.every(seat => Boolean(memberFor(seat.playerId)?.online));
   const turn = active ? state.turn : null;
@@ -119,6 +124,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
 
   function act(payload) {
     if (!state || !enabled || pendingRef.current) return;
+    if (payload.type === 'play') rememberHand(payload.cards);
     return submit('match:play', { ...payload, id: state.id, version: state.version, turnId });
   }
 
@@ -169,28 +175,34 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
     return () => { clearInterval(clock); clearTimeout(timer); };
   }, [shouldAutoPass, autoKey, turnId]);
 
-  const turnText = !connected ? '正在重连…' : match?.paused ? '等待玩家重连…' : managed && myTurn ? '托管中'
+  const turnText = finalMove ? '本局结束 · ' + nameBySeat(state.lastAction?.seat) + ' 已出完' : !connected ? '正在重连…' : match?.paused ? '等待玩家重连…' : managed && myTurn ? '托管中'
     : myTurn ? (drawing ? '轮到你抽牌' : target ? '轮到你压牌' : '由你领出')
       : '等待 ' + nameBySeat(turn) + (drawing ? ' 抽牌' : ' 出牌');
   let feedback = managed ? '托管中，可随时取消' : '可提前选牌';
-  if (shouldAutoPass) feedback = (autoPassRemaining || 3) + ' 秒后自动不出';
+  if (finalMove) feedback = '本局结束';
+  else if (pending && myTurn) feedback = '操作提交中…';
+  else if (shouldAutoPass) feedback = '无可压牌 · ' + (autoPassRemaining || 3) + ' 秒后自动不出';
   else if (cannotBeat) feedback = '当前没有可压牌';
   else if (chosen.length) {
     if (!allCombos.length) feedback = '无效牌型';
     else if (!myTurn) feedback = '已预选 ' + chosen.length + ' 张';
-    else if (!legalCombos.length) feedback = '压不过当前牌';
+    else if (!legalCombos.length) feedback = '不符合紧邻压牌规则';
     else feedback = activeCombo.label + ' · 已选 ' + chosen.length + ' 张';
   } else if (myTurn) feedback = target ? '请选择可压牌' : '请选择要领出的牌';
 
   const visibleTrick = state?.trick ?? completed?.trick;
   const topSeat = otherSeats.length % 2 === 1 || otherSeats.length === 6;
 
-  return <section className={'pdk-panel' + (immersive ? ' pdk-panel-immersive' : '')} aria-label="跑得快 V2 牌桌">
+  return <section ref={panelRef} className={'pdk-panel' + (immersive ? ' pdk-panel-immersive' : '')} aria-label="跑得快 V2 牌桌">
     <header className="pdk-toolbar">
-      <div className="pdk-brand"><strong>跑得快 V2</strong><small>{room.code}</small></div>
+      <div className="pdk-toolbar-left">
+        {immersive && <button type="button" className="icon-button pdk-exit-tool" aria-label="退出房间" title="退出房间" onClick={onLeave}><ArrowLeft size={23}/></button>}
+        {immersive ? <button type="button" className="pdk-brand pdk-room-info-tool" aria-label="房间信息" title="房间信息、邀请好友与认输" onClick={onRoomInfo}><strong>跑得快 V2</strong><small>{room.code}</small></button>
+          : <div className="pdk-brand"><strong>跑得快 V2</strong><small>{room.code}</small></div>}
+      </div>
       <div className="pdk-stakes" aria-label="牌局信息">
         <span className="pdk-stake">底 <b>{base}</b></span>
-        {state && <span className="pdk-stake"><Layers size={14} aria-hidden="true"/> <b>{state.stockCount}</b><span className="pdk-stake-unit">张</span></span>}
+        {state && !drawing && <span className="pdk-stake" aria-label="剩余牌堆"><Layers size={14} aria-hidden="true"/> <b>{state.stockCount}</b><span className="pdk-stake-unit">张</span></span>}
         {state && <span className="pdk-stake"><b>{multiplier} 倍</b>{state.bombs > 0 && <small className="pdk-bombs"> · 炸 {state.bombs}</small>}</span>}
       </div>
       <div className="pdk-tools">
@@ -202,11 +214,11 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
             disabled={!connected || pending} aria-label={managed ? '取消托管' : '托管'} aria-pressed={managed}
             title={managed ? '取消托管' : '托管'} onClick={() => submit('match:manage', { enabled: !managed })}><Bot size={20}/></button>
         </>}
-        {immersive && <button type="button" className="icon-button pdk-room-tool" aria-label="房间与聊天" title="房间与聊天" onClick={onRoom}><MessageCircle size={20}/></button>}
+        {immersive && <button type="button" className={'icon-button pdk-room-tool' + (chatOpen ? ' pdk-chat-active' : '')} aria-label={chatOpen ? "关闭聊天" : "聊天"} aria-expanded={chatOpen} title={chatOpen ? "关闭聊天" : "聊天"} onClick={onRoom}><MessageCircle size={20}/>{unreadChat && !chatOpen && <i className="pdk-chat-dot" aria-label="有新消息"/>}</button>}
       </div>
     </header>
-    <div className={'pdk-table' + (drawing ? ' pdk-drawing' : '') + (result ? ' pdk-finished' : '') + (!match ? ' pdk-lobby' : '')}>
-      {result ? <Settlement {...{ result, state, room, seats, nameBySeat, base, multiplier, host, allReady, connected, pending }}
+    <div className={'pdk-table' + (drawing ? ' pdk-drawing' : '') + (result && !finalMove ? ' pdk-finished' : '') + (!match ? ' pdk-lobby' : '')}>
+      {result && !finalMove ? <Settlement {...{ result, state, room, seats, nameBySeat, base, multiplier, host, allReady, connected, pending, immersive }}
         onRematch={() => submit('match:start')} onRoom={onReturnToRoom} />
       : <>
         <div className={'pdk-board' + (topSeat ? ' pdk-has-top-seat' : '')} data-opponents={otherSeats.length}
@@ -215,7 +227,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
             {otherSeats.map((seat, index) => <OpponentSeat key={seat.id} seat={seat} state={state} action={actions[seat.id]}
               completed={Boolean(completed)} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined}
               isTurn={active && turn === seat.id} clock={match?.clock} clockRunning={available} drawing={drawing}
-              active={active} position={opponentPosition(otherSeats.length, index)} />)}
+              active={showBoard} lastActor={showBoard && state?.lastAction?.seat === seat.id && ['play','pass'].includes(state?.lastAction?.type)} position={opponentPosition(otherSeats.length, index)} />)}
           </div>
           <div className="pdk-arena">
             {!match && <div className="pdk-lobby-box">
@@ -244,12 +256,12 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
               <div className="pdk-turn-row"><strong role="status">{turnText}</strong>
                 {myTurn && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}</div>
             </div>}
-            {active && !drawing && <div className={'pdk-center-area' + (completed ? ' pdk-center-completed' : '')}>
+            {showBoard && !drawing && <div className={'pdk-center-area' + (completed ? ' pdk-center-completed' : '')}>
               <div className="pdk-trick">
                 {visibleTrick ? <>
                   <span className="pdk-trick-eyebrow">{completed ? '上一轮 · 已结束' : '当前需要压过的牌'}</span>
-                  <strong className="pdk-trick-label">{nameBySeat(visibleTrick.seat)} · {visibleTrick.combo.label}</strong>
-                  <CardRow cards={visibleTrick.cards} className="pdk-trick-cards" label={completed ? '上一轮最大牌' : '当前桌面牌'}/>
+                  <strong className="pdk-trick-label"><span className="pdk-trick-owner">{visibleTrick.seat === ownSeat?.id ? "你" : nameBySeat(visibleTrick.seat)}</span><span>{visibleTrick.combo.label}</span></strong>
+                  <CardRow cards={visibleTrick.cards} combo={visibleTrick.combo} className="pdk-trick-cards" label={completed ? '上一轮最大牌' : '当前桌面牌'}/>
                 </> : <>
                   <Crown size={26} className="pdk-crown" aria-hidden="true"/>
                   <strong className="pdk-trick-label">{state.lastAction?.type === 'banker' || state.lastAction?.type === 'deal' ? '庄家先出' : '新一轮领出'}</strong>
@@ -261,22 +273,22 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
             </div>}
           </div>
         </div>
-        {ownSeat && active && !drawing && <div className="pdk-footer">
+        {ownSeat && showBoard && !drawing && <div className={'pdk-footer' + (myTurn ? ' pdk-footer-my-turn' : '')}>
           <div className="pdk-meta-row">
-            <div className="pdk-self-head">
+            <div className="pdk-self-head" data-self-seat={ownSeat.id}>
               <div className="pdk-self-meta">
                 <strong>{state.banker === ownSeat.id && <Crown size={13} className="pdk-crown" aria-label="庄家"/>}{ownSeat.member?.name ?? '你'} <small>你 · {ownSeat.label}</small></strong>
                 <small>手牌 {hand.length} 张 · 累计 {room.scores?.[room.selfId] ?? 0}</small>
               </div>
-              <LastAction action={actions[ownSeat.id]} completed={Boolean(completed)} label="我的最近操作"/>
+              <div className="pdk-self-action">{actions[ownSeat.id] && <small>{actions[ownSeat.id].type === 'play' ? '我刚出' : '我'}</small>}<LastAction action={actions[ownSeat.id]} completed={Boolean(completed)} label="我的最近操作"/></div>
             </div>
             <div className={'pdk-turn-row pdk-self-turn' + (myTurn ? ' pdk-my-turn' : '')}>
               {!connected && <WifiOff size={14}/>}<strong role="status">{turnText}</strong>
-              {myTurn && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}
+              {myTurn && !shouldAutoPass && match.clock && <TurnClock key={turnId} remaining={match.clock.remaining} running={available} beepOnLow/>}
             </div>
             <label className={'pdk-auto-pass' + (autoPass ? ' is-enabled' : '')}>
               <input type="checkbox" checked={autoPass} onChange={event => setAutoPassPreference(event.target.checked)} />
-              <span>无牌自动不出</span>
+              <span title="没有符合规则的可压牌时，3 秒后自动不出">无牌自动不出</span>
             </label>
           </div>
           <div className="pdk-feedback" aria-live="polite">
@@ -285,7 +297,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
               onChange={event => setPickedComboKey(event.target.value)}>
               {legalCombos.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
             </select>}
-            <button type="button" className="pdk-clear" aria-label="清空选牌" disabled={!chosen.length}
+            <button type="button" className="pdk-clear" aria-label="清空选牌" disabled={!chosen.length || pending || finalMove}
               onClick={() => replaceSelected([])}><X size={15}/></button>
           </div>
           <div className="pdk-actions" role="group" aria-label="出牌操作">
