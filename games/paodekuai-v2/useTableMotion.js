@@ -21,7 +21,7 @@ export function useTableMotion({ root, state, result, connected, ownSeat }) {
   function rememberHand(cards) {
     const coords = {};
     for (const node of root.current?.querySelectorAll('.pdk-hand [data-card]') ?? []) {
-      if (cards.includes(Number(node.dataset.card))) coords[node.dataset.card] = center(node);
+      if (cards.includes(Number(node.dataset.card))) coords[node.dataset.card] = center(node.querySelector(".pdk-hand-face") ?? node);
     }
     selectedOrigins.current = { id: state?.id, version: state?.version, coords };
   }
@@ -39,7 +39,7 @@ export function useTableMotion({ root, state, result, connected, ownSeat }) {
     let holdTimer;
     if (liveWin) {
       setHeldResult(state.id);
-      holdTimer = setTimeout(() => setHeldResult(null), 480);
+      holdTimer = setTimeout(() => setHeldResult(null), 560);
     } else setHeldResult(null);
 
     if (action && panel && !reduce && document.visibilityState !== 'hidden') {
@@ -62,19 +62,30 @@ export function useTableMotion({ root, state, result, connected, ownSeat }) {
             { transform: `translate(${dx}px,${dy}px) scale(.55)`, opacity: .35, zIndex: 4 },
             { transform: `translate(${dx*.08}px,${dy*.08}px) scale(1.035)`, opacity: 1, offset: .86, zIndex: 4 },
             { transform: 'translate(0,0) scale(1)', opacity: 1, zIndex: 4 },
-          ], { duration: 320, delay: Math.min(index*12,48), easing: 'cubic-bezier(.23,.75,.24,1)', fill: 'backwards' });
+          ], { duration: 420, delay: Math.min(index*12,48), easing: 'cubic-bezier(.23,.75,.24,1)', fill: 'backwards' });
         }
         selectedOrigins.current = null;
       }
       const ownAction = source?.querySelector('.pdk-last-action');
       animate(ownAction, [{opacity:.5,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}], {duration:220,easing:'ease-out'});
-      // The source seat always gets visual acknowledgement, even on a pass.
-      animate(source, [{boxShadow:'0 0 0 2px #f8d983, 0 0 16px #e9c26e66'},{boxShadow:'none'}], {duration:520,easing:'ease-out'});
-      if (action.drewSeat === ownSeat?.id) {
-        const newCard = Array.from(panel.querySelectorAll('.pdk-hand [data-card]'))
-          .find(node => !prior.hand.includes(Number(node.dataset.card)));
-        animate(newCard, [{filter:'brightness(1.23)',boxShadow:'0 0 0 3px #ffce70'},{filter:'brightness(1)',boxShadow:'0 3px 7px #071f1950'}],
-          {duration:700,easing:'ease-out'});
+      // Mint marks the confirmed action's origin; gold belongs only to the next turn.
+      animate(isSelf ? source : source?.querySelector('.pdk-seat-head .avatar'),
+        [{filter:'drop-shadow(0 0 7px #a8e4d2)',opacity:.78},{filter:'none',opacity:1}], {duration:520,easing:'ease-out'});
+      if (action.drewSeat) {
+        const stock = center(panel.querySelector('.pdk-stock'));
+        const selfDraw = action.drewSeat === ownSeat?.id;
+        const recipient = Array.from(panel.querySelectorAll('.pdk-seat')).find(node => node.dataset.seat === action.drewSeat);
+        const newCard = selfDraw ? Array.from(panel.querySelectorAll('.pdk-hand [data-card]'))
+          .find(node => !prior.hand.includes(Number(node.dataset.card)))?.querySelector('.pdk-hand-face')
+          : recipient?.querySelector('.pdk-draw-indicator');
+        const destination = center(newCard);
+        if (stock && destination) {
+          animate(newCard, [
+            {transform:`translate(${stock.x-destination.x}px,${stock.y-destination.y}px) scale(.55)`,opacity:.85},
+            {transform:'translate(0,0) scale(1)',opacity:1,offset:.8},
+            {transform:'translate(0,0) scale(1)',opacity:selfDraw ? 1 : 0},
+          ], {duration:460,easing:'ease-out',fill:'backwards'});
+        }
       }
     }
     return () => {
