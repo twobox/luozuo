@@ -543,3 +543,21 @@
   :where(.room-scope-template) .template-operation-desk .messages { height: clamp(110px, calc(100dvh - 252px), 210px); }
   :where(.room-scope-template) .template-operation-desk .seats { max-height: max(140px, calc(100dvh - 190px)); }
 }
+
+
+/* Optional navigation slot: keep a scoped root on portaled content so the
+   room's own controls, responsive styling and popovers continue to work. */
+.room-header-slot :where(.room-scope-template).template-header .room-title-row { margin: 0; gap: 4px 14px; }
+.room-header-slot :where(.room-scope-template) .room-title { flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 2px; }
+.room-header-slot :where(.room-scope-template) .room-title h1 { font-size: 17px; line-height: 1.3; }
+.room-header-slot :where(.room-scope-template) .room-label { font-size: 11px; gap: 3px; }
+.room-header-slot :where(.room-scope-template) .room-label b { padding: 0 3px; }
+.room-header-slot :where(.room-scope-template) .room-actions { gap: 4px; }
+.room-header-slot :where(.room-scope-template) .room-actions .button { min-height: 44px; padding-inline: 9px; }
+@media(max-width: 740px) {
+  .room-header-slot :where(.room-scope-template).template-header .room-title-row { align-items: center; }
+  .room-header-slot :where(.room-scope-template) .room-actions { flex: 0 1 auto; }
+  .room-header-slot :where(.room-scope-template) .room-actions .room-fullscreen-btn,
+  .room-header-slot :where(.room-scope-template) .room-actions .switch-game,
+  .room-header-slot :where(.room-scope-template) .room-actions .template-toolbar { width: 44px; min-width: 44px; padding: 0; }
+}
