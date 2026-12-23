@@ -78,3 +78,11 @@
   :where(.room-scope-template) .seat-marker.seat7 { background: #574536; border-color: #a68669; }
   :where(.room-scope-template) .seat-marker.seat8 { background: #514d32; border-color: #9b9259; }
 }
+
+/* Member state is optional; keep seat marker and status readable in small cards. */
+:where(.room-scope-template) .match-player .template-avatar { width: 27px; height: 27px; font-size: 15px; }
+:where(.room-scope-template) .match-side { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 740px) {
+  :where(.room-scope-template) .match-player .template-avatar { width: 23px; height: 23px; font-size: 12px; }
+  :where(.room-scope-template) .match-player-name { flex-wrap: wrap; }
+}
