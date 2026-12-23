@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '../../src/socket.js';
+import { musicListeningGrace } from '../../shared/music.js';
 import { bufferedAhead, bufferedRanges, driftCorrection, nextPreloadId } from './playback.js';
 
 const volumeKey = 'luozuo.music-volume';
@@ -32,6 +33,9 @@ export function useMusic(room, connected, voice) {
   snapshot.current = room;
   const activeRef = useRef(false);
   const [listening, setListening] = useState(false);
+  const localPausedRef = useRef(false);
+  const [localPaused, setLocalPaused] = useState(false);
+  const [mediaPlaying, setMediaPlaying] = useState(false);
   const [status, setStatus] = useState('');
   const [volume, setVolume] = useState(initialVolume);
   const [muted, setMuted] = useState(false);
@@ -59,6 +63,7 @@ export function useMusic(room, connected, voice) {
   const lastSeek = useRef(0);
   const largeSince = useRef(0);
   const waiting = useRef(false);
+  const waitingAt = useRef(0);
   const playPending = useRef(null);
   const source = useRef('');
   const preloadSource = useRef('');
@@ -90,7 +95,11 @@ export function useMusic(room, connected, voice) {
     // The absolute music volume stays local; never modify room playback or the user's saved setting.
     audio.volume = initial;
     frame = requestAnimationFrame(ramp);
-    return () => cancelAnimationFrame(frame);
+    const visibility = () => {
+      if (document.hidden) { cancelAnimationFrame(frame); audio.volume = target; }
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', visibility); };
   }, [volume, muted, ducked]);
 
   function release(audio) {
@@ -113,7 +122,7 @@ export function useMusic(room, connected, voice) {
   }
   function resetSync() {
     lastVersion.current = -1; lastSeek.current = 0; largeSince.current = 0;
-    waiting.current = false; playPending.current = null;
+    waiting.current = false; waitingAt.current = 0; playPending.current = null;
   }
   function loadSource(url, allowPreload = true) {
     const old = getAudio();
@@ -134,6 +143,7 @@ export function useMusic(room, connected, voice) {
     }
     preloadSource.current = ''; preloadFailed.current = '';
     configure(audio);
+    setMediaPlaying(false);
     setStatus('正在加载音乐…');
     return audio;
   }
@@ -143,19 +153,32 @@ export function useMusic(room, connected, voice) {
     const current = snapshot.current;
     const music = current.music;
     if (!audio || !activeRef.current) return;
-    // Keep consuming already buffered audio on a brief signaling disconnect.
-    // Do not issue new media requests or seek against a stale room snapshot.
+    if (localPausedRef.current || navigator.audioSession?.state === 'interrupted') {
+      if (!audio.paused) audio.pause();
+      audio.playbackRate = 1; return;
+    }
+    // Keep the native player alive during transient signalling loss; the
+    // server grants opted-in listeners a bounded lease for current-track Range
+    // requests. Never load a new source or seek against a stale snapshot.
     if (!connectedRef.current) {
       audio.playbackRate = 1;
-      if (offlineSince.current && Date.now() - offlineSince.current >= 5000) audio.pause();
+      if (offlineSince.current && Date.now() - offlineSince.current >= musicListeningGrace) { audio.pause(); setMediaPlaying(false); setStatus('网络尚未恢复，连接后将自动同步'); }
       return;
     }
     if (!music.current) {
-      source.current = ''; release(audio); clearPreload(); resetSync(); setStatus(''); return;
+      source.current = ''; release(audio); clearPreload(); resetSync(); setMediaPlaying(false); setStatus(''); return;
     }
     const url = mediaUrl(current, 'stream', music.current.id);
     if (retryUrl.current !== url) { retryUrl.current = url; retryCount.current = 0; }
     if (source.current !== url) audio = loadSource(url);
+    // A mobile browser may retain a stalled element after its connection
+    // resumes, without firing a network error. Retry once after sustained
+    // starvation, not on every waiting or visibility event.
+    if (!music.paused && waitingAt.current && Date.now() - waitingAt.current >= 12_000 &&
+        audio.readyState < 3 && retryCount.current < 1) {
+      retryCount.current++;
+      audio = loadSource(url, false);
+    }
     const desired = musicPosition(music, Date.now() + offset.current);
     const now = Date.now();
     const ranges = bufferedRanges(audio, music.current.duration);
@@ -185,7 +208,7 @@ export function useMusic(room, connected, voice) {
       if (Math.abs(audio.playbackRate - correction.rate) > .005) audio.playbackRate = correction.rate;
     }
     if (music.paused) {
-      audio.pause(); audio.playbackRate = 1; clearPreload(); setStatus(''); return;
+      audio.pause(); audio.playbackRate = 1; clearPreload(); setMediaPlaying(false); setStatus(''); return;
     }
     if (audio.error) return;
     if (audio.paused && !audio.ended && !playPending.current) {
@@ -200,7 +223,7 @@ export function useMusic(room, connected, voice) {
           loadSource(url, false); synchronize(); return;
         }
         if (error.name === 'NotAllowedError') {
-          activeRef.current = false; setListening(false); release(audio); clearPreload(); source.current = '';
+          activeRef.current = false; setListening(false); setMediaPlaying(false); release(audio); clearPreload(); source.current = '';
           setStatus('浏览器需要点击加入收听后才能播放。');
         } else if (error.name !== 'AbortError') setStatus('音频暂不可用，请重试收听。');
       }).finally(() => { if (playPending.current === pending) playPending.current = null; });
@@ -220,6 +243,13 @@ export function useMusic(room, connected, voice) {
     }
   }, []);
 
+  function getPosition() {
+    const audio = getAudio();
+    const current = snapshot.current;
+    if (activeRef.current && !localPausedRef.current && audio?.readyState >= 1 &&
+        source.current === mediaUrl(current, 'stream', current.music.current?.id) && lastVersion.current === current.music.version) return audio.currentTime;
+    return musicPosition(current.music, Date.now() + offset.current);
+  }
   function report() {
     const audio = getAudio();
     const room = snapshot.current;
@@ -228,27 +258,53 @@ export function useMusic(room, connected, voice) {
       setMedia({ position: audio.currentTime, ranges: bufferedRanges(audio, room.music.current.duration), url });
     } else setMedia({ position: null, ranges: [], url: '' });
   }
+  function pauseLocal() {
+    if (!activeRef.current || localPausedRef.current) return;
+    localPausedRef.current = true; setLocalPaused(true); setMediaPlaying(false);
+    getAudio()?.pause(); clearPreload(); setStatus('仅暂停本机收听，不影响房间播放。');
+  }
+  function resumeLocal() {
+    if (!activeRef.current) return;
+    localPausedRef.current = false; setLocalPaused(false); setStatus('');
+    lastVersion.current = -1; largeSince.current = 0;
+    synchronize(); if (!document.hidden) report();
+  }
+  function stopListening() {
+    const audio = getAudio();
+    activeRef.current = false; localPausedRef.current = false;
+    setListening(false); setLocalPaused(false); setMediaPlaying(false); source.current = ''; setStatus('');
+    release(audio); clearPreload(); resetSync(); report();
+  }
   function toggle() {
     const audio = getAudio();
     if (!audio) return;
     if (activeRef.current) {
-      activeRef.current = false; setListening(false); source.current = ''; setStatus('');
-      release(audio); clearPreload(); resetSync(); report(); return;
+      if (localPausedRef.current) resumeLocal();
+      else stopListening();
+      return;
     }
     activeAudio.current = audioRef.current;
+    localPausedRef.current = false; setLocalPaused(false);
     activeRef.current = true; setListening(true); setStatus(''); retryCount.current = 0;
     synchronize();
   }
   function retry() {
     activeRef.current = true; setListening(true);
+    localPausedRef.current = false; setLocalPaused(false);
     retryCount.current = 0; source.current = ''; release(getAudio()); clearPreload(); resetSync();
     synchronize();
   }
+  // Let the server know which members have explicitly joined listening; it
+  // keeps the short grace for everyone else. Re-register only after rejoining
+  // the actual room (not merely after Socket.IO transport connect).
+  useEffect(() => {
+    if (connected) void request('music:listen', { listening: listening && !localPaused }).catch(() => {});
+  }, [connected, listening, localPaused, room.musicAccess]);
   useEffect(() => {
     if (!connected) {
       offlineSince.current = Date.now();
       clearPreload();
-      setStatus(activeRef.current ? (snapshot.current.music.paused ? '网络重连中，恢复后自动同步' : '网络重连中，缓冲的音乐将继续播放') : '');
+      setStatus(activeRef.current && !localPausedRef.current ? (snapshot.current.music.paused ? '网络重连中，恢复后自动同步' : '网络重连中，音乐将尽可能继续播放') : '');
       return;
     }
     // Recover a request interrupted by the disconnect, but retain a healthy
@@ -272,15 +328,35 @@ export function useMusic(room, connected, voice) {
     }
     void sample();
     const clock = setInterval(sample, 15000);
-    const resume = () => { if (!document.hidden) { void sample(); synchronize(); } };
+    const resume = () => {
+      if (!document.hidden) { void sample(); synchronize(); setTime(Date.now()); report(); }
+    };
     document.addEventListener('visibilitychange', resume);
-    return () => { disposed = true; clearInterval(clock); document.removeEventListener('visibilitychange', resume); };
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('online', resume);
+    return () => {
+      disposed = true; clearInterval(clock);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume); window.removeEventListener('online', resume);
+    };
   }, [connected, synchronize]);
   useEffect(() => {
-    const timer = setInterval(() => { setTime(Date.now()); synchronize(); report(); }, 500);
-    return () => clearInterval(timer);
+    let timer;
+    function tick() {
+      synchronize();
+      // Native media events and room snapshots still drive playback while
+      // hidden. Avoid repainting progress, lyrics and the entire room there.
+      if (!document.hidden) { setTime(Date.now()); report(); }
+    }
+    function schedule() {
+      clearInterval(timer);
+      timer = setInterval(tick, document.hidden ? 1500 : 500);
+    }
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [synchronize]);
-  useEffect(() => { synchronize(); report(); }, [room.music.version, room.musicAccess, connected, synchronize]);
+  useEffect(() => { synchronize(); if (!document.hidden) report(); }, [room.music.version, room.musicAccess, connected, synchronize]);
   useEffect(() => {
     // React clears DOM refs before passive unmount cleanup. Capture both nodes
     // now so buffered detached audio cannot keep playing after leaving a room.
@@ -291,17 +367,27 @@ export function useMusic(room, connected, voice) {
   }, []);
   const isActive = event => activeRef.current && event.currentTarget === getAudio() && !!source.current;
   const relevantMedia = media.url === mediaUrl(room, 'stream', room.music.current?.id);
-  const progress = listening && relevantMedia && media.position !== null
+  const progress = listening && !localPaused && relevantMedia && media.position !== null
     ? Math.min(room.music.current?.duration ?? 0, media.position)
     : musicPosition(room.music, time + offset.current);
   return {
-    audioRef, preloadRef, listening, toggle, retry, status, volume, setVolume: setLocalVolume, muted, setMuted, autoDuck, setAutoDuck, ducked,
-    progress, buffered: listening && relevantMedia ? media.ranges : [],
+    audioRef, preloadRef, listening, localPaused, mediaPlaying, toggle, retry, pauseLocal, resumeLocal, stopListening, status, volume, setVolume: setLocalVolume, muted, setMuted, autoDuck, setAutoDuck, ducked,
+    progress, getPosition, buffered: listening && !localPaused && relevantMedia ? media.ranges : [],
     mediaEvents: {
-      onLoadedMetadata: e => { if (isActive(e)) { synchronize(); report(); } },
-      onCanPlay: e => { if (isActive(e)) { waiting.current = false; synchronize(); report(); } },
-      onPlaying: e => { if (isActive(e)) { waiting.current = false; setStatus(''); } },
-      onWaiting: e => { if (isActive(e)) { waiting.current = true; largeSince.current = 0; e.currentTarget.playbackRate = 1; setStatus('正在缓冲…'); clearPreload(); } },
+      onLoadedMetadata: e => { if (isActive(e)) { synchronize(); if (!document.hidden) report(); } },
+      onCanPlay: e => { if (isActive(e)) { waiting.current = false; waitingAt.current = 0; synchronize(); if (!document.hidden) report(); } },
+      onPlaying: e => { if (isActive(e)) { if (localPausedRef.current) { e.currentTarget.pause(); return; } waiting.current = false; waitingAt.current = 0; setMediaPlaying(true); setStatus(''); } },
+      onPause: e => { if (isActive(e)) setMediaPlaying(false); },
+      onEnded: e => {
+        if (isActive(e)) {
+          setMediaPlaying(false);
+          // The server is the sole authority for advancement. Its push (or a
+          // reconnect snapshot) promotes the next preloaded audio element.
+          synchronize();
+          if (!document.hidden) report();
+        }
+      },
+      onWaiting: e => { if (isActive(e)) { waiting.current = true; waitingAt.current ||= Date.now(); largeSince.current = 0; e.currentTarget.playbackRate = 1; setStatus('正在缓冲…'); clearPreload(); } },
       onError: e => {
         if (!isActive(e)) { if (preloadSource.current) preloadFailed.current = preloadSource.current; return; }
         if (!connectedRef.current) return;

@@ -5,7 +5,7 @@ export const musicPermissionKeys = ['add', 'play', 'skip', 'seek', 'reorder', 'r
 export const musicModes = ['off', 'random', 'repeat-all', 'repeat-one'];
 const queueLimit = 100;
 const pageSize = 40;
-export const musicReconnectGrace = 5000;
+
 export function createMusicRoom() {
   return { current: null, queue: [], history: [], paused: true, position: 0, at: Date.now(), version: 0, mode: 'off',
     permissions: Object.fromEntries(musicPermissionKeys.map(key => [key, true])), covers: new Set(), catalog: new Map(), timer: null, randomPending: null, notice: '', lyrics: new Map() };
@@ -79,7 +79,19 @@ export function syncMusic(room, publish, config) {
   if (!online(room)) {
     const grace = Math.max(0, ...[...room.members.values()].map(member => member.musicGraceUntil ?? 0));
     if (!music.paused && grace > Date.now()) {
-      music.timer = setTimeout(() => { if (room.music === music) publish(room); }, grace - Date.now() + 1);
+      // A listener with a bounded background lease is still following the
+      // room clock. Keep the authoritative queue moving during that lease,
+      // rather than replaying a finished song on reconnect.
+      const background = [...room.members.values()].some(member => member.musicListening && member.musicGraceUntil > Date.now());
+      const remaining = music.current ? (music.current.duration - positionAt(music)) * 1000 : Infinity;
+      const untilGrace = grace - Date.now();
+      const advanceBeforeExpiry = background && !!music.current && remaining < untilGrace;
+      const version = music.version;
+      music.timer = setTimeout(() => {
+        if (room.music !== music || music.version !== version) return;
+        if (advanceBeforeExpiry && [...room.members.values()].some(member => member.musicListening && member.musicGraceUntil > Date.now())) advance(room, publish, config, true);
+        publish(room);
+      }, Math.max(10, advanceBeforeExpiry ? remaining : untilGrace + 1));
       music.timer.unref();
       return;
     }
@@ -87,7 +99,11 @@ export function syncMusic(room, publish, config) {
     if (!music.paused) setPlayback(music, music.current, true, positionAt(music));
     return;
   }
-  if (!music.current || music.paused) return;
+  if (!music.current) {
+    if (music.mode === 'random' && !music.notice) fillRandom(room, publish, config);
+    return;
+  }
+  if (music.paused) return;
   const version = music.version;
   music.timer = setTimeout(() => {
     if (room.music !== music || music.version !== version || music.paused) return;

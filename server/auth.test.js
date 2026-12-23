@@ -105,3 +105,64 @@ test('好友与管理员授权分开，改密会拒绝旧口令并关闭已有�
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('管理员修改自己的登录密码：校验旧密码、独立保存、撤销所有管理员会话而不打断好友', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'luozuo-admin-test-'));
+  const file = join(directory, 'auth.json');
+  const original = 'fixture-admin-original', next = 'fixture-admin-updated', access = 'fixture-access-only';
+  let runtime, player;
+  try {
+    await writeAuthFile(file, { access: await hashPassword(access), admin: await hashPassword(original) }, { initialize: true });
+    const initial = await readAuthFile(file);
+    async function start() {
+      runtime = await createApp({ file });
+      runtime.server.listen(0, '127.0.0.1'); await once(runtime.server, 'listening');
+      return 'http://127.0.0.1:' + runtime.server.address().port;
+    }
+    let origin = await start();
+    const send = (path, method, data, cookie, requestOrigin = origin) => fetch(origin + path, {
+      method, headers: { ...(cookie && { Cookie: cookie }), ...(method !== 'GET' && { Origin: requestOrigin, 'Content-Type': 'application/json' }) },
+      ...(method !== 'GET' && { body: JSON.stringify(data ?? {}) }),
+    });
+    const login = (role, password) => send('/api/' + role + '/login', 'POST', { password });
+    const cookie = async (role, password) => {
+      const response = await login(role, password); assert.equal(response.status, 200);
+      return response.headers.get('set-cookie').split(';')[0];
+    };
+    const admin = await cookie('admin', original), otherAdmin = await cookie('admin', original), ordinary = await cookie('auth', access);
+    const update = (data, auth = admin, requestOrigin = origin) => send('/api/admin/admin-password', 'PUT', data, auth, requestOrigin);
+    const valid = { currentPassword: original, password: next, confirmation: next };
+    assert.equal((await update(valid, ordinary)).status, 401);
+    assert.equal((await update(valid, admin, 'https://example.invalid')).status, 403);
+    assert.equal((await update({ ...valid, currentPassword: 'fixture-incorrect' })).status, 403);
+    assert.equal((await update({ ...valid, confirmation: 'fixture-mismatch' })).status, 400);
+    assert.equal((await update({ ...valid, password: access, confirmation: access })).status, 400);
+    assert.equal((await update({ ...valid, password: original, confirmation: original })).status, 400);
+    assert.deepEqual(await readAuthFile(file), initial);
+
+    player = connect(origin, { transports: ['websocket'], reconnection: false, extraHeaders: { Cookie: ordinary } });
+    await once(player, 'connect');
+    assert.equal((await player.timeout(1500).emitWithAck('room:create', { name: '测试好友' })).ok, true);
+    const response = await update(valid);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('set-cookie'), /luozuo_admin=;/);
+    assert.equal((await send('/api/admin/settings', 'GET', null, admin)).status, 401);
+    assert.equal((await send('/api/admin/settings', 'GET', null, otherAdmin)).status, 401);
+    assert.equal((await login('admin', original)).status, 401);
+    assert.equal((await login('admin', next)).status, 200);
+    assert.deepEqual((await readAuthFile(file)).access, initial.access);
+    assert.equal(await verifyPassword(next, (await readAuthFile(file)).admin), true);
+    assert.equal((await (await send('/api/auth/session', 'GET', null, ordinary)).json()).authenticated, true);
+    assert.equal(player.connected, true);
+    assert.equal((await player.timeout(1500).emitWithAck('room:policies', {})).ok, true);
+
+    player.disconnect(); await runtime.io.close(); runtime = null;
+    origin = await start();
+    assert.equal((await login('admin', original)).status, 401);
+    assert.equal((await login('admin', next)).status, 200);
+    assert.equal((await login('auth', access)).status, 200);
+  } finally {
+    player?.disconnect(); if (runtime) await runtime.io.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

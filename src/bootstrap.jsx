@@ -11,6 +11,7 @@ const GameApp = lazy(() => import('./main.jsx'));
 const Dashboard = lazy(() => import('./components/AdminPanel.jsx').then(module => ({ default: module.AdminPanel })));
 const admin = /^\/admin\/?$/.test(window.location.pathname);
 const endpoint = admin ? '/api/admin' : '/api/auth';
+const adminPasswordChanged = '管理员密码已更新，请使用新密码重新登录。';
 
 async function authRequest(path, method = 'GET', data) {
   const options = { method, cache: 'no-store' };
@@ -145,7 +146,7 @@ function Login({ onAuthenticated, message }) {
       {admin ? <form onSubmit={submit}>
         <PasswordField label="管理员密码" name="password" value={password} autoFocus
           autoComplete="current-password" onChange={event => { setPassword(event.target.value); setError(''); }} />
-        {(error || message) && <p className="form-error" role="alert">{error || message}</p>}
+        {(error || message) && <p className={!error && message === adminPasswordChanged ? 'access-success' : 'form-error'} role={!error && message === adminPasswordChanged ? 'status' : 'alert'}>{error || message}</p>}
         <button className="button button-primary form-button" disabled={busy}>登录后台 <ArrowRight size={18} /></button>
       </form> : <details className="access-password-fallback">
         <summary>使用访问口令</summary>
@@ -206,6 +207,44 @@ function AccessPasswordForm({ onSignedOut }) {
       </form>
     </>
   );
+}
+
+function AdminPasswordForm({ onSignedOut }) {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function update(event) {
+    event.preventDefault();
+    if (busy) return;
+    setError('');
+    if (password !== confirmation) { setError('两次输入的新密码不一致。'); return; }
+    if (password === currentPassword) { setError('新密码不能与当前密码相同。'); return; }
+    setBusy(true);
+    try {
+      await authRequest('/admin-password', 'PUT', { currentPassword, password, confirmation });
+      setCurrentPassword(''); setPassword(''); setConfirmation('');
+      onSignedOut(adminPasswordChanged);
+    } catch (e) {
+      if (e.status === 401) onSignedOut(e.message);
+      else setError(e.message);
+    } finally { setBusy(false); }
+  }
+
+  return <>
+    <h2>管理员登录密码</h2>
+    <p className="access-description">仅修改管理后台登录密码。保存后所有管理会话将退出，普通好友和正在进行的游戏不受影响。</p>
+    <form onSubmit={update}>
+      <PasswordField label="当前管理员密码" name="current-admin-password" value={currentPassword} autoComplete="current-password" onChange={e => setCurrentPassword(e.target.value)} />
+      <PasswordField label="新管理员密码" name="new-admin-password" value={password} autoComplete="new-password" onChange={e => setPassword(e.target.value)} />
+      <PasswordField label="确认新管理员密码" name="confirm-admin-password" value={confirmation} autoComplete="new-password" onChange={e => setConfirmation(e.target.value)} />
+      <p className="access-description">至少 8 个字符，且不得与大厅访问口令相同。</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="button button-primary form-button" disabled={busy}>{busy ? '保存中…' : '更新管理员密码并重新登录'} <ArrowRight size={18}/></button>
+    </form>
+  </>;
 }
 
 function GameSession({ onRevoked, refreshStatus, accessRoom }) {
@@ -288,7 +327,7 @@ function AccessGate() {
   if (!admin && status === 'ready') return <GameSession {...{ onRevoked, refreshStatus, accessRoom }} />;
   return (
     <AccessFrame dashboard={admin && status === 'ready'}>
-      {status === 'ready' && <Suspense fallback={<p className="access-loading" role="status"><LoaderCircle className="spinning" size={19} /> 正在打开后台…</p>}><Dashboard request={authRequest} onSignedOut={onRevoked} accessForm={<AccessPasswordForm onSignedOut={onRevoked} />} /></Suspense>}
+      {status === 'ready' && <Suspense fallback={<p className="access-loading" role="status"><LoaderCircle className="spinning" size={19} /> 正在打开后台…</p>}><Dashboard request={authRequest} onSignedOut={onRevoked} accessForm={<AccessPasswordForm onSignedOut={onRevoked} />} adminPasswordForm={<AdminPasswordForm onSignedOut={onRevoked} />} /></Suspense>}
       {status === 'loading' && <p className="access-loading" role="status"><LoaderCircle className="spinning" size={19} /> 正在连接…</p>}
       {status === 'locked' && <Login {...{ onAuthenticated, message }} />}
       {status === 'error' && <>

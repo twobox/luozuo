@@ -375,7 +375,7 @@ export default function App({ accessRoom }) {
           setError('');
           setEntry({ mode: 'join', fixedCode, observe, game });
         }} />}
-      {code && room && <Room key={room.code} {...{ room, connected, send, notify, leave }} confirm={setConfirmation} />}
+      {code && room && <Room key={room.code} {...{ room, send, notify, leave }} connected={connected && (room.game !== 'music-room' || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
         {restoring ? <p role="status"><LoaderCircle className="spinning" size={22} /> 正在恢复房间…</p>
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}

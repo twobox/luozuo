@@ -364,3 +364,56 @@
   :where(.room-scope-music-room) .music-station-pane .music-pick-actions{gap:3px}
   :where(.room-scope-music-room) .music-station-pane .music-pick-actions .button{min-width:52px;padding-inline:5px;gap:3px}
 }
+
+/* Mobile: one natural document scroll, with the station tabs pinned while
+   browsing long search/queue results. Desktop keeps its existing split panes. */
+:where(.room-scope-music-room) .music-station-anchor,
+:where(.room-scope-music-room) .music-region-jump{display:none}
+@media(max-width:850px){
+  :where(.room-scope-music-room) .music-station{display:contents}
+  :where(.room-scope-music-room) .music-station-anchor{display:block;height:0;margin-bottom:-14px;scroll-margin-top:6px;pointer-events:none}
+  :where(.room-scope-music-room) .music-tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:21;background:var(--music-soft);min-width:0;box-shadow:0 2px 7px #182f2010}
+  :where(.room-scope-music-room) .music-tabs button{min-width:0;min-height:44px;gap:4px;padding-inline:4px;font-size:clamp(11px,3.2vw,14px)}
+  :where(.room-scope-music-room) .music-tabs button svg{flex-shrink:0;width:17px;height:17px}
+  :where(.room-scope-music-room) .music-tab-count,
+  :where(.room-scope-music-room) .music-chat-unread{font-size:10px;font-variant-numeric:tabular-nums;line-height:1.4}
+  :where(.room-scope-music-room) .music-chat-unread{background:#347a57;color:#fff;border-radius:999px;padding:1px 4px}
+  :where(.room-scope-music-room) .music-station-pane:not([hidden]),
+  :where(.room-scope-music-room) .music-audience:not([hidden]){min-height:max(160px,calc(100dvh - 165px))}
+  :where(.room-scope-music-room) .music-station-pane .music-track-list{max-height:none;overflow:visible}
+  :where(.room-scope-music-room) .music-region-jump{display:grid;place-items:center;position:fixed;left:max(3px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;z-index:41;background:transparent;border:0;box-shadow:none;color:var(--pine-dark);opacity:.72;cursor:pointer;touch-action:manipulation}
+  :where(.room-scope-music-room) .music-region-jump.above-mini{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  :where(.room-scope-music-room) .music-region-jump:active{opacity:1}
+  :where(.room-scope-music-room):has(input:not([type=range]):focus) .music-region-jump{visibility:hidden}
+  :where(.room-scope-music-room) .music-region-jump:focus-visible{outline:2px solid var(--music-accent);outline-offset:-4px}
+}
+
+/* Invitation is local to the music room, including dark mode and compact
+   phones. QR artwork stays black on white for reliable scanning. */
+:where(.room-scope-music-room) .music-invite-dialog{width:min(calc(100% - 28px),398px)}
+:where(.room-scope-music-room) .music-invite-dialog .dialog-shell{padding:22px}
+:where(.room-scope-music-room) .music-invite-dialog h2{font-size:22px}
+:where(.room-scope-music-room) .music-invite-heading{display:flex;align-items:center;gap:12px;margin:20px 0 15px}
+:where(.room-scope-music-room) .music-invite-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--music-soft);color:var(--pine-dark);flex-shrink:0}
+:where(.room-scope-music-room) .music-invite-heading>div{display:grid;gap:4px}
+:where(.room-scope-music-room) .music-invite-heading strong{font-size:17px}
+:where(.room-scope-music-room) .music-invite-heading>div>span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.035em}
+:where(.room-scope-music-room) .music-invite-qr-area{display:grid;justify-items:center;gap:8px;padding:14px 10px 16px;background:var(--music-soft);border-radius:16px;text-align:center}
+:where(.room-scope-music-room) .music-invite-qr{width:min(100%,204px);aspect-ratio:1;display:grid;place-items:center;background:white;border:1px solid #dbe0d4;border-radius:12px;overflow:hidden;color:#344c3e}
+:where(.room-scope-music-room) .music-invite-qr img{display:block;width:100%;height:auto}
+:where(.room-scope-music-room) .music-invite-qr-empty{padding:14px;font-size:14px}
+:where(.room-scope-music-room) .music-invite-qr-area p{font-size:13px;margin:0;color:var(--ink)}
+:where(.room-scope-music-room) .music-invite-deadline{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+:where(.room-scope-music-room) .music-invite-link{display:grid;gap:6px;font-weight:600;font-size:13px;margin:14px 0 10px}
+:where(.room-scope-music-room) .music-invite-link input{width:100%;min-width:0;height:42px;border:1px solid var(--music-line);border-radius:10px;padding:0 10px;background:var(--music-panel);font-size:14px;color:var(--ink);text-overflow:ellipsis}
+:where(.room-scope-music-room) .music-invite-actions{display:flex;gap:8px}
+:where(.room-scope-music-room) .music-invite-actions .button{flex:1;min-width:0;min-height:45px;padding-inline:8px;white-space:nowrap;font-size:14px;justify-content:center}
+:where(.room-scope-music-room) .music-invite-main{width:100%;min-height:45px;justify-content:center}
+:where(.room-scope-music-room) .music-invite-save{display:flex;justify-content:center;align-items:center;gap:6px;margin:7px auto 0;min-height:42px}
+:where(.room-scope-music-room) .music-invite-message{margin:5px 0 0;text-align:center;color:var(--muted);font-size:13px}
+@media(max-height:650px){
+  :where(.room-scope-music-room) .music-invite-dialog .dialog-shell{padding:16px}
+  :where(.room-scope-music-room) .music-invite-heading{margin:10px 0}
+  :where(.room-scope-music-room) .music-invite-qr{width:min(100%,164px)}
+  :where(.room-scope-music-room) .music-invite-qr-area{padding:8px;gap:5px}
+}

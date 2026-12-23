@@ -236,6 +236,39 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     assert.equal(restoredRoom.room.music.current.id,'one');assert.notEqual(restoredRoom.room.musicAccess,oldAccess);
     response=await http('/api/admin/settings/music','PUT',{bitrate:128},admin);assert.equal(response.status,200);
     await delay(30);assert.equal(resumed.view.music.current,null);assert.notEqual(resumed.view.musicAccess,restoredRoom.room.musicAccess);
+    // An explicitly joined listener gets a bounded, current-song-only
+    // background lease, not authorization to browse the music library.
+    assert.equal((await emit(resumed,'music:listen',{listening:true})).ok,true);
+    assert.equal((await act(resumed,'add',{id:'short'})).ok,true);
+    assert.equal((await act(resumed,'add',{id:'one'})).ok,true);
+    const backgroundKey=resumed.view.musicAccess;
+    const bgUrl=id=>'/api/music/'+publicRoom.room.code+'/stream?'+new URLSearchParams({id,key:backgroundKey});
+    resumed.io.engine.close();await delay(80);
+    assert.equal((await http(bgUrl('short'),'GET',null,bCookie,origin,{Range:'bytes=0-63'})).status,206);
+    assert.equal((await http(bgUrl('short'),'GET',null,aCookie,origin,{Range:'bytes=0-63'})).status,403);
+    assert.equal((await http(bgUrl('one'),'GET',null,bCookie,origin,{Range:'bytes=0-63'})).status,403);
+    assert.equal((await http('/api/music/'+publicRoom.room.code+'/cover?'+new URLSearchParams({id:'one-cover',key:backgroundKey}),'GET',null,bCookie)).status,403);
+    await delay(1050);
+    assert.equal((await http(bgUrl('one'),'GET',null,bCookie,origin,{Range:'bytes=0-63'})).status,206);
+    assert.equal((await http(bgUrl('short'),'GET',null,bCookie,origin,{Range:'bytes=0-63'})).status,403);
+    const backgroundResume=await client(bCookie);
+    const backgroundRoom=await emit(backgroundResume,'room:join',{code:publicRoom.room.code,token:publicRoom.token});
+    assert.equal(backgroundRoom.room.music.current.id,'one');
+    assert.equal(backgroundRoom.room.musicAccess,backgroundKey);
+    assert.equal(backgroundRoom.room.music.paused,false);
+    await emit(backgroundResume,'room:leave');
+    assert.equal((await http(bgUrl('one'),'GET',null,bCookie)).status,403);
+    const expiryRoom=await create(backgroundResume,{inviteOnly:false});
+    assert.equal(expiryRoom.ok,true);
+    assert.equal((await act(backgroundResume,'add',{id:'one'})).ok,true);
+    assert.equal((await emit(backgroundResume,'music:listen',{listening:true})).ok,true);
+    const expiryUrl='/api/music/'+expiryRoom.room.code+'/stream?'+new URLSearchParams({id:'one',key:expiryRoom.room.musicAccess});
+    backgroundResume.io.engine.close();await delay(80);
+    assert.equal((await http(expiryUrl,'GET',null,bCookie,origin,{Range:'bytes=0-63'})).status,206);
+    // This fixture uses a 2-second member reconnect window, so the longer
+    // background authorization must never outlive it.
+    await delay(2050);
+    assert.equal((await http(expiryUrl,'GET',null,bCookie)).status,403);
   } finally {
     sockets.forEach(s=>s.disconnect());if(app)await app.io.close();await fixture.close();await rm(dir,{recursive:true,force:true});
   }
