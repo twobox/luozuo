@@ -528,9 +528,22 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       const full = room.members.size >= capacityFor(room);
       const capacity = voiceRoom ? capacityFor(room) : room.seats.length;
       const occupied = voiceRoom ? humans.length : seated.length;
+      // Public directory summaries deliberately contain no member IDs, tokens,
+      // voice credentials, track IDs, media URLs, or private room information.
+      const seatStates = room.seats.map(seat => {
+        if (!seat.playerId) return 'empty';
+        const member = room.members.get(seat.playerId);
+        return member?.bot ? 'bot' : member?.socketId ? 'human' : 'reconnecting';
+      });
       list.push({
         code: room.code, title: room.title, seats: capacity, occupied,
         online: onlineHumans, reconnecting, spectators, empty, playing, full, voice: voiceRoom,
+        ...(voiceRoom
+          ? { voiceOnline: humans.filter(member => member.socketId && member.voice).length }
+          : { seatStates, paused: playing && !canRunMatch(room) }),
+        ...(room.music && { music: room.music.current ? {
+          title: room.music.current.title, artist: room.music.current.artist, paused: room.music.paused,
+        } : null }),
       });
     }
     const rank = room => room.empty ? 2 : room.playing || room.full || room.occupied === room.seats ? 1 : 0;

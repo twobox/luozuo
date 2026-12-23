@@ -367,7 +367,7 @@ export default function App({ accessRoom }) {
         policies={policies} recent={verifiedRecent} onRecent={returnToRoom} recentPlayed={recentPlayed} favorites={favorites} onFavorite={id => setFavorites(toggleFavorite(id))} onGuide={() => setGuide(true)} />}
       {!code && game && <RoomList key={game.id} policy={policies[game.id]} {...{ game, connected, canRestore: tokenFor }}
         recent={verifiedRecent?.game === game.id ? verifiedRecent : null} onRecent={returnToRoom}
-        onBack={() => navigate(null)} onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
+        onBack={() => navigate(null)} onCreate={() => showEntry('create', game)} onJoinCode={() => showEntry('join')} notify={notify} onJoin={(fixedCode, observe) => {
           if (tokenFor(fixedCode)) {
             returnToRoom(fixedCode);
             return;

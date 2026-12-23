@@ -212,7 +212,12 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     await emit(b,'room:leave');
     const publicRoom=await create(b,{inviteOnly:false});assert.equal(publicRoom.ok,true);
     const list=await emit(a,'room:list',{game:'music-room'});assert.equal(list.rooms[0].seats,3);
+    assert.equal(list.rooms[0].music,null);
     assert.equal((await act(b,'add',{id:'one'})).ok,true);
+    const listedPlaying = (await emit(a,'room:list',{game:'music-room'})).rooms[0];
+    assert.deepEqual(listedPlaying.music, {title:b.view.music.current.title,artist:b.view.music.current.artist,paused:false});
+    assert.equal(listedPlaying.music.id,undefined);
+    assert.equal(listedPlaying.musicAccess,undefined);
     const transportAccess=b.view.musicAccess;
     // A broken transport keeps the same timeline/key for a short reconnect;
     // an explicit namespace disconnect below still pauses/revokes as before.

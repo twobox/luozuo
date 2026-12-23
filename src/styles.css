@@ -182,25 +182,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .hero-art-caption i { color: #e6c69d; }
 .hero-art-caption svg { vertical-align: middle; }
 .recent-room { margin-top: 12px; color: var(--pine-dark); }
-.recent-room-banner {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 14px 16px; margin-bottom: 14px; background: var(--subtle);
-  border: 1px solid var(--line); border-radius: 14px;
-}
-.recent-room-banner .button { flex-shrink: 0; min-width: 88px; }
-.room-directory { padding: 32px 0 48px; }
-.room-directory-back { margin-bottom: 20px; }
-.room-directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
-.room-directory-heading h1 { font-size: 32px; letter-spacing: -.05em; }
-.room-directory-message { color: var(--muted); padding: 28px 0; }
-.room-directory-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-.room-directory-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; background: var(--white); border: 1px solid var(--line); border-radius: 14px; }
-.room-directory-details { min-width: 0; display: grid; gap: 5px; }
-.room-directory-details strong { overflow-wrap: anywhere; }
-.room-directory-details span { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
-.room-directory-details svg { flex-shrink: 0; }
-.room-directory-list .button { min-width: 76px; }
-
 .catalog { padding-top: 39px; }
 .catalog-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
 .catalog h2 { font-size: 31px; font-weight: 800; letter-spacing: -.055em; }
@@ -358,12 +339,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .hero-art { height: 177px; }
   .hero-art > .art-wood { width: clamp(230px, 73%, 350px); }
   .hero-art-caption { bottom: 8px; right: 9px; }
-  .room-directory { padding-top: 18px; }
-  .room-directory-heading h1 { font-size: 26px; }
-  .recent-room-banner { padding: 11px 12px; gap: 10px; }
-  .recent-room-banner .button { min-width: 78px; padding-inline: 12px; }
-  .room-directory-list li { padding: 11px; }
-  .room-directory-details span { font-size: 12px; }
   .catalog { padding-top: 23px; }
   .catalog h2 { font-size: 25px; }
   .catalog-heading p { font-size: 13px; }
