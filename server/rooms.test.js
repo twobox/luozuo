@@ -89,6 +89,9 @@ test('最后一人退出后保留空房并清理机器人，隐藏于大厅且�
     assert.equal(listWithBot.ok, true);
     assert.equal(listWithBot.rooms.length, 1);
     assert.equal(listWithBot.rooms[0].occupied, 2);
+    assert.deepEqual(listWithBot.rooms[0].seatStates, ['human', 'bot']);
+    assert.equal(listWithBot.rooms[0].paused, false);
+    assert.equal(listWithBot.rooms[0].members, undefined);
     assert.equal(listWithBot.rooms[0].spectators, 0);
 
     // 观战者加入后观战数为 1
@@ -248,6 +251,7 @@ test('房主移交排除机器人，且断线超时后先转空房保留再到�
     const listReconnecting = await clientA.timeout(1500).emitWithAck('room:list', { game: 'gomoku' });
     assert.equal(listReconnecting.rooms.length, 1);
     assert.equal(listReconnecting.rooms[0].reconnecting, 1);
+    assert.deepEqual(listReconnecting.rooms[0].seatStates, ['reconnecting', 'empty']);
     assert.equal(listReconnecting.rooms[0].spectators, 0);
 
     // 等超过 reconnectWindow (120ms)，未超 emptyRoomLifetime (360ms)
@@ -735,6 +739,8 @@ test('独立语音房支持创建、公开列表、实时语音成员状态和�
     assert.equal(listed.rooms[0].occupied, 1);
     assert.equal(listed.rooms[0].online, 1);
     assert.equal(listed.rooms[0].voice, true);
+    assert.equal(listed.rooms[0].voiceOnline, 0);
+    assert.equal(listed.rooms[0].seatStates, undefined);
 
     const joined = await guest.timeout(1500).emitWithAck('room:join', { code, name: '朋友' });
     assert.equal(joined.ok, true);
@@ -751,6 +757,7 @@ test('独立语音房支持创建、公开列表、实时语音成员状态和�
     assert.equal((await guest.timeout(1500).emitWithAck('voice:join', {})).ok, true);
     const listedWithVoice = await guest.timeout(1500).emitWithAck('room:list', { game: VOICE_ROOM_ID });
     assert.equal(listedWithVoice.rooms[0].occupied, 2);
+    assert.equal(listedWithVoice.rooms[0].voiceOnline, 2);
     assert.equal((await host.timeout(1500).emitWithAck('room:game', { game: 'gomoku' })).error, '语音房不能切换游戏');
     assert.equal((await guest.timeout(1500).emitWithAck('voice:leave', {})).ok, true);
   } finally {
