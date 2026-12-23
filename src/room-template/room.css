@@ -553,11 +553,27 @@
 .room-header-slot :where(.room-scope-template) .room-label { font-size: 11px; gap: 3px; }
 .room-header-slot :where(.room-scope-template) .room-label b { padding: 0 3px; }
 .room-header-slot :where(.room-scope-template) .room-actions { gap: 4px; }
-.room-header-slot :where(.room-scope-template) .room-actions .button { min-height: 44px; padding-inline: 9px; }
+/* Secondary navigation utilities, not primary game actions. Style only
+   direct toolbar buttons and the voice trigger, never buttons in popovers. */
+:where(.room-scope-template).template-header .room-actions > :is(.button, .icon-button),
+:where(.room-scope-template).template-header .room-actions .voice-trigger {
+  min-width: 44px; min-height: 44px; gap: 5px; padding-inline: 8px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650;
+}
+:where(.room-scope-template).template-header .room-actions > :is(.icon-button, .room-fullscreen-btn),
+:where(.room-scope-template).template-header .room-actions .voice-trigger { width: 44px; padding: 0; }
+:where(.room-scope-template).template-header .room-actions .voice-control-active .voice-trigger { background: var(--subtle); color: var(--pine-dark); }
+@media(hover: hover) {
+  :where(.room-scope-template).template-header .room-actions > :is(.button, .icon-button):hover:not(:disabled),
+  :where(.room-scope-template).template-header .room-actions .voice-trigger:hover:not(:disabled) { background: var(--subtle); color: var(--pine-dark); }
+}
+:where(.room-scope-template).template-header .room-actions > :is(.button, .icon-button):active:not(:disabled),
+:where(.room-scope-template).template-header .room-actions .voice-trigger:active:not(:disabled) { background: var(--subtle); color: var(--pine-dark); }
+@media(max-width: 850px) {
+  :where(.room-scope-template).template-header .room-actions > .switch-game { min-width: 44px; width: 44px; padding: 0; }
+}
 @media(max-width: 740px) {
   .room-header-slot :where(.room-scope-template).template-header .room-title-row { align-items: center; }
   .room-header-slot :where(.room-scope-template) .room-actions { flex: 0 1 auto; }
-  .room-header-slot :where(.room-scope-template) .room-actions .room-fullscreen-btn,
-  .room-header-slot :where(.room-scope-template) .room-actions .switch-game,
-  .room-header-slot :where(.room-scope-template) .room-actions .template-toolbar { width: 44px; min-width: 44px; padding: 0; }
+  :where(.room-scope-template).template-header .room-actions > :is(.room-fullscreen-btn, .switch-game, .template-toolbar) { width: 44px; min-width: 44px; padding: 0; }
 }

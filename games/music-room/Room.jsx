@@ -142,9 +142,9 @@ export function Room({ room, connected, send, notify, leave, voice, roomHeaderTa
         <div className="music-room-title">
           <div className="music-title-text"><span className="music-title-icon" aria-hidden="true"><Headphones size={21}/></span><div><h1>音乐房</h1><span className="music-title-meta">房间 {room.code}<b className="music-title-online"> · {room.members.filter(m=>m.online).length} 人在线</b></span></div></div>
           <div className="music-title-actions">
-            {host && <button type="button" className="button button-outline" onClick={()=>setSettings(true)} aria-label="音乐房权限" title="音乐房权限"><Settings2 size={18}/><span>权限</span></button>}
-            <button type="button" className="button button-primary" disabled={!connected||inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>
-            <button type="button" className="icon-button" onClick={leave} aria-label="退出房间" title="退出房间"><LogOut size={20}/></button>
+            {host && <button type="button" className="music-header-action music-header-settings" onClick={()=>setSettings(true)} aria-label="音乐房权限" title="音乐房权限"><Settings2 size={18}/><span>权限</span></button>}
+            <button type="button" className="music-header-action" disabled={!connected||inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span className="music-invite-full" aria-hidden="true">邀请好友</span><span className="music-invite-short" aria-hidden="true">邀请</span></button>
+            <button type="button" className="music-header-action music-header-icon" onClick={leave} aria-label="退出房间" title="退出房间"><LogOut size={19}/></button>
           </div>
         </div>
       </div>
