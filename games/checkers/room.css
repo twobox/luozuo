@@ -237,3 +237,76 @@
   display: flex;
   flex-direction: column;
 }
+
+/* The board remains the main surface. Members and chat share the desktop side
+   rail; chat stays mounted while hidden to preserve drafts and shortcut audio. */
+:where(.room-scope-checkers).room-page { max-width: 1320px; }
+:where(.room-scope-checkers) .room-title h1 { font-size: 30px; }
+:where(.room-scope-checkers) .room-grid { grid-template-columns: minmax(0, 1fr) minmax(280px, 306px); gap: 14px; }
+:where(.room-scope-checkers) .room-side { gap: 8px; }
+:where(.room-scope-checkers) .checkers-side-tabs {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 4px;
+  background: var(--subtle); border: 1px solid var(--line); border-radius: 11px;
+}
+:where(.room-scope-checkers) .checkers-side-tabs button {
+  min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700;
+  color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 8px;
+}
+:where(.room-scope-checkers) .checkers-side-tabs button[aria-pressed="true"] {
+  color: var(--pine-dark); background: var(--white); border-color: var(--line);
+  box-shadow: 0 1px 3px #13231910;
+}
+:where(.room-scope-checkers) .checkers-side-tabs b { font-size: 10px; border-radius: 10px; color: #fff; background: #a84b3b; padding: 1px 5px; }
+:where(.room-scope-checkers) .checkers-members-pane[hidden],
+:where(.room-scope-checkers) .checkers-chat-shell[hidden] { display: none; }
+:where(.room-scope-checkers) .checkers-chat-shell .messages { height: clamp(240px, 48dvh, 505px); }
+:where(.room-scope-checkers) .seat-marker.red { background: radial-gradient(circle at 30% 25%, #ffad99, #d9554c 65%, #973c38); }
+:where(.room-scope-checkers) .seat-marker.yellow { background: radial-gradient(circle at 30% 25%, #fff1a4, #e9be43 65%, #af781c); }
+:where(.room-scope-checkers) .seat-marker.green { background: radial-gradient(circle at 30% 25%, #bde8a7, #68a66a 65%, #39734e); }
+:where(.room-scope-checkers) .seat-marker.blue { background: radial-gradient(circle at 30% 25%, #b8ddff, #6096d8 65%, #345e9b); }
+:where(.room-scope-checkers) .seat-marker.purple { background: radial-gradient(circle at 30% 25%, #e6c8fa, #ab7cc9 65%, #71499c); }
+:where(.room-scope-checkers) .seat-marker.orange { background: radial-gradient(circle at 30% 25%, #ffd2a0, #e18c48 65%, #a95b2c); }
+:where(.room-scope-checkers) .play-stage.is-fullscreen,
+:where(.room-scope-checkers) .play-stage:fullscreen { background: var(--white); }
+@media (max-width: 960px) {
+  :where(.room-scope-checkers).room-page { width: calc(100% - 16px); padding-top: 9px; }
+  :where(.room-scope-checkers) .room-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  :where(.room-scope-checkers) .room-title h1 { font-size: 25px; }
+  :where(.room-scope-checkers) .checkers-side-tabs { display: none; }
+  :where(.room-scope-checkers) .checkers-chat-shell {
+    position: fixed; z-index: 35; bottom: max(12px, env(safe-area-inset-bottom));
+    right: max(8px, env(safe-area-inset-right)); left: auto; width: min(calc(100% - 16px), 380px);
+    border-radius: 14px; box-shadow: 0 12px 40px #14271f55;
+  }
+  :where(.room-scope-checkers) .checkers-chat-shell .chat-panel { border-radius: 14px; }
+  :where(.room-scope-checkers) .checkers-chat-shell .side-heading { padding: 5px 10px; }
+  :where(.room-scope-checkers) .checkers-chat-shell .messages { height: min(32dvh, 230px); }
+  :where(.room-scope-checkers) .checkers-chat-shell .voice-picker { max-height: min(34dvh, 205px); }
+  :where(.room-scope-checkers) .checkers-chat-shell .chat-form input { font-size: 16px; }
+}
+@media (min-width: 961px) {
+  :where(.room-scope-checkers).room-page { padding-top: 14px; }
+  :where(.room-scope-checkers) .room-title-row { margin-bottom: 8px; }
+}
+@media (max-width: 960px) {
+  :where(.room-scope-checkers) .checkers-chat-shell {
+    bottom: max(calc(12px + var(--checkers-keyboard-inset, 0px)), env(safe-area-inset-bottom));
+  }
+  :where(.room-scope-checkers) .checkers-chat-shell .messages {
+    height: min(calc(var(--checkers-visible-height, 100dvh) * .32), 230px);
+  }
+  :where(.room-scope-checkers) .checkers-chat-shell .voice-picker {
+    max-height: min(calc(var(--checkers-visible-height, 100dvh) * .34), 205px);
+  }
+}
+/* These overrides follow the base chat colors so dark mode retains contrast
+   in both the desktop tab and the floating phone chat. */
+@media (prefers-color-scheme: dark) {
+  :where(:root:not([data-lobby-theme="light"])) :where(.room-scope-checkers) .message-text { background: #2d3932; color: #e9f1eb; }
+  :where(:root:not([data-lobby-theme="light"])) :where(.room-scope-checkers) .chat-message.own .message-text { background: #29503c; }
+  :where(:root:not([data-lobby-theme="light"])) :where(.room-scope-checkers) .chat-send { background: #294235; color: #bcefd4; }
+  :where(:root:not([data-lobby-theme="light"])) :where(.room-scope-checkers) .voice-picker { background: var(--white); }
+}
+:where(:root[data-lobby-theme="dark"]) :where(.room-scope-checkers) .message-text { background: #2d3932; color: #e9f1eb; }
+:where(:root[data-lobby-theme="dark"]) :where(.room-scope-checkers) .chat-message.own .message-text { background: #29503c; }
+:where(:root[data-lobby-theme="dark"]) :where(.room-scope-checkers) .chat-send { background: #294235; color: #bcefd4; }

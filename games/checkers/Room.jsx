@@ -2,7 +2,7 @@ import './room.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2, Settings2,
-  Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
+  Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff, X,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
 import { categories, chatVoices, gameById, games, reactions } from '../../shared/games.js';
@@ -71,7 +71,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
   );
 }
 
-function RoomChat({ room, connected, send }) {
+function RoomChat({ room, connected, send, visible, onClose }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showVoices, setShowVoices] = useState(false);
@@ -81,8 +81,13 @@ function RoomChat({ room, connected, send }) {
   const seenVoiceIds = useRef(null);
   const activeAudio = useRef(null);
   const lastId = room.messages.at(-1)?.id;
-
-  useEffect(() => { messages.current.scrollTop = messages.current.scrollHeight; }, [lastId]);
+  const following = useRef(true);
+  useEffect(() => {
+    if (visible && following.current && messages.current) messages.current.scrollTop = messages.current.scrollHeight;
+  }, [lastId, visible]);
+  useEffect(() => {
+    if (!visible) { setShowEmoji(false); setShowVoices(false); }
+  }, [visible]);
 
   function playChatAudio(src) {
     if (!src) return;
@@ -143,8 +148,13 @@ function RoomChat({ room, connected, send }) {
 
   return (
     <section className="side-panel chat-panel" aria-label="房间聊天">
-      <div className="side-heading"><h2><MessageCircle size={17} /> 房间聊天</h2></div>
-      <div className="messages" ref={messages} role="log" aria-label="聊天记录">
+      <div className="side-heading"><h2><MessageCircle size={17} /> 房间聊天</h2>
+        {onClose && <button className="icon-button" type="button" title="关闭聊天" aria-label="关闭聊天" onClick={onClose}><X size={19} /></button>}
+      </div>
+      <div className="messages" ref={messages} role="log" aria-label="聊天记录" onScroll={event => {
+        const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
+        if (visible) following.current = scrollHeight - clientHeight - scrollTop <= 28;
+      }}>
         {room.messages.map(message => message.kind === 'system'
           ? <p key={message.id} className="system-message">{message.text}</p>
           : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
@@ -287,6 +297,58 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   const [inviting, setInviting] = useState(false);
   const [botDialog, setBotDialog] = useState(null);
   const fullscreen = usePlayFullscreen();
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 960px)').matches);
+  const [sideTab, setSideTab] = useState('members');
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [chatViewport, setChatViewport] = useState(null);
+  const [unread, setUnread] = useState(0);
+  const previousMessages = useRef(new Set(room.messages.map(message => message.id)));
+  const chatVisible = mobile ? mobileChatOpen : sideTab === 'chat';
+  const myTurn = Boolean(room.match && !room.match.result && !room.match.paused &&
+    room.seats.some(seat => seat.playerId === room.selfId && seat.id === room.match.state.turn));
+  const previouslyMyTurn = useRef(myTurn);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 960px)');
+    const update = () => setMobile(media.matches);
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    const fresh = room.messages.filter(message => !previousMessages.current.has(message.id) &&
+      message.kind !== 'system' && message.from !== room.selfId);
+    previousMessages.current = new Set(room.messages.map(message => message.id));
+    if (chatVisible) setUnread(0);
+    else if (fresh.length) setUnread(count => Math.min(99, count + fresh.length));
+  }, [room.messages, room.selfId, chatVisible]);
+
+  useEffect(() => {
+    if (myTurn && !previouslyMyTurn.current) setMobileChatOpen(false);
+    previouslyMyTurn.current = myTurn;
+  }, [myTurn]);
+
+  useEffect(() => {
+    if (fullscreen.isFullscreen) setMobileChatOpen(false);
+  }, [fullscreen.isFullscreen]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!mobile || !mobileChatOpen || !viewport) { setChatViewport(null); return undefined; }
+    const update = () => setChatViewport({
+      inset: Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop),
+      height: viewport.height,
+    });
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  }, [mobile, mobileChatOpen]);
+
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
 
@@ -315,7 +377,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
           {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
-            aria-label="牌桌全屏" title="牌桌全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
+            aria-label="棋盘全屏" title="棋盘全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
           {IS_VOICE_ROOM
             ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
             : !INLINE_FULLSCREEN && <VoiceAction {...{ voice, connected }} />}
@@ -324,14 +386,25 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
         <div className="room-main">
-          <PlayStage fullscreen={fullscreen} inlineFullscreen={INLINE_FULLSCREEN}>
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, fullscreen }} />
+          <PlayStage fullscreen={fullscreen} inlineFullscreen>
+            <GameView key={room.game} {...{ room, connected, send, confirm, invite, inviting, voice, fullscreen, unread }}
+              openChat={() => setMobileChatOpen(true)} />
           </PlayStage>
         </div>
         <aside className="room-side">
-          {!IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
-            onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
-          <RoomChat {...{ room, connected, send }} />
+          <div className="checkers-side-tabs" aria-label="房间侧栏">
+            <button type="button" aria-pressed={sideTab === 'members'} onClick={() => setSideTab('members')}><Users size={16} />成员</button>
+            <button type="button" aria-pressed={sideTab === 'chat'} onClick={() => setSideTab('chat')}><MessageCircle size={16} />聊天{unread > 0 && <b>{unread}</b>}</button>
+          </div>
+          <div hidden={!mobile && sideTab !== 'members'} className="checkers-members-pane">
+            <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
+              onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
+          </div>
+          <div hidden={!chatVisible} className="checkers-chat-shell" style={chatViewport ? {
+            '--checkers-keyboard-inset': chatViewport.inset + 'px', '--checkers-visible-height': chatViewport.height + 'px',
+          } : undefined}>
+            <RoomChat {...{ room, connected, send }} visible={chatVisible} onClose={mobile ? () => setMobileChatOpen(false) : undefined} />
+          </div>
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
       </div>
