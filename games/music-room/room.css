@@ -265,27 +265,34 @@ main:where(.room-scope-music-room){width:calc(100% - 24px);padding-top:12px}
 :where(.room-scope-music-room) .music-lyrics-empty{min-height:68px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;text-align:center;color:var(--muted);font-size:13px;padding:8px}
 :where(.room-scope-music-room) .music-lyrics-loading{animation:music-lyrics-spin 1s linear infinite}
 @keyframes music-lyrics-spin{to{transform:rotate(360deg)}}
-:where(.room-scope-music-room) .music-pick-actions{display:flex;gap:5px;align-items:center;flex-shrink:0}
-:where(.room-scope-music-room) .music-pick-actions .button{font-size:12px;padding:0 9px;gap:4px;min-height:40px;white-space:nowrap;justify-content:center}
-:where(.room-scope-music-room) .music-pick-actions .music-pick{min-width:64px}
-:where(.room-scope-music-room) .music-pick-actions .music-priority{color:var(--pine-dark);background:transparent;border:1px solid var(--music-line);min-width:62px;border-radius:9px}
-:where(.room-scope-music-room) .music-pick-actions .music-priority:hover:not(:disabled){background:var(--music-soft);border-color:var(--music-accent)}
-:where(.room-scope-music-room) .music-pick-actions .picked{background:transparent;color:var(--muted);opacity:.8;border-color:transparent}
-:where(.room-scope-music-room) .music-pick-actions .music-priority:disabled{opacity:.48}
+/* Search, random and album/playlist track rows share light toolbar actions.
+   A fixed action width accommodates the three-character status labels without
+   shifting song metadata; the invisible touch target stays at least 44px. */
+:where(.room-scope-music-room) .music-pick-actions{display:flex;gap:3px;align-items:center;flex-shrink:0}
+:where(.room-scope-music-room) .music-pick-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:62px;min-width:44px;min-height:44px;gap:3px;padding:0 3px;border:0;border-radius:8px;background:transparent;color:var(--pine-dark);font-size:12px;font-weight:650;line-height:1.25;white-space:nowrap;touch-action:manipulation}
+:where(.room-scope-music-room) .music-pick-action svg{flex:none;width:15px;height:15px}
+:where(.room-scope-music-room) .music-pick-action span{flex:none}
+:where(.room-scope-music-room) .music-priority{color:var(--muted)}
+:where(.room-scope-music-room) .music-pick-action:disabled{opacity:.48}
+:where(.room-scope-music-room) .music-pick-action:is(.picked,.is-next):disabled{color:var(--muted);opacity:1}
+:where(.room-scope-music-room) .music-pick-action:active:not(:disabled){background:var(--music-soft);color:var(--pine-dark)}
+:where(.room-scope-music-room) .music-pick-action:focus-visible{outline-offset:-2px}
+@media(hover:hover){
+  :where(.room-scope-music-room) .music-pick-action:hover:not(:disabled){background:var(--music-soft);color:var(--pine-dark)}
+}
 @media(max-width:850px){
   :where(.room-scope-music-room) .music-mode,:where(.room-scope-music-room) .music-lyrics-toggle{flex-direction:column;flex-wrap:nowrap;gap:3px;padding:5px 3px;font-size:10px;min-width:51px;min-height:44px}
   :where(.room-scope-music-room) .music-mode .music-mode-chevron{display:none}
   :where(.room-scope-music-room) .music-lyrics-scroll{height:174px;padding-inline:5px}
   :where(.room-scope-music-room) .music-lyrics-scroll.synced{padding-block:65px}
-  :where(.room-scope-music-room) .music-pick-actions .button{min-height:44px;padding-inline:6px;gap:3px;min-width:54px}
 }
 @media(max-width:520px){
   :where(.room-scope-music-room) .music-track:has(.music-pick-actions) .music-duration{display:none}
 }
 @media(max-width:370px){
-  :where(.room-scope-music-room) .music-pick-actions{gap:3px}
-  :where(.room-scope-music-room) .music-pick-actions .button{font-size:11px;padding-inline:5px;min-width:49px}
-  :where(.room-scope-music-room) .music-pick-actions .button svg{width:12px;height:12px}
+  :where(.room-scope-music-room) .music-pick-actions{gap:2px}
+  :where(.room-scope-music-room) .music-pick-action{width:56px;font-size:11px}
+  :where(.room-scope-music-room) .music-pick-action svg{width:14px;height:14px}
 }
 @media(prefers-reduced-motion:reduce){:where(.room-scope-music-room) .music-lyrics-loading{animation:none}}
 
@@ -330,7 +337,6 @@ main:where(.room-scope-music-room){width:calc(100% - 24px);padding-top:12px}
   :where(.room-scope-music-room) .music-station-pane .music-empty{flex:1;min-height:0}
   :where(.room-scope-music-room) .music-station-pane .music-chat-form{border-top:1px solid var(--music-line)}
   :where(.room-scope-music-room) .music-station-pane .music-track{min-height:62px}
-  :where(.room-scope-music-room) .music-station-pane .music-pick-actions .button{padding-inline:7px;min-width:58px}
   :where(.room-scope-music-room) .music-station-pane .music-discovery .button{font-size:12px;gap:4px}
   :where(.room-scope-music-room) .music-station-pane .music-discovery .button svg{width:15px;height:15px;flex-shrink:0}
   :where(.room-scope-music-room) .music-members{display:flex;flex-direction:column;padding:17px 20px}
@@ -372,7 +378,7 @@ main:where(.room-scope-music-room){width:calc(100% - 24px);padding-top:12px}
   :where(.room-scope-music-room) .music-station-pane .music-discovery .button svg{width:13px;height:13px}
   :where(.room-scope-music-room) .music-station-pane .music-duration{display:none}
   :where(.room-scope-music-room) .music-station-pane .music-pick-actions{gap:3px}
-  :where(.room-scope-music-room) .music-station-pane .music-pick-actions .button{min-width:52px;padding-inline:5px;gap:3px}
+  :where(.room-scope-music-room) .music-station-pane .music-pick-action{width:60px;padding-inline:2px}
 }
 
 /* Mobile: one natural document scroll, with the station tabs pinned while
