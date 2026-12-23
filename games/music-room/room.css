@@ -162,3 +162,71 @@
 :where(.room-scope-music-room) .music-tabs button svg{width:16px;height:16px}
 :where(.room-scope-music-room) .music-tabs button span{display:none}
 }
+
+/* Listening controls, compact queue actions and library browsing. */
+:where(.room-scope-music-room) .music-transport{display:grid;grid-template-columns:minmax(90px,1fr) 49px 62px 49px minmax(90px,1fr);gap:13px;align-items:center;justify-items:center}
+:where(.room-scope-music-room) .music-mode{position:relative;display:flex;align-items:center;justify-self:start;gap:5px;padding:8px 7px;border:1px solid var(--music-line);border-radius:9px;color:var(--pine-dark);background:var(--music-panel);min-width:0;max-width:100%;cursor:pointer}
+:where(.room-scope-music-room) .music-mode select{appearance:none;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:650;padding:4px 0;max-width:100%;cursor:pointer}
+:where(.room-scope-music-room) .music-mode select:disabled{opacity:.56;cursor:not-allowed}
+:where(.room-scope-music-room) .music-mode svg{flex-shrink:0}
+:where(.room-scope-music-room) .music-transport-spacer{min-width:0}
+:where(.room-scope-music-room) .music-duck-setting{display:flex;gap:7px;align-items:center;padding-top:10px;font-size:12px;color:var(--muted);cursor:pointer;line-height:1.5}
+:where(.room-scope-music-room) .music-duck-setting input,:where(.room-scope-music-room) .music-selection input,:where(.room-scope-music-room) .music-select-track{accent-color:var(--music-accent);width:18px;height:18px;flex-shrink:0}
+:where(.room-scope-music-room) .music-duck-status,:where(.room-scope-music-room) .music-feedback{display:flex;align-items:center;gap:6px;color:var(--pine-dark);font-size:12px;padding-top:8px}
+:where(.room-scope-music-room) .music-queue-track{position:relative;transition:opacity .1s;min-height:61px}
+:where(.room-scope-music-room) .music-queue-track.dragging{opacity:.42}
+:where(.room-scope-music-room) .music-queue-track.drop-before{box-shadow:inset 0 3px var(--music-accent)}
+:where(.room-scope-music-room) .music-queue-track.drop-after{box-shadow:inset 0 -3px var(--music-accent)}
+:where(.room-scope-music-room) .music-queue-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}
+:where(.room-scope-music-room) .music-drag{touch-action:none;cursor:grab;color:var(--muted)}
+:where(.room-scope-music-room) .music-drag:active{cursor:grabbing}
+:where(.room-scope-music-room) .music-more,:where(.room-scope-music-room) .music-drag{min-width:38px;min-height:43px}
+:where(.room-scope-music-room) .music-more-menu{position:fixed;z-index:55;display:grid;gap:2px;min-width:152px;padding:5px;background:var(--music-panel);border:1px solid var(--music-line);border-radius:12px;box-shadow:0 10px 30px #10271d29}
+:where(.room-scope-music-room) .music-more-menu button{display:flex;align-items:center;gap:9px;min-height:42px;border:0;background:transparent;color:var(--ink);padding:9px 12px;text-align:left;border-radius:8px;font-size:13px}
+:where(.room-scope-music-room) .music-more-menu button:hover{background:var(--music-soft)}
+:where(.room-scope-music-room) .music-more-menu button:disabled{opacity:.35}
+:where(.room-scope-music-room) .music-more-menu .music-remove{color:#b54e42}
+:where(.room-scope-music-room) .music-result-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0 9px}
+:where(.room-scope-music-room) .music-result-label{display:flex;align-items:center;gap:3px;min-width:0}
+:where(.room-scope-music-room) .music-result-label h3{min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:where(.room-scope-music-room) .music-result-label .icon-button{min-width:32px;min-height:36px}
+:where(.room-scope-music-room) .music-batch-actions{display:flex;gap:5px;flex-shrink:0}
+:where(.room-scope-music-room) .music-selection{display:flex;gap:5px;align-items:center;justify-content:space-between;background:var(--music-soft);border-radius:9px;padding:7px;margin-bottom:7px;flex-wrap:wrap}
+:where(.room-scope-music-room) .music-selection label{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);flex:1;white-space:nowrap}
+:where(.room-scope-music-room) .music-select-track{margin:0 10px;cursor:pointer}
+:where(.room-scope-music-room) .music-discovery{display:grid;grid-template-columns:minmax(0,1.28fr) repeat(3,minmax(0,1fr));gap:6px}
+:where(.room-scope-music-room) .music-discovery .button{justify-content:center;padding-inline:6px;min-width:0;font-size:13px;white-space:nowrap;gap:4px}
+:where(.room-scope-music-room) .music-discovery .button.active{box-shadow:inset 0 0 0 1px var(--music-accent);color:var(--pine-dark)}
+:where(.room-scope-music-room) .music-playlist>div:not(.music-cover){flex:1;min-width:0;display:grid;gap:3px}
+:where(.room-scope-music-room) .music-playlist small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.room-scope-music-room) .music-load-more{width:100%;margin-top:10px;min-height:42px;justify-content:center}
+:where(.room-scope-music-room) .music-mini{display:none}
+@media(max-width:850px){
+  :where(.room-scope-music-room){padding-bottom:calc(105px + env(safe-area-inset-bottom,0px))}
+  :where(.room-scope-music-room) .music-transport{grid-template-columns:minmax(63px,1fr) 41px 55px 41px minmax(63px,1fr);gap:5px}
+  :where(.room-scope-music-room) .music-mode{padding:5px 4px;gap:3px;flex-wrap:wrap;justify-content:center;max-width:82px}
+  :where(.room-scope-music-room) .music-mode svg:last-child{display:none}
+  :where(.room-scope-music-room) .music-mode select{font-size:11px;text-align:center;padding:1px 0;max-width:70px}
+  :where(.room-scope-music-room) .music-discovery .button{font-size:12px;padding-inline:4px}
+  :where(.room-scope-music-room) .music-discovery .button svg{flex-shrink:0;width:14px;height:14px}
+  :where(.room-scope-music-room) .music-control{width:41px;height:45px}
+  :where(.room-scope-music-room) .music-mini{display:flex;position:fixed;z-index:40;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));align-items:center;gap:5px;padding:10px 9px 8px;background:var(--music-panel);border:1px solid var(--music-line);border-radius:15px;box-shadow:0 5px 30px #10271d30;overflow:hidden}
+  :where(.room-scope-music-room) .music-mini-progress{position:absolute;height:3px;top:0;left:0;background:var(--music-accent);transition:width .3s linear}
+  :where(.room-scope-music-room) .music-mini-song{display:flex;align-items:center;gap:9px;flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:var(--ink)}
+  :where(.room-scope-music-room) .music-mini-song>span{display:grid;gap:3px;min-width:0}
+  :where(.room-scope-music-room) .music-mini-song strong,:where(.room-scope-music-room) .music-mini-song small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :where(.room-scope-music-room) .music-mini-song strong{font-size:14px}
+  :where(.room-scope-music-room) .music-mini-song small{font-size:11px;color:var(--muted)}
+  :where(.room-scope-music-room) .music-mini .icon-button{min-height:43px;min-width:40px}
+  :where(.room-scope-music-room) .music-mini-play{color:var(--pine-dark)}
+  :where(.room-scope-music-room) .music-player{scroll-margin-top:12px}
+}
+@media(max-width:370px){
+  :where(.room-scope-music-room) .music-transport{grid-template-columns:minmax(55px,1fr) 38px 49px 38px minmax(55px,1fr);gap:3px}
+  :where(.room-scope-music-room) .music-mode{max-width:66px}
+  :where(.room-scope-music-room) .music-control{width:38px}
+  :where(.room-scope-music-room) .music-discovery .button{font-size:11px;gap:3px;min-height:38px;padding-inline:4px}
+  :where(.room-scope-music-room) .music-discovery .button svg{width:14px;height:14px}
+  :where(.room-scope-music-room) .music-result-bar .button{font-size:12px;padding-inline:7px}
+  :where(.room-scope-music-room) .music-track .button-small{padding-inline:7px}
+}

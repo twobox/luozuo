@@ -33,7 +33,7 @@ function audioTrackKey(track, participant) {
   return participant?.identity ?? track.sid ?? track.mediaStreamTrack?.id ?? track;
 }
 
-export function useVoice({ members, connected, notify }) {
+export function useVoice({ members, connected, notify, game }) {
   const roomRef = useRef(null);
   const audioElements = useRef(new Set());
   const attachedAudioByTrack = useRef(new Map());
@@ -41,6 +41,8 @@ export function useVoice({ members, connected, notify }) {
   const intentionalDisconnect = useRef(false);
   const operation = useRef(0);
   const [enabled, setEnabled] = useState(false);
+  // Active speaker state is only consumed by music rooms. Other games keep their existing voice behavior.
+  const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [volume, setVolumeState] = useState(initialVolume);
@@ -56,6 +58,7 @@ export function useVoice({ members, connected, notify }) {
 
   const disconnect = useCallback(() => {
     intentionalDisconnect.current = true;
+    setSpeaking(false);
     roomRef.current?.disconnect();
     roomRef.current = null;
     removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
@@ -105,6 +108,9 @@ export function useVoice({ members, connected, notify }) {
   const createRoom = useCallback(() => {
     const room = new Room({ adaptiveStream: false, dynacast: false, webAudioMix: true });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
+    if (game === 'music-room') room.on(RoomEvent.ActiveSpeakersChanged, speakers => {
+      setSpeaking(speakers.length > 0);
+    });
     room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
       const trackKey = audioTrackKey(track, participant);
       const detached = track.detach();
@@ -118,6 +124,7 @@ export function useVoice({ members, connected, notify }) {
     room.on(RoomEvent.Disconnected, () => {
       if (intentionalDisconnect.current || !mounted.current) return;
       roomRef.current = null;
+      setSpeaking(false);
       removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
       setEnabled(false);
       setMuted(false);
@@ -125,7 +132,7 @@ export function useVoice({ members, connected, notify }) {
       void request('voice:leave').catch(() => {});
     });
     return room;
-  }, [attachTrack, notify]);
+  }, [attachTrack, notify, game]);
 
   const voiceMembers = members.filter(member => member.voice && member.online);
 
@@ -180,5 +187,5 @@ export function useVoice({ members, connected, notify }) {
     }
   }
 
-  return { enabled, muted, busy, volume, setVolume, voiceMembers, toggle, toggleMute };
+  return { enabled, muted, busy, volume, setVolume, voiceMembers, toggle, toggleMute, speaking };
 }

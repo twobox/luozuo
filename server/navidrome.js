@@ -47,26 +47,49 @@ export function navidrome(config) {
       throw new Error('音乐服务器返回了无效响应');
     }
   }
-  const songs = items => list(items).map(sanitizeSong).filter(Boolean).slice(0, 100);
+  const songs = items => list(items).map(sanitizeSong).filter(Boolean);
+  const album = item => validMediaId(item?.id) ? { id: item.id, name: text(item.name || item.title), artist: text(item.artist), count: Math.max(0, Number(item.songCount) || 0), cover: validMediaId(item.coverArt) ? item.coverArt : '' } : null;
+  const artist = item => validMediaId(item?.id) ? { id: item.id, name: text(item.name), count: Math.max(0, Number(item.albumCount) || 0), cover: validMediaId(item.coverArt) ? item.coverArt : '' } : null;
+  const page = (items, offset, size) => ({ items: items.slice(offset, offset + size), hasMore: items.length > offset + size });
+  const remotePage = (items, size, map) => ({ items: items.slice(0, size).map(map).filter(Boolean), hasMore: items.length > size });
+  const checkId = id => { if (!validMediaId(id)) throw new Error('无效曲库项目'); };
   return {
     async test() {
       await api('ping');
       const result = await api('getMusicFolders');
       return { libraries: list(result.musicFolders?.musicFolder).map(folder => ({ id: String(folder.id), name: text(folder.name) })) };
     },
-    async search(query) {
+    async search(query, offset = 0, size = 40) {
       if (typeof query !== 'string' || !query.trim() || query.length > 120) throw new Error('请输入歌曲、歌手或专辑名称');
-      const result = await api('search3', { query: query.trim(), songCount: '40', albumCount: '0', artistCount: '0' });
-      return songs(result.searchResult3?.song);
+      const result = await api('search3', { query: query.trim(), songCount: String(size + 1), songOffset: String(offset), albumCount: '0', artistCount: '0' });
+      return remotePage(list(result.searchResult3?.song), size, sanitizeSong);
     },
-    async random() { return songs((await api('getRandomSongs', { size: '24' })).randomSongs?.song); },
-    async playlists() {
-      return list((await api('getPlaylists')).playlists?.playlist).filter(p => validMediaId(p.id))
-        .slice(0, 100).map(p => ({ id: p.id, name: text(p.name), count: Math.max(0, Number(p.songCount) || 0) }));
+    async random() { return songs((await api('getRandomSongs', { size: '24' })).randomSongs?.song).slice(0, 24); },
+    async playlists(offset = 0, size = 40) {
+      const items = list((await api('getPlaylists')).playlists?.playlist).filter(p => validMediaId(p.id))
+        .map(p => ({ id: p.id, name: text(p.name), count: Math.max(0, Number(p.songCount) || 0) }));
+      return page(items, offset, size);
     },
     async playlist(id) {
-      if (!validMediaId(id)) throw new Error('无效歌单');
+      checkId(id);
       return songs((await api('getPlaylist', { id })).playlist?.entry);
+    },
+    async artists(offset, size) {
+      const data = await api('getArtists');
+      return page(list(data.artists?.index).flatMap(index => list(index.artist)).map(artist).filter(Boolean), offset, size);
+    },
+    async albums(offset, size) {
+      const data = await api('getAlbumList2', { type: 'alphabeticalByName', offset: String(offset), size: String(size + 1) });
+      return remotePage(list(data.albumList2?.album), size, album);
+    },
+    async artistAlbums(id, offset, size) {
+      checkId(id);
+      const data = await api('getArtist', { id });
+      return page(list(data.artist?.album).map(album).filter(Boolean), offset, size);
+    },
+    async albumTracks(id) {
+      checkId(id);
+      return songs((await api('getAlbum', { id })).album?.song);
     },
     async song(id) {
       if (!validMediaId(id)) throw new Error('无效歌曲');

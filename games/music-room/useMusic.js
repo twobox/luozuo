@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '../../src/socket.js';
 
 const volumeKey = 'luozuo.music-volume';
+const duckKey = 'luozuo.music-auto-duck';
+function initialDuck() { try { return localStorage.getItem(duckKey) !== 'false'; } catch { return true; } }
 function initialVolume() {
   try { const value = localStorage.getItem(volumeKey); return value === null ? .65 : Math.max(0, Math.min(1, Number(value) || 0)); }
   catch { return .65; }
@@ -14,7 +16,14 @@ export function musicPosition(music, serverNow) {
   return Math.max(0, Math.min(music.current?.duration ?? 0, music.position + (music.paused ? 0 : Math.max(0, serverNow - music.at) / 1000)));
 }
 
-export function useMusic(room, connected) {
+export function musicGain(volume, ducked) {
+  return Math.max(0, Math.min(1, volume)) * (ducked ? .32 : 1);
+}
+export function interpolateVolume(initial, target, elapsed, duration) {
+  const ratio = Math.max(0, Math.min(1, elapsed / duration));
+  return Math.max(0, Math.min(1, initial + (target - initial) * ratio));
+}
+export function useMusic(room, connected, voice) {
   const audioRef = useRef(null);
   const offset = useRef(room.music.serverNow - Date.now());
   const bestClock = useRef(Infinity);
@@ -25,6 +34,19 @@ export function useMusic(room, connected) {
   const [status, setStatus] = useState('');
   const [volume, setVolume] = useState(initialVolume);
   const [muted, setMuted] = useState(false);
+  const [autoDuck, setAutoDuckState] = useState(initialDuck);
+  const [ducked, setDucked] = useState(false);
+  const speaking = !!voice?.enabled && !!voice?.speaking;
+  function setAutoDuck(value) {
+    setAutoDuckState(value);
+    try { localStorage.setItem(duckKey,String(value)); } catch { /* local storage unavailable */ }
+  }
+  useEffect(() => {
+    if (!autoDuck || !voice?.enabled) { setDucked(false); return; }
+    if (speaking) { setDucked(true); return; }
+    const timer = setTimeout(() => setDucked(false), 450);
+    return () => clearTimeout(timer);
+  }, [autoDuck, voice?.enabled, speaking]);
   const [time, setTime] = useState(Date.now());
   const lastVersion = useRef(-1);
   const lastSeek = useRef(0);
@@ -38,8 +60,23 @@ export function useMusic(room, connected) {
     try { localStorage.setItem(volumeKey, String(v)); } catch { /* storage unavailable */ }
   }
   useEffect(() => {
-    if (audioRef.current) { audioRef.current.volume = volume; audioRef.current.muted = muted; }
-  }, [volume, muted]);
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = muted;
+    const target = musicGain(volume, ducked), initial = audio.volume;
+    if (document.hidden) { audio.volume = target; return; }
+    const duration = ducked ? 160 : 280;
+    const start = performance.now();
+    let frame;
+    function ramp(now) {
+      audio.volume = interpolateVolume(initial, target, now - start, duration);
+      if (now - start < duration) frame = requestAnimationFrame(ramp);
+    }
+    // The absolute music volume stays local; never modify room playback or the user's saved setting.
+    audio.volume = initial;
+    frame = requestAnimationFrame(ramp);
+    return () => cancelAnimationFrame(frame);
+  }, [volume, muted, ducked]);
 
   const synchronize = useCallback((force = false) => {
     const audio = audioRef.current;
@@ -131,7 +168,7 @@ export function useMusic(room, connected) {
   useEffect(() => { if (connected) synchronize(true); }, [room.music.version, room.musicAccess, connected, synchronize]);
   useEffect(() => () => { activeRef.current = false; audioRef.current?.pause(); }, []);
   return {
-    audioRef, listening, toggle, retry, status, volume, setVolume: setLocalVolume, muted, setMuted,
+    audioRef, listening, toggle, retry, status, volume, setVolume: setLocalVolume, muted, setMuted, autoDuck, setAutoDuck, ducked,
     progress: musicPosition(room.music, time + offset.current),
     mediaEvents: {
       onLoadedMetadata: () => synchronize(true),

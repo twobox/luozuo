@@ -103,7 +103,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
 
   function publish(room) {
     syncClock(room);
-    syncMusic(room, publish);
+    syncMusic(room, publish, config?.music);
     if (room.music) for (const member of room.members.values()) closeMedia(member, stream => stream.kind !== 'stream' || stream.id === room.music.current?.id);
     for (const member of room.members.values()) {
       if (member.socketId) io.to(member.socketId).emit('room:update', view(room, member));
@@ -376,7 +376,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       room.messages = [];
       room.savedSeats.clear();
       room.scores.clear();
-      syncMusic(room, publish);
+      syncMusic(room, publish, config?.music);
       return;
     }
     if (!humans.some(player => player.socketId)) room.emptySince ??= Date.now();

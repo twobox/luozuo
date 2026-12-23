@@ -11,6 +11,10 @@ export const tracks = [
   { id:'three', title:'清晨练习', artist:'测试乐队', album:'旅行日记', duration:30 },
   { id:'short', title:'短测试音', artist:'测试', duration:1 },
 ];
+const pagedSongs = Array.from({length:45},(_,i)=>({id:'page-'+i,title:'分页测试 '+(i+1),artist:'分页歌手',album:'分页专辑',duration:30}));
+const albumList = [{id:'travel',name:'旅行日记',artist:'测试乐队',songCount:2,coverArt:'one-cover'},
+  {id:'daily',name:'日常',artist:'测试歌手',songCount:1,coverArt:'two-cover'}];
+const artistList = [{id:'band',name:'测试乐队',albumCount:1},{id:'singer',name:'测试歌手',albumCount:1}];
 function wave(seconds=30) {
   const rate=8000, length=seconds*rate*2, b=Buffer.alloc(44+length);
   b.write('RIFF'); b.writeUInt32LE(36+length,4); b.write('WAVEfmt ',8);
@@ -34,11 +38,18 @@ export async function startNavidromeFixture(port=0) {
     const op=url.pathname.split('/').at(-1).replace('.view','');
     if(op==='ping')return reply();
     if(op==='getMusicFolders')return reply({musicFolders:{musicFolder:[{id:1,name:'测试曲库'}]}});
-    if(op==='search3')return reply({searchResult3:{song:tracks.filter(t=>[t.title,t.artist,t.album].join(' ').includes(p.get('query')))}});
+    if(op==='search3'){
+      const offset=Number(p.get('songOffset')||0), size=Number(p.get('songCount')||40);
+      return reply({searchResult3:{song:[...tracks,...pagedSongs].filter(t=>[t.title,t.artist,t.album].join(' ').includes(p.get('query'))).slice(offset,offset+size)}});
+    }
+    if(op==='getArtists')return reply({artists:{index:[{name:'测',artist:artistList}]}});
+    if(op==='getArtist')return reply({artist:{album:albumList.filter(a=>a.artist===artistList.find(a=>a.id===p.get('id'))?.name)}});
+    if(op==='getAlbumList2'){const offset=Number(p.get('offset')||0),size=Number(p.get('size')||40);return reply({albumList2:{album:albumList.slice(offset,offset+size)}});}
+    if(op==='getAlbum')return reply({album:{song:tracks.filter(t=>t.album===albumList.find(a=>a.id===p.get('id'))?.name)}});
     if(op==='getRandomSongs')return reply({randomSongs:{song:tracks}});
     if(op==='getPlaylists')return reply({playlists:{playlist:[{id:'playlist',name:'测试歌单',songCount:3}]}});
     if(op==='getPlaylist')return reply({playlist:{entry:tracks.slice(0,3)}});
-    if(op==='getSong'){const song=tracks.find(t=>t.id===p.get('id'));return song?reply({song}):reply({status:'failed',error:{code:70}});}
+    if(op==='getSong'){const song=[...tracks,...pagedSongs].find(t=>t.id===p.get('id'));return song?reply({song}):reply({status:'failed',error:{code:70}});}
     if(op==='getCoverArt')return res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length}).end(png);
     if(op==='stream'){
       const b=p.get('id')==='short'?short:audio;

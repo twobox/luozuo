@@ -5,10 +5,10 @@ import { Dialog } from '../../src/components/Common.jsx';
 import { request } from '../../src/socket.js';
 import { reactions, chatVoices } from '../../shared/games.js';
 import { InviteDialog, Avatar } from './RoomUI.jsx';
-import { Player, Queue, SearchPanel } from './View.jsx';
+import { MiniPlayer, Player, Queue, SearchPanel } from './View.jsx';
 import { useMusic } from './useMusic.js';
 
-const permissions = [['add','搜索与点歌'],['play','播放与暂停'],['skip','上一首 / 下一首'],['seek','调整播放进度'],['reorder','调整队列顺序'],['remove','移除队列歌曲']];
+const permissions = [['add','搜索与点歌'],['play','播放与暂停'],['skip','上一首 / 下一首'],['seek','调整播放进度'],['reorder','调整队列顺序'],['remove','移除队列歌曲'],['mode','切换播放模式']];
 const tabs = [['queue','队列',ListMusic],['search','点歌',Search],['chat','聊天',MessageCircle],['members','成员',Users]];
 function Settings({ room, connected, action, close }) {
   const [draft,setDraft] = useState(room.music.permissions);
@@ -19,13 +19,14 @@ function Settings({ room, connected, action, close }) {
     <button className="button button-primary form-button" disabled={!connected || busy} onClick={async () => { setBusy(true); if (await action('permissions',{permissions:draft})) close(); setBusy(false); }}>保存权限</button>
   </Dialog>;
 }
-function Members({ room, voice, connected }) {
+function Members({ room, voice, connected, player }) {
   const voiceIds = new Set(voice.voiceMembers.map(m => m.id));
   return <section className="music-panel music-members" aria-label="房间成员">
     <div className="music-panel-header"><h2><Users size={19}/> 房间成员</h2><span>{room.members.filter(m=>m.online).length} 人在线</span></div>
     <div className="music-voice">
       <div className="music-voice-heading"><div><strong>语音聊天</strong><span>{voice.voiceMembers.length} 人加入</span></div><div className="music-voice-buttons">{voice.enabled && <button className="icon-button" aria-label={voice.muted ? '开启麦克风' : '静音麦克风'} onClick={voice.toggleMute}>{voice.muted ? <MicOff size={20}/> : <Mic size={20}/>}</button>}<button className="button button-outline" disabled={!connected || voice.busy} onClick={voice.toggle}>{voice.busy ? '连接中…' : voice.enabled ? '退出语音' : '加入语音'}</button></div></div>
       {voice.enabled && <label className="music-voice-volume"><Volume2 size={17}/> 语音音量<input type="range" aria-label="语音音量" min="0" max="4" step=".1" value={voice.volume} onChange={e=>voice.setVolume(e.target.value)}/></label>}
+      <label className="music-duck-setting"><input type="checkbox" checked={player.autoDuck} onChange={e=>player.setAutoDuck(e.target.checked)}/> 有人说话时降低音乐音量</label>
     </div>
     <div className="music-member-list">{room.members.map(member => <div key={member.id} className="music-member"><Avatar name={member.name}/><div><strong>{member.name}{member.id===room.selfId && ' · 你'} {member.id===room.hostId && <Crown size={14} aria-label="房主"/>}</strong><span>{!member.online ? '已离线' : voiceIds.has(member.id) ? '已加入语音' : '在线'}</span></div><span className={'music-member-presence' + (member.online?' online':'')}/></div>)}</div>
   </section>;
@@ -59,7 +60,16 @@ export function Room({ room, connected, send, notify, leave, voice }) {
   const [settings,setSettings] = useState(false);
   const [invitation,setInvitation] = useState(null);
   const [inviting,setInviting] = useState(false);
-  const player = useMusic(room,connected);
+  const player = useMusic(room,connected,voice);
+  const playerRef = useRef(null);
+  const [mini,setMini] = useState(false);
+  useEffect(()=>{
+    const node=playerRef.current;
+    if(!node || typeof IntersectionObserver === 'undefined')return;
+    const observer=new IntersectionObserver(([entry])=>setMini(!entry.isIntersecting&&entry.boundingClientRect.bottom<=0));
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[]);
   const host = room.hostId === room.selfId;
   const action = (name,payload={})=>send('music:action',{action:name,...payload});
   async function invite() {
@@ -75,7 +85,7 @@ export function Room({ room, connected, send, notify, leave, voice }) {
     {!connected&&<p className="music-reconnect" role="status"><WifiOff size={18}/> 网络重连中，恢复后将同步房间。</p>}
     <div className="music-layout">
       <div className="music-main">
-        <Player {...{room,connected,player,action}}/>
+        <Player {...{room,connected,player,action}} containerRef={playerRef}/>
         <div className="music-mobile-voice"><div><Mic size={17}/><span>语音 · {voice.voiceMembers.length} 人</span></div>{voice.enabled && <button className="icon-button" onClick={voice.toggleMute} aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}>{voice.muted ? <MicOff size={19}/> : <Mic size={19}/>}</button>}<button className="button button-small" type="button" disabled={!connected||voice.busy} onClick={voice.toggle}>{voice.busy ? '连接中…' : voice.enabled ? '退出语音' : '加入语音'}</button></div>
         <nav className="music-tabs" aria-label="音乐房功能">{tabs.map(([id,label,Icon])=><button key={id} type="button" className={(tab===id?'active ':'')+(id==='chat'||id==='members'?'music-mobile-tab':'')} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={19}/>{label}{id==='queue'&&room.music.queue.length>0&&<span>{room.music.queue.length}</span>}{id==='members'&&<span>{room.members.filter(m=>m.online).length}</span>}</button>)}</nav>
         <div className={'music-primary music-primary-'+tab}>
@@ -84,10 +94,11 @@ export function Room({ room, connected, send, notify, leave, voice }) {
         </div>
       </div>
       <aside className={'music-sidebar music-side-'+tab}>
-        <div className="music-side-members"><Members {...{room,voice,connected}}/></div>
+        <div className="music-side-members"><Members {...{room,voice,connected,player}}/></div>
         <div className="music-side-chat"><Chat {...{room,connected,send}}/></div>
       </aside>
     </div>
+    {mini&&<MiniPlayer {...{room,connected,player,action}} onExpand={()=>playerRef.current?.scrollIntoView({block:"start",behavior:"smooth"})}/>}
     {settings&&host&&<Settings {...{room,connected,action}} close={()=>setSettings(false)}/>}
     {invitation&&<InviteDialog code={room.code} {...invitation} onClose={()=>setInvitation(null)}/>}
   </main>;
