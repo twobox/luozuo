@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CircleAlert, LoaderCircle, LogOut } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, CircleAlert, ChevronDown, LoaderCircle, LogOut } from 'lucide-react';
 import { gameById } from '../shared/games.js';
 import { Dialog, Guide, Header } from './components/Common.jsx';
 import { ComingSoon, Entry } from './components/Entry.jsx';
@@ -9,6 +9,9 @@ import { Room } from './components/Room.jsx';
 import { enableGameAudioOnInteraction } from './gameAudio.js';
 import { request, socket } from './socket.js';
 import { recentRoom, roomCodeFromPath, saveRecentRoom } from './roomHistory.js';
+import { Preferences, ProfileAvatar } from './components/Preferences.jsx';
+import { activePlayedGame, favoriteGames, readLobbyTheme, recentGames, recordRecentGame, saveLobbyTheme, saveNickname, saveProfile, savedAvatar, savedNickname, toggleFavorite } from './lobbyPreferences.js';
+import './lobbyPreferences.css';
 
 function gameFromPath() {
   const game = gameById.get(window.location.pathname.match(/^\/game\/([\w-]+)\/?$/)?.[1]);
@@ -35,11 +38,6 @@ function saveToken(code, token) {
   }
 }
 
-function savedName() {
-  try { return localStorage.getItem('luozuo.name') ?? ''; }
-  catch { return ''; }
-}
-
 export default function App({ accessRoom }) {
   const [code, setCode] = useState(roomCodeFromPath);
   const [game, setGame] = useState(gameFromPath);
@@ -47,7 +45,12 @@ export default function App({ accessRoom }) {
   const [room, setRoom] = useState(null);
   const joinedSocket = useRef(null);
   const replacedCode = useRef(null);
-  const [name, setName] = useState(savedName);
+  const [name, setName] = useState(savedNickname);
+  const [avatar, setAvatar] = useState(savedAvatar);
+  const [favorites, setFavorites] = useState(favoriteGames);
+  const [recentPlayed, setRecentPlayed] = useState(recentGames);
+  const [theme, setTheme] = useState(readLobbyTheme);
+  const [preferences, setPreferences] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
   const [restoring, setRestoring] = useState(() => Boolean(code && tokenFor(code)));
   const [error, setError] = useState('');
@@ -62,6 +65,28 @@ export default function App({ accessRoom }) {
   const timer = useRef(null);
 
   useEffect(enableGameAudioOnInteraction, []);
+
+  // Manual theme applies outside game rooms; their original system styling remains intact.
+  useLayoutEffect(() => {
+    if (!code && theme !== 'system') document.documentElement.dataset.lobbyTheme = theme;
+    else delete document.documentElement.dataset.lobbyTheme;
+    return () => { delete document.documentElement.dataset.lobbyTheme; };
+  }, [code, theme]);
+  useEffect(() => {
+    if (code) { setPreferences(false); return; }
+    const refresh = () => {
+      setName(savedNickname()); setAvatar(savedAvatar());
+      setFavorites(favoriteGames()); setRecentPlayed(recentGames()); setTheme(readLobbyTheme());
+    };
+    refresh(); // includes avatar changes made inside the existing V2 room
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [code]);
+
+  const played = activePlayedGame(room);
+  useEffect(() => {
+    if (played) setRecentPlayed(recordRecentGame(room.game));
+  }, [played, room?.game]);
 
   const updateRecent = useCallback(record => {
     const next = record ? { ...record, updatedAt: Date.now() } : null;
@@ -226,7 +251,7 @@ export default function App({ accessRoom }) {
     try {
       const response = await request(mode === 'create' ? 'room:create' : 'room:join', payload);
       setName(payload.name);
-      try { localStorage.setItem('luozuo.name', payload.name); } catch { /* optional preference */ }
+      saveNickname(payload.name);
       accept(response);
       navigate(response.room.code);
       setEntry(null);
@@ -308,13 +333,21 @@ export default function App({ accessRoom }) {
     navigate(code);
   }
 
+  function updateProfile(nextName, nextAvatar) {
+    if (!saveProfile(nextName, nextAvatar)) return;
+    setName(nextName); setAvatar(nextAvatar); setPreferences(false); notify('资料已保存');
+  }
+  function updateTheme(next) { saveLobbyTheme(next); setTheme(next); }
+
   const showInvite = code && !room && !restoring;
   return (
     <>
-      <Header home={leave} showGuide={() => setGuide(true)} showJoin={() => showEntry('join')} inRoom={Boolean(code)} />
+      <Header home={leave} showGuide={() => setGuide(true)} showJoin={() => showEntry('join')} inRoom={Boolean(code)} profileAction={!code && <button type="button" className="profile-trigger" aria-label="个人资料与设置" title="个人资料与设置" onClick={() => setPreferences(true)}>
+        <ProfileAvatar avatar={avatar} /><span className="profile-trigger-name" dir="auto">{name || '我的'}</span><ChevronDown size={14} className="profile-trigger-chevron" />
+      </button>} />
       {!code && !game && <Lobby onJoin={() => showEntry('join')}
         onGame={game => game.available ? navigate(null, false, game.id) : setPreview(game)}
-        recent={verifiedRecent} onRecent={returnToRoom} onGuide={() => setGuide(true)} />}
+        recent={verifiedRecent} onRecent={returnToRoom} recentPlayed={recentPlayed} favorites={favorites} onFavorite={id => setFavorites(toggleFavorite(id))} onGuide={() => setGuide(true)} />}
       {!code && game && <RoomList key={game.id} {...{ game, connected, canRestore: tokenFor }}
         recent={verifiedRecent?.game === game.id ? verifiedRecent : null} onRecent={returnToRoom}
         onBack={() => navigate(null)} onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
@@ -338,6 +371,7 @@ export default function App({ accessRoom }) {
           if (showInvite) leave();
           else { setEntry(null); setError(''); }
         }} />}
+      {preferences && !code && <Preferences {...{ name, avatar, theme }} onSave={updateProfile} onTheme={updateTheme} onClose={() => setPreferences(false)} />}
       {guide && <Guide onClose={() => setGuide(false)} />}
       {preview && <ComingSoon game={preview} onClose={() => setPreview(null)} />}
       {confirmation && <Dialog title={confirmation.title} icon={confirmation.label === '退出房间' ? LogOut : CircleAlert}

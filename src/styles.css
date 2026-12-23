@@ -33,20 +33,33 @@
   --radius: 19px;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:where(:not([data-lobby-theme="light"])) {
     color-scheme: dark;
     --ink: #e9f1eb; --muted: #a8bbb0; --pine: #8ed3b2; --pine-dark: #9ee5c2;
     --subtle: #27332d; --line: #3b4941; --white: #1d231f;
     background: #171b18; color: var(--ink);
   }
-  body { background: #171b18; }
-  .site-header { background: #1b211d; }
-  .button-outline, .filter, .field input, .field select { background: #202822; color: var(--ink); border-color: #46564c; }
-  .button-primary { background: #2b7657; border-color: #2b7657; }
-  .game-card, .dialog, .access-card { background: var(--white); border-color: var(--line); }
-  .hero, .hero-copy { background: #222b25; border-color: var(--line); }
-  .filter-active, .filter-active:hover, .button-small { background: #294235; color: #bcefd4; border-color: #416752; }
+  :where(:root:not([data-lobby-theme="light"])) body { background: #171b18; }
+  :where(:root:not([data-lobby-theme="light"])) .site-header { background: #1b211d; }
+  :where(:root:not([data-lobby-theme="light"])) .button-outline, :where(:root:not([data-lobby-theme="light"])) .filter, :where(:root:not([data-lobby-theme="light"])) .field input, :where(:root:not([data-lobby-theme="light"])) .field select { background: #202822; color: var(--ink); border-color: #46564c; }
+  :where(:root:not([data-lobby-theme="light"])) .button-primary { background: #2b7657; border-color: #2b7657; }
+  :where(:root:not([data-lobby-theme="light"])) .game-card, :where(:root:not([data-lobby-theme="light"])) .dialog, :where(:root:not([data-lobby-theme="light"])) .access-card { background: var(--white); border-color: var(--line); }
+  :where(:root:not([data-lobby-theme="light"])) .hero, :where(:root:not([data-lobby-theme="light"])) .hero-copy { background: #222b25; border-color: var(--line); }
+  :where(:root:not([data-lobby-theme="light"])) .filter-active, :where(:root:not([data-lobby-theme="light"])) .filter-active:hover, :where(:root:not([data-lobby-theme="light"])) .button-small { background: #294235; color: #bcefd4; border-color: #416752; }
 }
+  :root[data-lobby-theme="dark"] {
+    color-scheme: dark;
+    --ink: #e9f1eb; --muted: #a8bbb0; --pine: #8ed3b2; --pine-dark: #9ee5c2;
+    --subtle: #27332d; --line: #3b4941; --white: #1d231f;
+    background: #171b18; color: var(--ink);
+  }
+  :where(:root[data-lobby-theme="dark"]) body { background: #171b18; }
+  :where(:root[data-lobby-theme="dark"]) .site-header { background: #1b211d; }
+  :where(:root[data-lobby-theme="dark"]) .button-outline, :where(:root[data-lobby-theme="dark"]) .filter, :where(:root[data-lobby-theme="dark"]) .field input, :where(:root[data-lobby-theme="dark"]) .field select { background: #202822; color: var(--ink); border-color: #46564c; }
+  :where(:root[data-lobby-theme="dark"]) .button-primary { background: #2b7657; border-color: #2b7657; }
+  :where(:root[data-lobby-theme="dark"]) .game-card, :where(:root[data-lobby-theme="dark"]) .dialog, :where(:root[data-lobby-theme="dark"]) .access-card { background: var(--white); border-color: var(--line); }
+  :where(:root[data-lobby-theme="dark"]) .hero, :where(:root[data-lobby-theme="dark"]) .hero-copy { background: #222b25; border-color: var(--line); }
+  :where(:root[data-lobby-theme="dark"]) .filter-active, :where(:root[data-lobby-theme="dark"]) .filter-active:hover, :where(:root[data-lobby-theme="dark"]) .button-small { background: #294235; color: #bcefd4; border-color: #416752; }
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 300px; }
@@ -379,13 +392,22 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 /* Keep the dark palette after the component defaults so shared surfaces do not
    revert to light colors when the later rules are loaded. */
 @media (prefers-color-scheme: dark) {
-  .site-header { background: #1b211d; }
-  .logo { color: var(--ink); }
-  .button-outline, .filter, .field input, .field select {
+  :where(:root:not([data-lobby-theme="light"])) .site-header { background: #1b211d; }
+  :where(:root:not([data-lobby-theme="light"])) .logo { color: var(--ink); }
+  :where(:root:not([data-lobby-theme="light"])) .button-outline, :where(:root:not([data-lobby-theme="light"])) .filter, :where(:root:not([data-lobby-theme="light"])) .field input, :where(:root:not([data-lobby-theme="light"])) .field select {
     background: #202822; color: var(--ink); border-color: #46564c;
   }
-  .hero, .hero-copy { background: #222b25; border-color: var(--line); }
-  .hero-badge { color: #c7e4d0; background: #294235; border-color: #416752; }
-  .filter-active, .filter-active:hover { background: #294235; color: #bcefd4; border-color: #416752; }
-  .button-outline:hover:not(:disabled), .filter:hover { background: #2b3830; border-color: #597262; }
+  :where(:root:not([data-lobby-theme="light"])) .hero, :where(:root:not([data-lobby-theme="light"])) .hero-copy { background: #222b25; border-color: var(--line); }
+  :where(:root:not([data-lobby-theme="light"])) .hero-badge { color: #c7e4d0; background: #294235; border-color: #416752; }
+  :where(:root:not([data-lobby-theme="light"])) .filter-active, :where(:root:not([data-lobby-theme="light"])) .filter-active:hover { background: #294235; color: #bcefd4; border-color: #416752; }
+  :where(:root:not([data-lobby-theme="light"])) .button-outline:hover:not(:disabled), :where(:root:not([data-lobby-theme="light"])) .filter:hover { background: #2b3830; border-color: #597262; }
 }
+  :where(:root[data-lobby-theme="dark"]) .site-header { background: #1b211d; }
+  :where(:root[data-lobby-theme="dark"]) .logo { color: var(--ink); }
+  :where(:root[data-lobby-theme="dark"]) .button-outline, :where(:root[data-lobby-theme="dark"]) .filter, :where(:root[data-lobby-theme="dark"]) .field input, :where(:root[data-lobby-theme="dark"]) .field select {
+    background: #202822; color: var(--ink); border-color: #46564c;
+  }
+  :where(:root[data-lobby-theme="dark"]) .hero, :where(:root[data-lobby-theme="dark"]) .hero-copy { background: #222b25; border-color: var(--line); }
+  :where(:root[data-lobby-theme="dark"]) .hero-badge { color: #c7e4d0; background: #294235; border-color: #416752; }
+  :where(:root[data-lobby-theme="dark"]) .filter-active, :where(:root[data-lobby-theme="dark"]) .filter-active:hover { background: #294235; color: #bcefd4; border-color: #416752; }
+  :where(:root[data-lobby-theme="dark"]) .button-outline:hover:not(:disabled), :where(:root[data-lobby-theme="dark"]) .filter:hover { background: #2b3830; border-color: #597262; }
