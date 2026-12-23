@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { Bot, Link2, WifiOff } from 'lucide-react';
+import { avatarPreset, memberStatus } from './roomPresentation.js';
 import { Dialog } from '../../src/components/Common.jsx';
 
 export function InviteDialog({ code, url, expiresAt, onClose }) {
@@ -34,8 +35,18 @@ export function InviteDialog({ code, url, expiresAt, onClose }) {
   );
 }
 
-export function Avatar({ name }) {
-  let sum = 0;
-  for (const character of name) sum += character.codePointAt(0);
-  return <span className={'avatar avatar-' + sum % 5} aria-hidden="true">{[...name][0]}</span>;
+// Use a validated preset supplied by an opt-in room protocol; fall back locally
+// without claiming a user's lobby preference has been published to other clients.
+export function Avatar({ name, member, avatarId, managed = false, disconnected = false, speaking = false }) {
+  const preset = avatarPreset({ avatarId, member, name });
+  const status = memberStatus(member, { managed, disconnected, speaking });
+  const offline = status === '已离线' || status === '掉线托管';
+  return <span className={'avatar template-avatar template-avatar-' + (member?.bot ? 'bot' : preset.color) +
+    (status === '正在说话' ? ' is-speaking' : '') + (offline ? ' is-offline' : '')}
+    title={status ?? preset.label} role="img" aria-label={member?.bot ? '机器人' : status ? preset.label + ' · ' + status : preset.label}>
+    {member?.bot ? <Bot size="62%" aria-hidden="true" /> : <span aria-hidden="true">{preset.glyph}</span>}
+    {!member?.bot && (managed || offline) && <span className="template-avatar-state" aria-hidden="true">
+      {managed ? <Bot size={10} /> : <WifiOff size={10} />}
+    </span>}
+  </span>;
 }

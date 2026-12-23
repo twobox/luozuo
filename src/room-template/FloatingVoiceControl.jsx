@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Users, Volume2 } from 'lucide-react';
 
-const LEVEL_LABELS = ['静音', '1 档', '2 档', '3 档', '4 档'];
+import { gameVolumeLabel, gameVolumeLevelFromPercent, gameVolumePercent } from '../../src/gameAudio.js';
 
-export function FloatingVoiceControl({ voice, connected }) {
+function VoiceLevel({ label, level, onChange }) {
+  return <label className="voice-volume-level">
+    <span><Volume2 size={15} />{label}<small>{gameVolumeLabel(level)}</small></span>
+    <input type="range" min="0" max="100" step="1" value={gameVolumePercent(level)} aria-label={label}
+      aria-valuetext={gameVolumeLabel(level)} onChange={event => onChange(gameVolumeLevelFromPercent(event.target.value))} />
+  </label>;
+}
+
+export function FloatingVoiceControl({ voice, connected, shortcutVolume, onShortcutVolumeChange }) {
   const [open, setOpen] = useState(false);
   const controlRef = useRef(null);
   const count = voice.voiceMembers.length;
@@ -24,11 +32,9 @@ export function FloatingVoiceControl({ voice, connected }) {
     };
   }, [open]);
 
-  const label = voice.busy
-    ? '连接语音'
-    : voice.enabled
-      ? (voice.muted ? '开启麦克风' : '静音麦克风')
-      : '房间语音';
+  const label = voice.busy ? '房间语音（连接中）' : voice.enabled
+    ? (voice.muted ? '房间语音（麦克风已静音）' : '房间语音（已加入）')
+    : '房间语音';
 
   return (
     <div ref={controlRef} className={'voice-control' + (voice.enabled ? ' voice-control-active' : '')}>
@@ -53,18 +59,8 @@ export function FloatingVoiceControl({ voice, connected }) {
               {voice.busy ? '连接中' : voice.enabled ? '已加入' : '未加入'}
             </span>
           </div>
-          <label className="voice-volume-level">
-            <span><Volume2 size={15} />接收音量<small>{LEVEL_LABELS[voice.volume] ?? ''}</small></span>
-            <input
-              type="range"
-              min="0"
-              max="4"
-              step="1"
-              value={voice.volume}
-              aria-label="语音接收音量"
-              onChange={event => voice.setVolume(Number(event.target.value))}
-            />
-          </label>
+          <VoiceLevel label="语音接收音量" level={voice.volume} onChange={voice.setVolume} />
+          {onShortcutVolumeChange && <VoiceLevel label="快捷语音音量" level={shortcutVolume} onChange={onShortcutVolumeChange} />}
           {voice.enabled && (
             <button type="button" className="voice-popover-secondary" onClick={voice.toggleMute}>
               {voice.muted ? <Mic size={15} /> : <MicOff size={15} />}
