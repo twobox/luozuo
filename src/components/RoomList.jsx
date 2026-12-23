@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, History, Plus, Users } from 'lucide-react';
-import { VOICE_ROOM_ID } from '../../shared/games.js';
+import { isSocialRoom } from '../../shared/games.js';
 import { request } from '../socket.js';
 
-export function RoomList({ game, connected, recent, canRestore, onRecent, onBack, onCreate, onJoin }) {
+export function RoomList({ game, connected, policy, recent, canRestore, onRecent, onBack, onCreate, onJoin }) {
   const [rooms, setRooms] = useState(null);
   const [error, setError] = useState('');
 
@@ -32,14 +32,15 @@ export function RoomList({ game, connected, recent, canRestore, onRecent, onBack
   }, [connected, game.id]);
 
   const showRecent = Boolean(recent && !rooms?.some(room => room.code === recent.code));
-  const voiceRoom = game.id === VOICE_ROOM_ID;
+  const voiceRoom = isSocialRoom(game.id);
   return (
     <main className="container room-directory">
       <button className="text-button room-directory-back" onClick={onBack}><ArrowLeft size={17} /> 游戏大厅</button>
       <div className="room-directory-heading">
-        <h1>{game.name}房间</h1>
-        <button className="button button-primary" onClick={onCreate}><Plus size={18} /> 创建房间</button>
+        <h1>{game.name}{voiceRoom ? '' : '房间'}</h1>
+        <button className="button button-primary" disabled={policy?.enabled === false || policy?.configured === false} onClick={onCreate}><Plus size={18} /> 创建房间</button>
       </div>
+      {(policy?.enabled === false || policy?.configured === false) && <p className="room-directory-message" role="status">{policy.enabled === false ? '管理员已暂停创建此类房间，现有房间仍可加入。' : '音乐服务尚未配置，请联系管理员。'}</p>}
       {showRecent && <section className="recent-room-banner" aria-label="上次房间">
         <div className="room-directory-details">
           <strong>上次房间 · {recent.code}</strong>
@@ -51,7 +52,7 @@ export function RoomList({ game, connected, recent, canRestore, onRecent, onBack
       </section>}
       {(!connected || error || !rooms) && <p className="room-directory-message" role="status">{!connected ? '正在连接…' : error || '正在加载房间…'}</p>}
       {connected && !error && rooms?.length === 0 && <p className="room-directory-message">
-        {showRecent ? '当前没有其他公开房间，可以返回上次房间或创建新桌。' : '还没有公开活跃房间，可以创建一桌等朋友。'}
+        {showRecent ? '当前没有其他公开房间，可以返回上次房间或创建新桌。' : '还没有公开活跃房间，可以创建房间等朋友。'}
       </p>}
       {rooms?.length > 0 && <ul className="room-directory-list">
         {rooms.map(room => {

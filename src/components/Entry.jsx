@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { ArrowRight, Eye, Gamepad2, KeyRound, Plus } from 'lucide-react';
-import { VOICE_ROOM_ID, normalizeCode, validCode } from '../../shared/games.js';
+import { isSocialRoom, normalizeCode, validCode } from '../../shared/games.js';
 import { Dialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
 
-export function Entry({ mode, game, code: fixedCode, initialObserve, initialName, submit, pending, connected, error, onClose }) {
+export function Entry({ mode, game, code: fixedCode, initialObserve, initialName, policy, submit, pending, connected, error, onClose }) {
   const [name, setName] = useState(initialName ?? '');
   const [changingName, setChangingName] = useState(false);
   const [code, setCode] = useState(fixedCode ?? '');
   const [observe, setObserve] = useState(initialObserve ?? false);
-  const [inviteOnly, setInviteOnly] = useState(false);
+  const [inviteOnly, setInviteOnly] = useState(game?.id === 'music-room');
+  const [creationPassword, setCreationPassword] = useState('');
   const [players, setPlayers] = useState(() => (['paodekuai', 'paodekuai-v2'].includes(game?.id) ? 3 : 2));
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(100);
@@ -18,7 +19,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [base, setBase] = useState(1);
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
-  const voiceRoom = game?.id === VOICE_ROOM_ID;
+  const voiceRoom = isSocialRoom(game?.id);
   const showNameInput = !initialName || changingName;
   const description = create ? '创建后就能复制邀请链接给朋友。' : !initialName && '首次填写昵称，此浏览器会记住它。';
 
@@ -35,11 +36,11 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
       return;
     }
     setLocalError('');
-    submit({ name: name.trim(), code: normalized, observe, inviteOnly, game: game?.id, players, min, max, ante, maxRounds, base });
+    submit({ name: name.trim(), code: normalized, observe, inviteOnly, creationPassword, game: game?.id, players, min, max, ante, maxRounds, base });
   }
 
   return (
-    <Dialog title={create ? '创建' + game.name + '房间' : '加入房间'} icon={create ? Plus : KeyRound} onClose={onClose}>
+    <Dialog title={create ? '创建' + game.name + (voiceRoom ? '' : '房间') : '加入房间'} icon={create ? Plus : KeyRound} onClose={onClose}>
       {description && <p className="dialog-description">{description}</p>}
       <form className="entry-form" onSubmit={onSubmit}>
         {!create && <label className="field">房间号
@@ -62,6 +63,9 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
         {create ? <label className="observe-option"><input type="checkbox" checked={inviteOnly} onChange={event => setInviteOnly(event.target.checked)} /><KeyRound size={17} /> 仅邀请</label>
           : voiceRoom ? null
             : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
+        {create && (policy?.passwordRequired || error?.includes('创建口令')) && <label className="field">创建口令
+          <input type="password" autoComplete="off" value={creationPassword} onChange={event => setCreationPassword(event.target.value)} required maxLength={256} placeholder="输入管理员设置的开房口令" />
+        </label>}
         {create && game?.id === 'guess-number' && <div className="game-settings">
           <label className="field">参与人数
             <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{value} 人</option>)}</select>

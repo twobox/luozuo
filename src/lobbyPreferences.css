@@ -172,3 +172,10 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-lobby-theme="light"]) :is(.lobby, .room-directory, .lobby-header ~ .dialog) .button-primary { background: #2b7657; border-color: #2b7657; color: #fff; }
 }
+
+/* Music-room cover only; its room styles load independently. */
+.game-art.art-music { background: linear-gradient(145deg,#e7f2ea,#b6d4be); overflow:hidden; }
+.music-card-art { width:100%; height:100%; min-height:112px; display:grid; place-items:center; position:relative; color:#2e5945; }
+.music-card-art > svg { position:relative; filter:drop-shadow(0 3px 3px #244d3920); }
+.music-card-disc { position:absolute; width:120px; height:120px; border-radius:50%; border:1px solid #669c8150; background:repeating-radial-gradient(circle,#8cb89c30 0 1px,transparent 1px 7px); transform:translate(26px,9px); }
+.music-card-note { position:absolute!important; transform:translate(68px,-28px); }

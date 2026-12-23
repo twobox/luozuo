@@ -19,7 +19,7 @@ export function sameOrigin(req) {
   }
 }
 
-export function installAuth(app, { auth, file, secureCookies, revokeAccess, redeemInvite, roomExists }) {
+export function installAuth(app, { auth, file, secureCookies, revokeAccess, redeemInvite, roomExists, installAdmin }) {
   let passwords = auth;
   let pendingLogins = 0;
   let rotating = false;
@@ -85,7 +85,7 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess, rede
       if (!req.is('application/json')) return res.status(415).json({ error: '请求格式无效。' });
       next();
     });
-    router.use(json({ limit: '2kb' }));
+    router.use(json({ limit: role === 'admin' ? '8kb' : '2kb' }));
 
     router.get('/session', (req, res) => {
       const session = readSession(req, role, req.query.room);
@@ -176,6 +176,10 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess, rede
     });
 
     if (role === 'admin') {
+      installAdmin?.(router, (req, res, next) => {
+        if (!readSession(req, role)) return res.status(401).json({ error: '管理会话已过期，请重新登录。' });
+        next();
+      });
       router.post('/logout', (req, res) => {
         const session = readSession(req, role);
         if (session) sessions.delete(session.token);

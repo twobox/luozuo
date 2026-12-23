@@ -5,6 +5,8 @@ import { Server } from 'socket.io';
 import { installAuth, sameOrigin } from './auth.js';
 import { authFile, readAuthFile } from './auth-store.js';
 import { installRooms } from './rooms.js';
+import { loadSettings } from './settings-store.js';
+import { navidrome, validMediaId } from './navidrome.js';
 
 export async function createApp({
   file = authFile,
@@ -13,6 +15,9 @@ export async function createApp({
   roomTimings,
 } = {}) {
   const auth = await readAuthFile(file);
+  const config = await loadSettings(file, {
+    url: process.env.LIVEKIT_CONTROL_URL || '', appId: process.env.LIVEKIT_APP_ID || '', secret: process.env.LIVEKIT_APP_SECRET || '',
+  });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
@@ -29,6 +34,23 @@ export async function createApp({
   const accessChannel = 'access-sessions';
   const { accessSession, roomGrant, close } = installAuth(app, {
     auth, file, secureCookies,
+    installAdmin(router, requireAdmin) {
+      const handle = fn => async (req, res) => {
+        try { res.json(await fn(req)); }
+        catch (error) { res.status(400).json({ error: error.message?.startsWith('E') ? '无法保存配置，请检查私有数据目录权限' : error.message }); }
+      };
+      router.get('/settings', requireAdmin, (_req, res) => res.json({ ...config.publicView(), stats: rooms.stats() }));
+      router.put('/settings/music', requireAdmin, handle(async req => {
+        const old = config.music();
+        await config.saveMusic(req.body);
+        const next = config.music();
+        if (['url', 'username', 'password', 'bitrate'].some(key => old[key] !== next[key])) rooms.resetMusic();
+        return config.publicView();
+      }));
+      router.post('/settings/music/test', requireAdmin, handle(req => navidrome(config.musicInput(req.body)).test()));
+      router.put('/settings/voice', requireAdmin, handle(async req => { await config.saveVoice(req.body); return config.publicView(); }));
+      router.put('/settings/rooms/:game', requireAdmin, handle(async req => { await config.saveRoom(req.params.game, req.body); return config.publicView(); }));
+    },
     redeemInvite: (code, token) => rooms.redeemInvite(code, token),
     roomExists: (code, id) => rooms.roomExists(code, id),
     revokeAccess(message) {
@@ -57,10 +79,16 @@ export async function createApp({
     socket.on('disconnect', () => clearTimeout(timer));
   });
 
-  rooms = installRooms(io, roomGrant, roomTimings, {
-    url: process.env.LIVEKIT_CONTROL_URL,
-    appId: process.env.LIVEKIT_APP_ID,
-    secret: process.env.LIVEKIT_APP_SECRET,
+  rooms = installRooms(io, roomGrant, roomTimings, {}, config);
+  app.get('/api/music/:code/:kind', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { code, kind } = req.params;
+    const { id, key } = req.query;
+    if (!['stream', 'cover'].includes(kind) || !validMediaId(id) || typeof key !== 'string' || key.length !== 36) return res.sendStatus(400);
+    const session = accessSession(req, code);
+    const register = rooms.mediaAccess(code, key, session, kind, id);
+    if (!register) return res.sendStatus(403);
+    return navidrome(config.music()).media(req, res, kind === 'stream' ? 'stream' : 'getCoverArt', id, register);
   });
   server.on('close', rooms.close);
   server.on('close', close);

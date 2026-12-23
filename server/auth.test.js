@@ -43,12 +43,12 @@ test('好友与管理员授权分开，改密会拒绝旧口令并关闭已有�
     let quickOptions = await send('/api/auth/quick-options?offset=0');
     assert.equal(quickOptions.status, 200);
     let current = new Date();
-    let answer = current.getHours() + current.getMinutes();
+    let answer = current.getUTCHours() + current.getUTCMinutes();
     let listed = (await quickOptions.json()).options;
     if (!listed.includes(answer)) {
       quickOptions = await send('/api/auth/quick-options?offset=0');
       current = new Date();
-      answer = current.getHours() + current.getMinutes();
+      answer = current.getUTCHours() + current.getUTCMinutes();
       listed = (await quickOptions.json()).options;
     }
     assert.ok(listed.includes(answer));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowDown, ArrowRight, Brush, Circle, Dice5, DoorOpen, Gamepad2, Grid2X2, Layers2,
-  CircleHelp, History, Spade, Star, Users, MessageCircle,
+  CircleHelp, History, Spade, Star, Users, MessageCircle, Headphones, Music2,
 } from 'lucide-react';
 import { categories, gameById, games } from '../../shared/games.js';
 
@@ -43,12 +43,13 @@ export function GameArt({ game }) {
       {game.art === 'mahjong' && <div className="mahjong-art"><span>發</span><span>五<i>萬</i></span><span>中</span></div>}
       {game.art === 'draw' && <div className="draw-art"><div /><Brush size={74} /></div>}
       {game.art === 'party' && <div className="party-art"><Users size={78} strokeWidth={1.35} /><Circle size={14} /></div>}
+      {game.art === 'music' && <div className="music-card-art"><div className="music-card-disc" /><Headphones size={78} strokeWidth={1.35} /><Music2 size={23} className="music-card-note" /></div>}
       {game.art === 'ludo' && <div className="dice-art"><Dice5 size={72} strokeWidth={1.35} /><span /><span /></div>}
     </div>
   );
 }
 
-const availableGames = games.filter(game => game.available);
+const availableGames = games.filter(game => game.available && game.id !== 'music-room');
 
 function RecentGames({ ids, onGame }) {
   const recent = ids.map(id => gameById.get(id)).filter(Boolean);
@@ -68,7 +69,7 @@ function RecentGames({ ids, onGame }) {
   </section>;
 }
 
-export function Lobby({ onJoin, onGame, onGuide, recent, onRecent, recentPlayed = [], favorites = [], onFavorite }) {
+export function Lobby({ onJoin, onGame, onGuide, policies = {}, recent, onRecent, recentPlayed = [], favorites = [], onFavorite }) {
   const [filter, setFilter] = useState('all');
   const [featured] = useState(() => availableGames[Math.floor(Math.random() * availableGames.length)]);
   const favoriteSet = new Set(favorites);
@@ -118,7 +119,7 @@ export function Lobby({ onJoin, onGame, onGuide, recent, onRecent, recentPlayed 
                 <div className="card-cover">
                   <GameArt game={game} />
                   <span className={'game-status ' + (game.available ? 'available' : '')}>
-                    <i />{game.available ? '可以开玩' : '筹备中'}
+                    <i />{game.available ? policies[game.id]?.enabled === false ? '暂停创建' : policies[game.id]?.configured === false ? '待配置' : '可以开玩' : '筹备中'}
                   </span>
                 </div>
                 <div className="card-info">
