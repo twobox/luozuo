@@ -55,6 +55,7 @@ export async function createApp({
     roomExists: (code, id) => rooms.roomExists(code, id),
     revokeAccess(message) {
       rooms.clearInvites();
+      rooms.revokeMusicAccess();
       io.to(accessChannel).emit('auth:required', { message });
       io.in(accessChannel).disconnectSockets(true);
     },

@@ -82,7 +82,7 @@ function RoomPolicy({ id, value, execute, onUpdate }) {
   </div>;
 }
 
-export function AdminPanel({ request, onSignedOut, accessForm }) {
+export function AdminPanel({ request, onSignedOut, accessForm, adminPasswordForm }) {
   const [tab, setTab] = useState('overview');
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState('');
@@ -115,7 +115,7 @@ export function AdminPanel({ request, onSignedOut, accessForm }) {
         </>}
         {tab === 'services' && <><ServiceCard kind="music" value={settings.music ?? empty} execute={execute} onUpdate={update}/><ServiceCard kind="voice" value={settings.voice} execute={execute} onUpdate={update}/></>}
         {tab === 'rooms' && <section className="admin-section"><div className="admin-section-head"><div><h2>房间创建设置</h2><p>只限制创建新房间，不影响已有房间及好友邀请。音乐操作权限由房主在房间内设置。</p></div></div><div className="admin-policies">{Object.entries(settings.rooms).sort(([a], [b]) => Number(isSocialRoom(b)) - Number(isSocialRoom(a))).map(([id, value]) => <RoomPolicy key={id} {...{ id, value, execute }} onUpdate={update}/>)}</div></section>}
-        {tab === 'access' && <section className="admin-section">{accessForm}</section>}
+        {tab === 'access' && <><section className="admin-section">{adminPasswordForm}</section><section className="admin-section">{accessForm}</section></>}
       </div>}
   </div>;
 }

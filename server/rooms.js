@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { MUSIC_ROOM_ID, VOICE_ROOM_ID, isSocialRoom, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
-import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, musicLyrics, allowedCover, allowedStream, musicReconnectGrace } from './music-room.js';
+import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, musicLyrics, allowedCover, allowedStream } from './music-room.js';
+import { musicReconnectGrace, musicListeningGrace } from '../shared/music.js';
 import { botByGame, rulesByGame } from './games.js';
 import { validAvatarId } from '../games/paodekuai-v2/avatars.js';
 import { isV2Room, offlineHosted, scheduleDisconnectHosting, restoreDisconnectHosting, clearDisconnectTimer } from '../games/paodekuai-v2/roomPolicy.js';
@@ -410,9 +411,11 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       if (!resuming) {
         closeMedia(member);
         member.musicAccess = randomUUID();
+        member.musicListening = false;
       }
       clearMusicGrace(member);
       member.musicSubject = socket.data.accessSession.subject;
+      member.musicSessionExpiresAt = socket.data.accessSession.expiresAt;
     }
     member.disconnectedAt = null;
     if (restoreDisconnectHosting(room, member)) stopBot(room);
@@ -729,6 +732,11 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     inRoom('music:browse', (room, member, payload) => musicBrowse(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member));
     inRoom('music:action', (room, member, payload) => musicAction(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member, publish));
     inRoom('music:lyrics', (room, member, payload) => musicLyrics(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member));
+    inRoom('music:listen', (room, member, { listening }) => {
+      if (!room.music || typeof listening !== 'boolean') throw new Error('无效收听状态');
+      member.musicListening = listening;
+      return { listening };
+    });
     inRoom('music:clock', room => {
       if (!room.music) throw new Error('请先进入音乐房');
       return { serverNow: Date.now() };
@@ -933,17 +941,22 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       const member = room?.members.get(current?.id);
       if (!member || member.socketId !== socket.id) return;
       clearMusicGrace(member);
-      // A short transport interruption is not an intentional departure. Allow
-      // ONLY the already-authorized current stream to finish buffering during
-      // the brief grace period; new requests still require an online member.
+      // A transport interruption is not an explicit departure. Only a member
+      // who explicitly joined listening receives the longer background lease.
+      // The existing short grace for non-listeners remains unchanged.
       const grace = room.music && ['transport close', 'transport error', 'ping timeout'].includes(reason)
-        ? Math.min(reconnectWindow, musicReconnectGrace) : 0;
+        ? Math.max(0, Math.min(reconnectWindow, member.musicListening ? musicListeningGrace : musicReconnectGrace,
+          (member.musicSessionExpiresAt ?? 0) - Date.now())) : 0;
       if (grace) {
         member.musicGraceUntil = Date.now() + grace;
-        closeMedia(member, stream => stream.kind === 'stream' && stream.id === room.music.current?.id);
-        member.musicGraceTimer = setTimeout(() => { clearMusicGrace(member); if (!member.socketId) closeMedia(member); }, grace);
+        closeMedia(member, stream => stream.kind === 'stream' && allowedStream(room.music, stream.id) &&
+          (member.musicListening || stream.id === room.music.current?.id));
+        member.musicGraceTimer = setTimeout(() => {
+          clearMusicGrace(member);
+          if (!member.socketId) { member.musicListening = false; closeMedia(member); publish(room); }
+        }, grace);
         member.musicGraceTimer.unref();
-      } else closeMedia(member);
+      } else { member.musicListening = false; closeMedia(member); }
       member.socketId = null;
       member.voice = false;
       member.disconnectedAt = Date.now();
@@ -972,6 +985,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
           clearMusicGrace(member);
           closeMedia(member);
           member.musicAccess = randomUUID();
+          member.musicListening = false;
         }
         addMessage(room, { kind: 'system', text: '音乐服务配置已更新，播放队列已重置。' });
         publish(room);
@@ -985,7 +999,9 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     mediaAccess(code, key, session, kind, id) {
       const room = rooms.get(code);
       if (!room?.music || !session || (session.room && session.roomId !== room.id)) return null;
-      const member = humanMembers(room).find(m => m.socketId && m.musicAccess === key && m.musicSubject === session.subject);
+      const member = humanMembers(room).find(m => m.musicAccess === key && m.musicSubject === session.subject &&
+        (m.socketId || (m.musicListening && m.musicGraceUntil > Date.now() && kind === 'stream' &&
+          !room.music.paused && room.music.current?.id === id)));
       if (!member || (kind === 'stream' ? !allowedStream(room.music, id) : !allowedCover(room.music, id))) return null;
       member.mediaStreams ??= new Set();
       if (member.mediaStreams.size >= 12) return null;
@@ -1005,6 +1021,15 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       const now = Date.now();
       if (room?.invite?.token !== token || room.invite.expiresAt <= now || !keepRoom(room, now)) return null;
       return room.id;
+    },
+    revokeMusicAccess() {
+      for (const room of rooms.values()) {
+        if (!room.music) continue;
+        for (const member of room.members.values()) {
+          clearMusicGrace(member); closeMedia(member); member.musicListening = false;
+          member.musicAccess = randomUUID();
+        }
+      }
     },
     clearInvites() {
       for (const room of rooms.values()) room.invite = null;

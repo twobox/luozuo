@@ -1,12 +1,13 @@
 import './room.css';
 import { useEffect, useRef, useState } from 'react';
-import { Crown, Headphones, Link2, ListMusic, LogOut, MessageCircle, Mic, MicOff, Search, Send, Settings2, Smile, Users, Volume2, WifiOff } from 'lucide-react';
+import { ChevronsDown, ChevronsUp, Crown, Headphones, Link2, ListMusic, LogOut, MessageCircle, Mic, MicOff, Search, Send, Settings2, Smile, Users, Volume2, WifiOff } from 'lucide-react';
 import { Dialog } from '../../src/components/Common.jsx';
 import { request } from '../../src/socket.js';
 import { reactions, chatVoices } from '../../shared/games.js';
 import { InviteDialog, Avatar } from './RoomUI.jsx';
 import { MiniPlayer, Player, Queue, SearchPanel } from './View.jsx';
 import { useMusic } from './useMusic.js';
+import { useMusicMediaSession } from './useMediaSession.js';
 import { countNewChatMessages } from './layout.js';
 
 const permissions = [['add','搜索与点歌'],['play','播放与暂停'],['skip','上一首 / 下一首'],['seek','调整播放进度'],['reorder','调整队列顺序 / 优先点播'],['remove','移除队列歌曲'],['mode','切换播放模式']];
@@ -99,12 +100,27 @@ export function Room({ room, connected, send, notify, leave, voice }) {
   const [desktopTab,setDesktopTab] = useState('search');
   const [mobileTab,setMobileTab] = useState('queue');
   const tab = desktop ? desktopTab : mobileTab;
-  const setTab = desktop ? setDesktopTab : setMobileTab;
+  const sectionRef = useRef(null);
+  function scrollTo(node) {
+    if (!node) return;
+    node.scrollIntoView({block:'start', behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+  function setTab(next) {
+    if (desktop) setDesktopTab(next);
+    else {
+      setMobileTab(next);
+      // A tab is also a shortcut to the start of its content, even if it
+      // was already selected and the user has scrolled deep into a list.
+      requestAnimationFrame(()=>scrollTo(sectionRef.current));
+    }
+  }
   const unread = useUnreadChat(room,tab==='chat');
   const [settings,setSettings] = useState(false);
   const [invitation,setInvitation] = useState(null);
   const [inviting,setInviting] = useState(false);
   const player = useMusic(room,connected,voice);
+  const action = (name,payload={})=>send('music:action',{action:name,...payload});
+  useMusicMediaSession(room,connected,player,voice,action);
   const playerRef = useRef(null);
   const [mini,setMini] = useState(false);
   useEffect(()=>{
@@ -115,7 +131,6 @@ export function Room({ room, connected, send, notify, leave, voice }) {
     return ()=>observer.disconnect();
   },[]);
   const host = room.hostId === room.selfId;
-  const action = (name,payload={})=>send('music:action',{action:name,...payload});
   async function invite() {
     setInviting(true);
     try { const result=await request('room:invite');const url=new URL('/room/'+room.code,location.origin);url.hash='invite='+result.invite.token;setInvitation({url:url.href,expiresAt:result.invite.expiresAt}); }
@@ -132,15 +147,17 @@ export function Room({ room, connected, send, notify, leave, voice }) {
         <div className="music-mobile-voice"><div><Mic size={17}/><span>语音 · {voice.voiceMembers.length} 人</span></div>{voice.enabled && <button className="icon-button" onClick={voice.toggleMute} aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}>{voice.muted ? <MicOff size={19}/> : <Mic size={19}/>}</button>}<button className="button button-small" type="button" disabled={!connected||voice.busy} onClick={voice.toggle}>{voice.busy ? '连接中…' : voice.enabled ? '退出语音' : '加入语音'}</button></div>
       </div>
       <aside className="music-station" aria-label="音乐房操作台">
-        <nav className="music-tabs" aria-label="音乐房功能">{(desktop?desktopTabs:tabs).map(([id,label,Icon])=><button key={id} type="button" className={tab===id?'active':''} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={19}/>{label}{id==='queue'&&(desktop||room.music.queue.length>0)&&<span className="music-tab-count">{room.music.queue.length}</span>}{id==='members'&&<span>{room.members.filter(m=>m.online).length}</span>}{desktop&&id==='chat'&&unread>0&&tab!=='chat'&&<span className="music-chat-unread" aria-label={unread+' 条未读消息'}>{unread>99?'99+':unread}</span>}</button>)}</nav>
+        <div className="music-station-anchor" ref={sectionRef} aria-hidden="true"/>
+        <nav className="music-tabs" aria-label="音乐房功能">{(desktop?desktopTabs:tabs).map(([id,label,Icon])=><button key={id} type="button" className={tab===id?'active':''} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={19}/>{label}{id==='queue'&&(desktop||room.music.queue.length>0)&&<span className="music-tab-count">{room.music.queue.length}</span>}{id==='members'&&<span>{room.members.filter(m=>m.online).length}</span>}{id==='chat'&&unread>0&&tab!=='chat'&&<span className="music-chat-unread" aria-label={unread+' 条未读消息'}>{unread>99?'99+':unread}</span>}</button>)}</nav>
         <div className="music-station-pane" hidden={tab!=='search'}><SearchPanel {...{room,connected,action}}/></div>
         <div className="music-station-pane" hidden={tab!=='queue'}><Queue {...{room,connected,action,setTab}} visible={tab==='queue'}/></div>
         <div className="music-station-pane" hidden={tab!=='chat'}><Chat {...{room,connected,send}} visible={tab==='chat'}/></div>
       </aside>
       <div className="music-audience" hidden={!desktop&&tab!=='members'}><Members {...{room,voice,connected,player,desktop}}/></div>
     </div>
-    {mini&&<MiniPlayer {...{room,connected,player,action}} onExpand={()=>playerRef.current?.scrollIntoView({block:"start",behavior:"smooth"})}/>}
+    {!desktop&&<button type="button" className={'music-region-jump'+(mini?' above-mini':'')} aria-label={mini?'返回主播放器':'前往音乐房操作区'} title={mini?'返回主播放器':'前往音乐房操作区'} onClick={()=>scrollTo(mini?playerRef.current:sectionRef.current)}>{mini?<ChevronsUp size={25}/>:<ChevronsDown size={25}/>}</button>}
+    {mini&&<MiniPlayer {...{room,connected,player,action}} onExpand={()=>scrollTo(playerRef.current)}/>}
     {settings&&host&&<Settings {...{room,connected,action}} close={()=>setSettings(false)}/>}
-    {invitation&&<InviteDialog code={room.code} {...invitation} onClose={()=>setInvitation(null)}/>}
+    {invitation&&<InviteDialog code={room.code} {...invitation} onClose={()=>setInvitation(null)} onRefresh={invite} refreshing={inviting} connected={connected}/>}
   </main>;
 }

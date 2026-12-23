@@ -186,6 +186,40 @@ export function installAuth(app, { auth, file, secureCookies, revokeAccess, rede
         res.clearCookie(settings.cookie, cookieOptions(req, role)).json({ authenticated: false });
       });
 
+      // Changing the administrator credential must never rotate the access
+      // signing key or disconnect ordinary rooms. Share the write lock with
+      // the existing access-password endpoint to prevent lost updates.
+      router.put('/admin-password', limit, async (req, res) => {
+        const session = readSession(req, role);
+        if (!session) return res.status(401).json({ error: '管理会话已过期，请重新登录。' });
+        const { currentPassword, password, confirmation } = req.body ?? {};
+        if (!validPassword(currentPassword)) return res.status(403).json({ error: '当前管理员密码不正确。' });
+        if (!validPassword(password)) return res.status(400).json({ error: '管理员密码至少需要 8 个字符，最多 256 字节。' });
+        if (password !== confirmation) return res.status(400).json({ error: '两次输入的新密码不一致。' });
+        if (rotating) return res.status(409).json({ error: '口令正在更新，请稍后再试。' });
+        rotating = true;
+        try {
+          if (!await verifyPassword(currentPassword, passwords.admin)) {
+            return res.status(403).json({ error: '当前管理员密码不正确。' });
+          }
+          if (password === currentPassword) return res.status(400).json({ error: '新密码不能与当前密码相同。' });
+          if (await verifyPassword(password, passwords.access)) {
+            return res.status(400).json({ error: '访问口令和管理员密码必须不同。' });
+          }
+          const next = { ...passwords, admin: await hashPassword(password) };
+          if (readSession(req, role) !== session) {
+            return res.status(401).json({ error: '管理会话已过期，请重新登录。' });
+          }
+          await writeAuthFile(file, next);
+          passwords = next;
+          // Invalidate all admin sessions (including those on other devices).
+          sessions.clear();
+          res.clearCookie(settings.cookie, cookieOptions(req, role)).json({ ok: true });
+        } finally {
+          rotating = false;
+        }
+      });
+
       router.put('/password', async (req, res) => {
         const session = readSession(req, role);
         if (!session) return res.status(401).json({ error: '管理会话已过期，请重新登录。' });

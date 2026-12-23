@@ -59,7 +59,7 @@ export function Player({ room, connected, player, action, containerRef }) {
     </div>
     {lyricsOpen && <Lyrics {...{room,connected}} position={player.progress}/>}
     <div className="music-listen">
-      <button className={'button ' + (player.listening ? 'button-outline' : 'button-primary')} type="button" disabled={!connected} onClick={player.toggle}><Headphones size={17}/>{player.listening ? '停止收听' : '加入收听'}</button>
+      <button className={'button ' + (player.listening ? 'button-outline' : 'button-primary')} type="button" disabled={!connected} onClick={player.toggle}><Headphones size={17}/>{player.localPaused ? '继续收听' : player.listening ? '停止收听' : '加入收听'}</button>
       <div className="music-volume"><button className="icon-button" aria-label={player.muted ? '取消音乐静音' : '音乐静音'} onClick={() => player.setMuted(!player.muted)}>{player.muted ? <VolumeX size={20}/> : <Volume2 size={20}/>}</button><input type="range" aria-label="音乐音量" min="0" max="1" step=".01" value={player.muted ? 0 : player.volume} onChange={e => { player.setMuted(false); player.setVolume(e.target.value); }}/></div>
     </div>
     {player.ducked && player.listening && <p className="music-duck-status"><Volume2 size={14}/> 正在为语音聊天降低音乐音量</p>}
@@ -71,8 +71,8 @@ export function MiniPlayer({ room, connected, player, action, onExpand }) {
   const { music } = room, track = music.current;
   return <div className="music-mini" role="region" aria-label="迷你播放器">
     <div className="music-mini-progress" style={{width:Math.min(100, player.progress / (track?.duration || 1) * 100) + '%'}}/>
-    <button type="button" className="music-mini-song" onClick={onExpand} aria-label="展开音乐播放器"><Cover room={room} track={track}/><span><strong>{track?.title || '等待点歌'}</strong><small>{player.listening ? music.paused ? '已暂停' : track?.artist || '正在收听' : '尚未加入收听'}</small></span></button>
-    {!player.listening ? <button className="button button-small" disabled={!connected} onClick={player.toggle}><Headphones size={17}/> 收听</button> : <button className="icon-button music-mini-play" aria-label={music.paused ? '迷你播放器继续播放' : '迷你播放器暂停'} disabled={!connected || !track || !canControl(room,'play')} onClick={() => action(music.paused?'play':'pause',{version:music.version})}>{music.paused?<Play size={23} fill="currentColor"/>:<Pause size={23} fill="currentColor"/>}</button>}
+    <button type="button" className="music-mini-song" onClick={onExpand} aria-label="展开音乐播放器"><Cover room={room} track={track}/><span><strong>{track?.title || '等待点歌'}</strong><small>{player.listening ? player.localPaused ? '本机已暂停' : music.paused ? '已暂停' : track?.artist || '正在收听' : '尚未加入收听'}</small></span></button>
+    {(!player.listening || player.localPaused) ? <button className="button button-small" disabled={!connected} onClick={player.toggle}><Headphones size={17}/> {player.localPaused?'继续':'收听'}</button> : <button className="icon-button music-mini-play" aria-label={music.paused ? '迷你播放器继续播放' : '迷你播放器暂停'} disabled={!connected || !track || !canControl(room,'play')} onClick={() => action(music.paused?'play':'pause',{version:music.version})}>{music.paused?<Play size={23} fill="currentColor"/>:<Pause size={23} fill="currentColor"/>}</button>}
     <button className="icon-button" aria-label="迷你播放器下一首" disabled={!connected || !track || !canControl(room,'skip')} onClick={() => action('next',{version:music.version})}><SkipForward size={23}/></button>
   </div>;
 }
