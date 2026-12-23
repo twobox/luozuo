@@ -91,19 +91,31 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     assert.equal((await act(a,'addBatch',{ids:['two','three']})).ok,true);
     assert.equal(a.view.music.queue.length,2);
     assert.match((await act(guest,'addBatch',{ids:['unseen']})).error,/过期/);
-    assert.equal((await act(guest,'addBatch',{playlistId:'playlist',position:'next'})).ok,true);
-    assert.deepEqual(a.view.music.queue.map(t=>t.id),['one','two','three','two','three']);
-    for(const track of a.view.music.queue.slice(0,3))await act(a,'remove',{itemId:track.itemId});
-    assert.equal((await act(guest,'add',{id:'one',position:'next'})).ok,true);
-    assert.deepEqual(a.view.music.queue.map(t=>t.id),['one','two','three']);
+    assert.match((await act(guest,'addBatch',{playlistId:'playlist',position:'next'})).error,/均已点播/);
+    assert.match((await act(guest,'add',{id:'one',position:'next'})).error,/正在播放/);
+    assert.match((await act(guest,'add',{id:'two'})).error,/已经点播/);
     const first=a.view.music.queue[0];
-    const target=a.view.music.queue[2];
+    const target=a.view.music.queue[1];
     await act(guest,'reorder',{itemId:first.itemId,targetId:target.itemId,to:'after'});
-    assert.deepEqual(a.view.music.queue.map(t=>t.id),['two','three','one']);
-    await act(a,'remove',{itemId:first.itemId});
-
+    assert.deepEqual(a.view.music.queue.map(t=>t.id),['three','two']);
+    // Priority for an existing song moves its original item, never duplicates it.
+    assert.equal((await act(guest,'add',{id:'two',position:'next'})).ok,true);
+    assert.deepEqual(a.view.music.queue.map(t=>t.id),['two','three']);
+    assert.equal(a.view.music.queue[0].itemId,first.itemId);
+    // Two simultaneous adds (plus duplicate IDs within a batch) cannot duplicate tracks.
+    const concurrent=await Promise.all([act(guest,'add',{id:'short'}),act(a,'add',{id:'short'})]);
+    assert.equal(concurrent.filter(r=>r.ok).length,1);
+    assert.equal(a.view.music.queue.filter(t=>t.id==='short').length,1);
+    await act(a,'remove',{itemId:a.view.music.queue.find(t=>t.id==='short').itemId});
+    assert.equal((await act(a,'addBatch',{ids:['one','two','page-0','page-0']})).ok,true);
+    assert.deepEqual(a.view.music.queue.map(t=>t.id),['two','three','page-0']);
+    await act(a,'remove',{itemId:a.view.music.queue[2].itemId});
     const id=a.view.music.queue[1].itemId;
     await act(guest,'reorder',{itemId:id,to:'top'});assert.equal(a.view.music.queue[0].id,'three');
+    const lyrics=await emit(guest,'music:lyrics',{id:'one'});
+    assert.deepEqual(lyrics.lyrics,{synced:true,lines:[{text:'测试第一行',start:0},{text:'测试第二行',start:2.4},{text:'测试第三行',start:11.9}]});
+    assert.deepEqual((await emit(a,'music:lyrics',{id:'one'})).lyrics,lyrics.lyrics);
+    assert.match((await emit(guest,'music:lyrics',{id:'two'})).error,/当前歌曲/);
     const url=(room,kind,id)=>'/api/music/'+code+'/'+kind+'?'+new URLSearchParams({id,key:room.musicAccess});
     const streamUrl=url(guest.view,'stream','one');
     assert.equal((await http(streamUrl)).status,403);
@@ -111,12 +123,20 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     response=await http(streamUrl,'GET',null,guestCookie,origin,{Range:'bytes=0-63'});
     assert.equal(response.status,206);assert.equal((await response.arrayBuffer()).byteLength,64);
     assert.equal((await http(url(guest.view,'stream','two'),'GET',null,guestCookie)).status,403);
+    response=await http(url(guest.view,'stream','three'),'GET',null,guestCookie,origin,{Range:'bytes=0-63'});
+    assert.equal(response.status,206);assert.equal((await response.arrayBuffer()).byteLength,64);
+    assert.equal((await http(url(guest.view,'stream','three'),'GET',null,bCookie)).status,403);
     response=await http(url(guest.view,'cover','one-cover'),'GET',null,guestCookie);assert.equal(response.status,200);await response.arrayBuffer();
     assert.equal((await http(url(guest.view,'cover','unseen'),'GET',null,guestCookie)).status,403);
     const version=guest.view.music.version;assert.equal((await act(guest,'pause',{version})).ok,true);assert.equal(a.view.music.paused,true);
+    assert.equal((await http(url(guest.view,'stream','three'),'GET',null,guestCookie)).status,403);
     assert.match((await act(guest,'seek',{version,position:10})).error,/已更新/);
     assert.equal((await act(guest,'seek',{version:guest.view.music.version,position:12})).ok,true);assert.equal(a.view.music.position,12);
     assert.match((await act(guest,'permissions',{permissions:{skip:false}})).error,/房主/);
+    await act(a,'permissions',{permissions:{reorder:false}});
+    assert.match((await act(guest,'add',{id:'short',position:'next'})).error,/未开放/);
+    assert.match((await act(guest,'add',{id:'two',position:'next'})).error,/未开放/);
+    await act(a,'permissions',{permissions:{reorder:true}});
     assert.equal((await act(a,'permissions',{permissions:{skip:false,reorder:false,remove:false,add:false,mode:false}})).ok,true);
     for(const [action,p] of [['next',{version:guest.view.music.version}],['reorder',{itemId:id,to:'down'}],['remove',{itemId:id}],['add',{id:'two'}],['addBatch',{playlistId:'playlist'}],['mode',{mode:'repeat-one'}]])assert.match((await act(guest,action,p)).error,/未开放/);
     assert.match((await emit(guest,'music:browse',{kind:'random'})).error,/未开放/);
@@ -128,10 +148,12 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     await emit(a,'room:leave');assert.equal(guest.view.hostId,guest.view.selfId);
     assert.equal((await act(guest,'next',{version:guest.view.music.version})).ok,true);
     assert.equal(guest.view.music.current.id,'three');
+    assert.equal((await emit(guest,'music:lyrics',{id:'three'})).lyrics,null);
     assert.equal((await http(streamUrl,'GET',null,guestCookie)).status,403);
     await act(guest,'permissions',{permissions:{add:true,skip:true}});
     await act(guest,'add',{id:'short'});
     await act(guest,'next',{version:guest.view.music.version});assert.equal(guest.view.music.current.id,'two');
+    assert.deepEqual((await emit(guest,'music:lyrics',{id:'two'})).lyrics,{synced:false,lines:[{text:'普通测试歌词',start:null},{text:'没有时间轴',start:null}]});
     await act(guest,'next',{version:guest.view.music.version});assert.equal(guest.view.music.current.id,'short');
     await delay(1250);assert.equal(guest.view.music.current,null);
     // Room-wide playback modes use the same authoritative timer as sequential play.
@@ -165,6 +187,13 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     assert.equal(guest.view.music.current,null);
     assert.equal((await act(guest,'addBatch',{albumId:'travel'})).ok,true);
     assert.equal(guest.view.music.current.id,'one');assert.equal(guest.view.music.queue[0].id,'three');
+    // After a song has played, requesting it again is legitimate. Stepping
+    // back through history must remove the newer queue copy (a different itemId).
+    await act(guest,'next',{version:guest.view.music.version});
+    assert.equal((await act(guest,'add',{id:'one'})).ok,true);
+    await act(guest,'previous',{version:guest.view.music.version});
+    assert.equal(guest.view.music.current.id,'one');
+    assert.deepEqual(guest.view.music.queue.map(t=>t.id),['three']);
 
     // Ordinary game/voice room remain separate.
     const ordinary=await emit(b,'room:create',{game:'gomoku',name:'棋友'});assert.equal(ordinary.ok,true);assert.equal(ordinary.room.music,undefined);
@@ -184,8 +213,18 @@ test('音乐房与管理后台：服务配置、创建口令、邀请、全员�
     const publicRoom=await create(b,{inviteOnly:false});assert.equal(publicRoom.ok,true);
     const list=await emit(a,'room:list',{game:'music-room'});assert.equal(list.rooms[0].seats,3);
     assert.equal((await act(b,'add',{id:'one'})).ok,true);
-    const oldAccess=b.view.musicAccess;
-    b.disconnect();await delay(50);
+    const transportAccess=b.view.musicAccess;
+    // A broken transport keeps the same timeline/key for a short reconnect;
+    // an explicit namespace disconnect below still pauses/revokes as before.
+    b.io.engine.close();
+    await delay(80);
+    assert.equal((await http('/api/music/'+publicRoom.room.code+'/stream?'+new URLSearchParams({id:'one',key:transportAccess}),'GET',null,bCookie)).status,403);
+    const transportResumed=await client(bCookie);
+    const transportRoom=await emit(transportResumed,'room:join',{code:publicRoom.room.code,token:publicRoom.token});
+    assert.equal(transportRoom.ok,true);assert.equal(transportRoom.room.music.paused,false);
+    assert.equal(transportRoom.room.musicAccess,transportAccess);
+    const oldAccess=transportRoom.room.musicAccess;
+    transportResumed.disconnect();await delay(50);
     const resumed=await client(bCookie);
     const restoredRoom=await emit(resumed,'room:join',{code:publicRoom.room.code,token:publicRoom.token});
     assert.equal(restoredRoom.ok,true);assert.equal(restoredRoom.room.music.paused,true);

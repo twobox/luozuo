@@ -11,6 +11,24 @@ export function sanitizeSong(song) {
   return { id: song.id, title: text(song.title) || '未知歌曲', artist: text(song.artist) || '未知歌手', album: text(song.album),
     cover: validMediaId(song.coverArt) ? song.coverArt : '', duration: Number(song.duration) };
 }
+
+// Normalize line-level OpenSubsonic lyrics, including the LRC offset (ms).
+// Keep a small, bounded JSON payload and never expose the upstream response.
+export function sanitizeLyrics(result) {
+  const variants = list(result?.lyricsList?.structuredLyrics).slice(0, 16).flatMap(item => {
+    if (!item || ['translation', 'pronunciation'].includes(item.kind)) return [];
+    const offset = Number.isFinite(item.offset) ? item.offset : 0;
+    const lines = list(item.line).slice(0, 500).flatMap(line => {
+      if (typeof line?.value !== 'string' || !line.value.trim()) return [];
+      return [{ text: text(line.value, 500), start: Number.isFinite(line.start) ? Math.max(0, line.start - offset) / 1000 : null }];
+    });
+    if (!lines.length) return [];
+    const synced = item.synced === true && lines.every(line => line.start !== null);
+    return [{ synced, lines: synced ? lines.sort((a, b) => a.start - b.start) : lines.map(line => ({ text: line.text, start: null })) }];
+  });
+  return variants.find(item => item.synced) ?? variants[0] ?? null;
+}
+
 export function navidrome(config) {
   function url(endpoint, args = {}) {
     if (!config.url || !config.username || !config.password) throw new Error('音乐服务尚未配置');
@@ -96,6 +114,10 @@ export function navidrome(config) {
       const song = sanitizeSong((await api('getSong', { id })).song);
       if (!song || song.id !== id) throw new Error('歌曲不可用');
       return song;
+    },
+    async lyrics(id) {
+      checkId(id);
+      return sanitizeLyrics(await api('getLyricsBySongId', { id }));
     },
     async media(req, res, endpoint, id, register = () => () => {}) {
       const controller = new AbortController();

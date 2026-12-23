@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpToLine, Check, ChevronDown, ChevronRight, Disc3, Ellipsis, GripVertical, Headphones, ListMusic, Music2, Pause, Play, Plus, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Trash2, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpToLine, AudioLines, Check, ChevronDown, ChevronRight, Disc3, Ellipsis, GripVertical, Headphones, ListMusic, Music2, Pause, Play, Plus, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Trash2, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { request } from '../../src/socket.js';
 import { mediaUrl } from './useMusic.js';
+import { Lyrics } from './Lyrics.jsx';
 
 const formatTime = seconds => {
   const value = Math.max(0, Math.floor(seconds || 0));
@@ -21,31 +22,42 @@ export function Player({ room, connected, player, action, containerRef }) {
   const { music } = room;
   const track = music.current;
   const [drag, setDrag] = useState(null);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   useEffect(() => setDrag(null), [music.version]);
   const can = key => connected && canControl(room, key);
   const position = drag ?? player.progress;
   function seek() { if (drag !== null) { void action('seek', { position: drag, version: music.version }); setDrag(null); } }
-  const ModeIcon = modes.find(([id]) => id === music.mode)?.[2] ?? ListMusic;
+  const [, modeLabel, ModeIcon] = modes.find(([id]) => id === music.mode) ?? modes[0];
+  const percent = value => Math.min(100, Math.max(0, value / (track?.duration || 1) * 100)) + '%';
   return <section ref={containerRef} className="music-player" aria-label="音乐播放器">
-    <audio ref={player.audioRef} preload="metadata" playsInline {...player.mediaEvents} />
+    <audio ref={player.audioRef} preload="auto" playsInline {...player.mediaEvents}/><audio ref={player.preloadRef} preload="auto" playsInline {...player.mediaEvents}/>
     <div className="music-now"><Cover room={room} track={track} big/><div className="music-now-info">
       <span className="music-kicker"><span className={'music-indicator' + (!music.paused && track ? ' playing' : '')}/>{music.filling ? '正在挑选下一首…' : track ? music.paused ? '已暂停' : '正在播放' : '等待点歌'}</span>
       <h2>{track?.title ?? '一起听点音乐'}</h2><p>{track ? track.artist + (track.album ? ' · ' + track.album : '') : '搜索你的曲库，添加第一首歌。'}</p>
       {track && <span className="music-requested">{track.requestedBy === '随机续播' ? '随机续播' : track.requestedBy + ' 点播'}</span>}
     </div></div>
     <div className="music-progress">
-      <input aria-label="播放进度" type="range" min={0} max={track?.duration || 1} step=".1" value={Math.min(position, track?.duration || 0)} disabled={!track || !can('seek')}
-        style={{ '--progress': ((position / (track?.duration || 1)) * 100) + '%' }}
-        onChange={e => setDrag(Number(e.target.value))} onPointerUp={seek} onBlur={seek} onKeyUp={e => { if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) seek(); }}/>
+      <div className="music-progress-control">
+        <div className="music-progress-rail" aria-hidden="true">
+          {player.buffered.map(([start,end],i)=><span key={i} className="music-progress-buffer" style={{left:percent(start),width:percent(end-start)}}/>)}
+          <span className="music-progress-played" style={{width:percent(position)}}/>
+        </div>
+        <input aria-label="播放进度" type="range" min={0} max={track?.duration || 1} step=".1" value={Math.min(position, track?.duration || 0)} disabled={!track || !can('seek')}
+          onChange={e => setDrag(Number(e.target.value))} onPointerUp={seek} onBlur={seek} onKeyUp={e => { if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) seek(); }}/>
+      </div>
       <div><span>{formatTime(position)}</span><span>{formatTime(track?.duration)}</span></div>
     </div>
     <div className="music-transport">
-      <label className="music-mode" title="全房间播放模式"><ModeIcon size={19}/><select aria-label="播放模式" disabled={!can('mode')} value={music.mode ?? 'off'} onChange={e => action('mode', { mode:e.target.value })}>{modes.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select><ChevronDown size={12}/></label>
+      <label className={'music-mode'+(!can('mode')?' disabled':'')} title={'播放模式 · '+modeLabel}>
+        <ModeIcon size={21}/><span>{modeLabel}</span><ChevronDown size={13} className="music-mode-chevron"/>
+        <select aria-label="播放模式" disabled={!can('mode')} value={music.mode ?? 'off'} onChange={e => action('mode', { mode:e.target.value })}>{modes.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select>
+      </label>
       <button type="button" className="music-control" aria-label="上一首" title="上一首" disabled={!can('skip') || !music.canPrevious} onClick={() => action('previous', { version: music.version })}><SkipBack size={23}/></button>
       <button type="button" className="music-play" aria-label={music.paused ? '播放歌曲' : '暂停歌曲'} disabled={!track || !can('play')} onClick={() => action(music.paused ? 'play' : 'pause', { version: music.version })}>{music.paused ? <Play size={27} fill="currentColor"/> : <Pause size={27} fill="currentColor"/>}</button>
       <button type="button" className="music-control" aria-label="下一首" title="下一首" disabled={!track || !can('skip')} onClick={() => action('next', { version: music.version })}><SkipForward size={23}/></button>
-      <span className="music-transport-spacer" aria-hidden="true"/>
+      <button type="button" className={'music-lyrics-toggle'+(lyricsOpen?' active':'')} aria-expanded={lyricsOpen} aria-label="歌词" onClick={()=>setLyricsOpen(open=>!open)} disabled={!track&&!lyricsOpen}><AudioLines size={21}/><span>歌词</span></button>
     </div>
+    {lyricsOpen && <Lyrics {...{room,connected}} position={player.progress}/>}
     <div className="music-listen">
       <button className={'button ' + (player.listening ? 'button-outline' : 'button-primary')} type="button" disabled={!connected} onClick={player.toggle}><Headphones size={17}/>{player.listening ? '停止收听' : '加入收听'}</button>
       <div className="music-volume"><button className="icon-button" aria-label={player.muted ? '取消音乐静音' : '音乐静音'} onClick={() => player.setMuted(!player.muted)}>{player.muted ? <VolumeX size={20}/> : <Volume2 size={20}/>}</button><input type="range" aria-label="音乐音量" min="0" max="1" step=".01" value={player.muted ? 0 : player.volume} onChange={e => { player.setMuted(false); player.setVolume(e.target.value); }}/></div>
@@ -147,6 +159,10 @@ export function SearchPanel({ room, connected, action }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; },[]);
   const permitted = connected && canControl(room,'add'), canNext = permitted && canControl(room,'reorder');
   const isTracks = trackKinds.has(route?.kind);
+  const queued = new Map(room.music.queue.map((track,index) => [track.id,{ track,index }]));
+  const unavailable = id => id === room.music.current?.id || queued.has(id);
+  const selectable = items.filter(item => !unavailable(item.id));
+  const selectedIds = selected.filter(id => !unavailable(id));
   async function browse(dest, append = false) {
     if (busy || !permitted) return;
     setBusy(true); setError('');setFeedback('');
@@ -159,11 +175,11 @@ export function SearchPanel({ room, connected, action }) {
     } catch(e) { if (mounted.current) setError(e.message); }
     finally { if (mounted.current) setBusy(false); }
   }
-  async function add(name, payload, amount=1) {
+  async function add(name, payload, amount=1, message='') {
     if (adding || !permitted) return;
     setAdding(true);setFeedback('');
     try {
-      if (await action(name,payload)) {setFeedback(amount===1?'已加入播放队列': '已添加所选歌曲');setSelecting(false);setSelected([]);}
+      if (await action(name,payload)) {setFeedback(message || (amount===1?'点播成功': '已加入未点播歌曲'));setSelecting(false);setSelected([]);}
     } finally {if(mounted.current)setAdding(false);}
   }
   function openItem(item) {
@@ -182,17 +198,25 @@ export function SearchPanel({ room, connected, action }) {
     {feedback && <p className="music-feedback" role="status"><Check size={16}/>{feedback}</p>}
     {route && <div className="music-result-bar"><div className="music-result-label">{route.parent && <button className="icon-button" aria-label="返回上一级" disabled={busy} onClick={()=>browse(route.parent)}><ArrowLeft size={18}/></button>}<h3>{route.label}</h3></div>
       {isTracks && items.length>0 && <div className="music-batch-actions">
-        {['playlist','album'].includes(route.kind) && !selecting && <button className="button button-small" disabled={!permitted||adding||busy} onClick={()=>add('addBatch',{[route.kind+'Id']:route.id},2)}><Plus size={15}/> 全部加入</button>}
+        {['playlist','album'].includes(route.kind) && !selecting && <button className="button button-small" disabled={!permitted||adding||busy||(!selectable.length&&nextOffset===null)} onClick={()=>add('addBatch',{[route.kind+'Id']:route.id},2)}><Plus size={15}/> 全部加入</button>}
         <button className="button button-small" disabled={!permitted||adding||busy} onClick={()=>{setSelecting(!selecting);setSelected([]);}}>{selecting?'取消':'多选'}</button>
       </div>}
     </div>}
-    {selecting && <div className="music-selection"><label><input type="checkbox" checked={items.length>0&&items.every(t=>selected.includes(t.id))} onChange={e=>setSelected(e.target.checked?[...new Set([...selected,...items.map(t=>t.id)])].slice(0,100):selected.filter(id=>!items.some(t=>t.id===id)))}/> 选中 {selected.length} 首</label><button className="button button-small" disabled={!selected.length||adding||!permitted} onClick={()=>add('addBatch',{ids:selected},selected.length)}>加入队列</button>{canNext&&<button className="button button-small" disabled={!selected.length||adding} onClick={()=>add('addBatch',{ids:selected,position:'next'},selected.length)}>下一首</button>}</div>}
+    {selecting && <div className="music-selection"><label><input type="checkbox" disabled={!selectable.length||!permitted||adding} checked={selectable.length>0&&selectable.every(t=>selectedIds.includes(t.id))} onChange={e=>setSelected(e.target.checked?[...new Set([...selectedIds,...selectable.map(t=>t.id)])].slice(0,100):selectedIds.filter(id=>!selectable.some(t=>t.id===id)))}/> 选中 {selectedIds.length} 首</label><button className="button button-small" disabled={!selectedIds.length||adding||!permitted} onClick={()=>add('addBatch',{ids:selectedIds},selectedIds.length)}>加入队列</button>{canNext&&<button className="button button-small" disabled={!selectedIds.length||adding} onClick={()=>add('addBatch',{ids:selectedIds,position:'next'},selectedIds.length,'已优先加入未点播歌曲')}>优先加入</button>}</div>}
     {busy && !items.length && <div className="music-empty">正在加载…</div>}
     {!!items.length && <div className="music-track-list">
-      {isTracks ? items.map((track,i)=><TrackRow key={track.id+':'+i} {...{room,track}}>{selecting?
-        <input className="music-select-track" type="checkbox" aria-label={'选择 '+track.title} checked={selected.includes(track.id)} disabled={!permitted||adding||selected.length>=100&&!selected.includes(track.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,track.id]:prev.filter(id=>id!==track.id))}/>:
-        <><span className="music-duration">{formatTime(track.duration)}</span><button className="button button-small" type="button" aria-label={'点播 '+track.title} disabled={!permitted||adding||busy} onClick={()=>add('add',{id:track.id})}><Plus size={16}/>点播</button>{canNext&&<MoreMenu title={'点歌选项 '+track.title}><button disabled={adding||busy} onClick={()=>add('add',{id:track.id,position:'next'})}><SkipForward size={16}/> 下一首播放</button></MoreMenu>}</>
-      }</TrackRow>) : items.map((item,i)=><button key={item.id+':'+i} className="music-playlist" disabled={!permitted||busy} onClick={()=>openItem(item)}>{route.kind==='playlists'?<ListMusic size={23}/>:route.kind==='artists'?<UserRound size={23}/>:<Cover room={room} track={item}/>}<div><strong>{item.name}</strong>{item.artist&&<small>{item.artist}</small>}</div><span>{item.count} {route.kind==='artists'?'张专辑':'首'}</span><ChevronRight size={16}/></button>)}
+      {isTracks ? items.map((track,i)=>{
+        const current = room.music.current?.id === track.id;
+        const entry = queued.get(track.id);
+        const used = current || !!entry;
+        return <TrackRow key={track.id+':'+i} {...{room,track}}>{selecting?
+          <input className="music-select-track" type="checkbox" aria-label={'选择 '+track.title} checked={selectedIds.includes(track.id)} disabled={used||!permitted||adding||selectedIds.length>=100&&!selectedIds.includes(track.id)} onChange={e=>setSelected(prev=>e.target.checked?[...new Set([...prev,track.id])]:prev.filter(id=>id!==track.id))}/>:
+          <><span className="music-duration">{formatTime(track.duration)}</span><div className="music-pick-actions">
+            <button className={'button button-small music-pick'+(used?' picked':'')} type="button" aria-label={(current?'正在播放 ':entry?'已点播 ':'点播 ')+track.title} disabled={used||!permitted||adding||busy} onClick={()=>add('add',{id:track.id})}>{used?<Check size={15}/>:<Plus size={15}/>}<span>{current?'播放中':entry?'已点':'点播'}</span></button>
+            {canNext&&<button className="button music-priority" type="button" aria-label={(current?'当前歌曲 ':entry?.index===0?'下一首 ':entry?'置顶 ':'优先点播 ')+track.title} title={entry?'移到队列最前':'点播并排在下一首，不打断当前播放'} disabled={current||entry?.index===0||adding||busy} onClick={()=>add(entry?'reorder':'add',entry?{itemId:entry.track.itemId,to:'top'}:{id:track.id,position:'next'},1,entry?'已置顶':'已优先点播')}><ArrowUpToLine size={15}/><span>{entry?.index===0?'下一首':entry?'置顶':'优先'}</span></button>}
+          </div></>
+        }</TrackRow>;
+      }) : items.map((item,i)=><button key={item.id+':'+i} className="music-playlist" disabled={!permitted||busy} onClick={()=>openItem(item)}>{route.kind==='playlists'?<ListMusic size={23}/>:route.kind==='artists'?<UserRound size={23}/>:<Cover room={room} track={item}/>}<div><strong>{item.name}</strong>{item.artist&&<small>{item.artist}</small>}</div><span>{item.count} {route.kind==='artists'?'张专辑':'首'}</span><ChevronRight size={16}/></button>)}
     </div>}
     {nextOffset!==null && <button className="button button-small music-load-more" disabled={!permitted||busy} onClick={()=>browse(route,true)}>{busy?'加载中…':'加载更多'}</button>}
     {!busy && !items.length && <div className="music-empty"><Music2 size={30}/><strong>{route?'没有找到内容':'从你的音乐库点歌'}</strong><span>{route?'试试其他关键词或歌单。':'也可以随机挑选歌曲。'}</span></div>}

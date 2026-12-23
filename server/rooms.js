@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { MUSIC_ROOM_ID, VOICE_ROOM_ID, isSocialRoom, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
-import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, allowedCover } from './music-room.js';
+import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, musicLyrics, allowedCover, allowedStream, musicReconnectGrace } from './music-room.js';
 import { botByGame, rulesByGame } from './games.js';
 import { validAvatarId } from '../games/paodekuai-v2/avatars.js';
 import { isV2Room, offlineHosted, scheduleDisconnectHosting, restoreDisconnectHosting, clearDisconnectTimer } from '../games/paodekuai-v2/roomPolicy.js';
@@ -68,6 +68,12 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     try { await config.authorizeCreation(game, password); } finally { pendingCreationChecks--; }
   }
 
+  function clearMusicGrace(member) {
+    clearTimeout(member.musicGraceTimer);
+    member.musicGraceTimer = null;
+    member.musicGraceUntil = 0;
+  }
+
   function closeMedia(member, keep) {
     for (const stream of member.mediaStreams ?? []) if (!keep?.(stream)) {
       stream.abort();
@@ -104,7 +110,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
   function publish(room) {
     syncClock(room);
     syncMusic(room, publish, config?.music);
-    if (room.music) for (const member of room.members.values()) closeMedia(member, stream => stream.kind !== 'stream' || stream.id === room.music.current?.id);
+    if (room.music) for (const member of room.members.values()) closeMedia(member, stream => stream.kind !== 'stream' || allowedStream(room.music, stream.id));
     for (const member of room.members.values()) {
       if (member.socketId) io.to(member.socketId).emit('room:update', view(room, member));
     }
@@ -189,7 +195,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     stopClock(room.match);
     stopBot(room);
     stopMusic(room.music);
-    for (const member of room.members.values()) closeMedia(member);
+    for (const member of room.members.values()) { clearMusicGrace(member); closeMedia(member); }
     room.scores.clear();
     for (const member of room.members.values()) clearDisconnectTimer(member);
     rooms.delete(room.code);
@@ -356,6 +362,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
   }
 
   function removeMember(room, member, cause) {
+    clearMusicGrace(member);
     closeMedia(member);
     clearDisconnectTimer(member);
     const seat = room.seats.find(item => item.playerId === member.id);
@@ -399,8 +406,12 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     socket.data.membership = { code: room.code, id: member.id };
     member.socketId = socket.id;
     if (room.music) {
-      closeMedia(member);
-      member.musicAccess = randomUUID();
+      const resuming = member.musicGraceUntil > Date.now() && member.musicSubject === socket.data.accessSession.subject;
+      if (!resuming) {
+        closeMedia(member);
+        member.musicAccess = randomUUID();
+      }
+      clearMusicGrace(member);
       member.musicSubject = socket.data.accessSession.subject;
     }
     member.disconnectedAt = null;
@@ -704,6 +715,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
 
     inRoom('music:browse', (room, member, payload) => musicBrowse(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member));
     inRoom('music:action', (room, member, payload) => musicAction(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member, publish));
+    inRoom('music:lyrics', (room, member, payload) => musicLyrics(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member));
     inRoom('music:clock', room => {
       if (!room.music) throw new Error('请先进入音乐房');
       return { serverNow: Date.now() };
@@ -901,13 +913,24 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       return result;
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', reason => {
       if (!socket.data.membership) return;
       const current = socket.data.membership;
       const room = rooms.get(current?.code);
       const member = room?.members.get(current?.id);
       if (!member || member.socketId !== socket.id) return;
-      closeMedia(member);
+      clearMusicGrace(member);
+      // A short transport interruption is not an intentional departure. Allow
+      // ONLY the already-authorized current stream to finish buffering during
+      // the brief grace period; new requests still require an online member.
+      const grace = room.music && ['transport close', 'transport error', 'ping timeout'].includes(reason)
+        ? Math.min(reconnectWindow, musicReconnectGrace) : 0;
+      if (grace) {
+        member.musicGraceUntil = Date.now() + grace;
+        closeMedia(member, stream => stream.kind === 'stream' && stream.id === room.music.current?.id);
+        member.musicGraceTimer = setTimeout(() => { clearMusicGrace(member); if (!member.socketId) closeMedia(member); }, grace);
+        member.musicGraceTimer.unref();
+      } else closeMedia(member);
       member.socketId = null;
       member.voice = false;
       member.disconnectedAt = Date.now();
@@ -933,6 +956,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
         room.music.permissions = permissions;
         room.music.version = version + 1;
         for (const member of room.members.values()) {
+          clearMusicGrace(member);
           closeMedia(member);
           member.musicAccess = randomUUID();
         }
@@ -949,7 +973,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       const room = rooms.get(code);
       if (!room?.music || !session || (session.room && session.roomId !== room.id)) return null;
       const member = humanMembers(room).find(m => m.socketId && m.musicAccess === key && m.musicSubject === session.subject);
-      if (!member || (kind === 'stream' ? room.music.current?.id !== id : !allowedCover(room.music, id))) return null;
+      if (!member || (kind === 'stream' ? !allowedStream(room.music, id) : !allowedCover(room.music, id))) return null;
       member.mediaStreams ??= new Set();
       if (member.mediaStreams.size >= 12) return null;
       return abort => {
@@ -978,7 +1002,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
         stopClock(room.match);
         stopBot(room);
         stopMusic(room.music);
-        for (const member of room.members.values()) { closeMedia(member); clearDisconnectTimer(member); }
+        for (const member of room.members.values()) { clearMusicGrace(member); closeMedia(member); clearDisconnectTimer(member); }
       }
     },
   };
