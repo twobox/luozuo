@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import {
   ArrowDown, ArrowRight, Brush, Circle, Dice5, DoorOpen, Gamepad2, Grid2X2, Layers2,
-  CircleHelp, History, Spade, Users,
+  CircleHelp, History, Spade, Star, Users, MessageCircle,
 } from 'lucide-react';
 import { categories, gameById, games } from '../../shared/games.js';
 
 const filters = [
-  ['all', '全部游戏', Grid2X2], ['board', '棋类', Circle], ['cards', '牌类', Spade],
+  ['all', '全部游戏', Grid2X2], ['favorites', '我的收藏', Star], ['board', '棋类', Circle], ['cards', '牌类', Spade],
   ['mahjong', '麻将', Layers2], ['party', '聚会', Users], ['casual', '休闲', Dice5],
 ];
 
@@ -50,12 +50,31 @@ export function GameArt({ game }) {
 
 const availableGames = games.filter(game => game.available);
 
-export function Lobby({ onJoin, onGame, onGuide, recent, onRecent }) {
+function RecentGames({ ids, onGame }) {
+  const recent = ids.map(id => gameById.get(id)).filter(Boolean);
+  if (!recent.length) return null;
+  return <section className="recent-games" aria-labelledby="recent-games-title">
+    <div className="recent-games-heading"><h2 id="recent-games-title"><History size={21} /> 最近玩过</h2></div>
+    <div className="recent-games-list">
+      {recent.map(game => {
+        const Icon = ({ board: Circle, cards: Spade, mahjong: Layers2, party: MessageCircle, casual: Dice5 })[game.category] ?? Gamepad2;
+        return <button key={game.id} type="button" className="recent-game" onClick={() => onGame(game)}>
+          <span className={'recent-game-art recent-game-art-' + game.category}><Icon size={23} strokeWidth={1.8} /></span>
+          <span className="recent-game-info"><strong>{game.name}</strong><span>查看房间</span></span>
+          <ArrowRight className="recent-game-arrow" size={16} />
+        </button>;
+      })}
+    </div>
+  </section>;
+}
+
+export function Lobby({ onJoin, onGame, onGuide, recent, onRecent, recentPlayed = [], favorites = [], onFavorite }) {
   const [filter, setFilter] = useState('all');
   const [featured] = useState(() => availableGames[Math.floor(Math.random() * availableGames.length)]);
-  const categoryName = categories.find(([id]) => id === filter)?.[1];
-  const shown = (filter === 'all' ? games : games.filter(game => game.category === filter))
-    .slice().sort((a, b) => Number(b.available) - Number(a.available));
+  const favoriteSet = new Set(favorites);
+  const categoryName = filter === 'favorites' ? '我的收藏' : categories.find(([id]) => id === filter)?.[1];
+  const shown = (filter === 'all' ? games : filter === 'favorites' ? games.filter(game => favoriteSet.has(game.id)) : games.filter(game => game.category === filter))
+    .slice().sort((a, b) => Number(b.available) - Number(a.available) || Number(favoriteSet.has(b.id)) - Number(favoriteSet.has(a.id)));
   return (
     <main className="container lobby">
       <section className="hero" aria-labelledby="hero-title">
@@ -76,6 +95,7 @@ export function Lobby({ onJoin, onGame, onGuide, recent, onRecent }) {
           <span className="hero-art-caption">{featured.name} <ArrowRight size={15} aria-hidden="true" /></span>
         </button>
       </section>
+      <RecentGames ids={recentPlayed} onGame={onGame} />
       <section className="catalog" aria-labelledby="catalog-title">
         <div className="catalog-heading">
           <div><h2 id="catalog-title">游戏大厅</h2><p>挑一款喜欢的游戏，叫上朋友开局。</p></div>
@@ -87,22 +107,29 @@ export function Lobby({ onJoin, onGame, onGuide, recent, onRecent }) {
               className={'filter ' + (filter === key ? 'filter-active' : '')}><Icon size={16} />{name}</button>
           ))}
         </div>
+        {filter === 'favorites' && !shown.length && <div className="favorites-empty">
+          <Star size={27} strokeWidth={1.7} /><div><strong>还没有收藏的游戏</strong><p>点击游戏卡片上的星标，就能在这里快速找到它。</p></div>
+          <button type="button" className="button button-outline" onClick={() => setFilter('all')}>浏览游戏</button>
+        </div>}
         <div className="game-grid" id="game-grid" aria-label={categoryName ?? '全部游戏'}>
           {shown.map(game => (
-            <button className="game-card" key={game.id} onClick={() => onGame(game)}>
-              <div className="card-cover">
-                <GameArt game={game} />
-                <span className={'game-status ' + (game.available ? 'available' : '')}>
-                  <i />{game.available ? '可以开玩' : '筹备中'}
-                </span>
-              </div>
-              <div className="card-info">
-                <span className="card-category">{game.categoryName}</span>
-                <div className="card-title"><h3>{game.name}</h3><span><Users size={15} />{game.players}</span></div>
-                <p>{game.description}</p>
-                <div className="card-action">{game.available ? '查看房间' : '查看游戏'} <ArrowRight size={17} /></div>
-              </div>
-            </button>
+            <article className="game-card" key={game.id}>
+              <button type="button" className="game-card-main" onClick={() => onGame(game)}>
+                <div className="card-cover">
+                  <GameArt game={game} />
+                  <span className={'game-status ' + (game.available ? 'available' : '')}>
+                    <i />{game.available ? '可以开玩' : '筹备中'}
+                  </span>
+                </div>
+                <div className="card-info">
+                  <span className="card-category">{game.categoryName}</span>
+                  <div className="card-title"><h3>{game.name}</h3><span><Users size={15} />{game.players}</span></div>
+                  <p>{game.description}</p>
+                  <div className="card-action">{game.available ? '查看房间' : '查看游戏'} <ArrowRight size={17} /></div>
+                </div>
+              </button>
+              {game.available && <button type="button" className={'game-favorite' + (favoriteSet.has(game.id) ? ' is-favorite' : '')} aria-label={'收藏' + game.name} title={favoriteSet.has(game.id) ? '取消收藏' : '收藏游戏'} aria-pressed={favoriteSet.has(game.id)} onClick={() => onFavorite(game.id)}><Star size={17} strokeWidth={2} fill={favoriteSet.has(game.id) ? 'currentColor' : 'none'} /></button>}
+            </article>
           ))}
         </div>
       </section>

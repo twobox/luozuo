@@ -10,9 +10,9 @@ export function Logo({ onClick }) {
   );
 }
 
-export function Header({ home, showGuide, showJoin, inRoom }) {
+export function Header({ home, showGuide, showJoin, inRoom, profileAction }) {
   return (
-    <header className={'site-header' + (inRoom ? ' room-header' : '')}>
+    <header className={'site-header' + (inRoom ? ' room-header' : ' lobby-header')}>
       <div className="container header-inner">
         <Logo onClick={home} />
         <nav aria-label="主导航">
@@ -23,7 +23,10 @@ export function Header({ home, showGuide, showJoin, inRoom }) {
         </nav>
         {inRoom
           ? <button className="text-button header-action mobile-guide" onClick={showGuide}><CircleHelp size={17} /> 玩法指南</button>
-          : <button className="button button-outline header-action" onClick={showJoin}><DoorOpen size={17} /> <span>加入房间</span></button>}
+          : <div className="header-personal-actions">
+              <button className="button button-outline header-action" onClick={showJoin}><DoorOpen size={17} /> <span>加入房间</span></button>
+              {profileAction}
+            </div>}
       </div>
     </header>
   );
