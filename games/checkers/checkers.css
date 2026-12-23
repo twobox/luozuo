@@ -106,6 +106,8 @@
 :where(.room-scope-checkers) .checkers-player.is-offline { opacity: .62; }
 :where(.room-scope-checkers) .checkers-player-avatar { position: relative; flex: none; }
 :where(.room-scope-checkers) .checkers-player-avatar .avatar { width: 27px; height: 27px; border-radius: 9px; }
+:where(.room-scope-checkers) .checkers-player-avatar .checkers-bot-avatar { background: var(--subtle); color: var(--pine-dark); }
+:where(.room-scope-checkers) .checkers-bot-level { color: var(--muted); font-size: 9px; white-space: nowrap; }
 :where(.room-scope-checkers) .checkers-player-camp {
   position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--checkers-camp); border: 1.5px solid var(--checkers-card-bg);
@@ -140,6 +142,7 @@
 :where(.room-scope-checkers) .checkers-jump-key { font-size: 12px; font-weight: 800; line-height: 11px; }
 :where(.room-scope-checkers) .checkers-footer-actions { display: flex; align-items: center; gap: 5px; flex: none; }
 :where(.room-scope-checkers) .checkers-end-jump { min-height: 38px; padding: 0 12px; font-size: 13px; }
+:where(.room-scope-checkers) .checkers-add-bot { min-height: 36px; font-size: 12px; gap: 4px; padding-inline: 8px; }
 :where(.room-scope-checkers) .checkers-mobile-chat-launch { display: none; position: relative; }
 :where(.room-scope-checkers) .checkers-mobile-chat-launch b { position: absolute; top: 0; right: 0; background: #a84b3b; color: white; border-radius: 11px; padding: 1px 4px; font-size: 10px; }
 :where(.room-scope-checkers) .checkers-exit-fullscreen { font-size: 12px; padding-inline: 6px; white-space: nowrap; }
@@ -179,6 +182,7 @@
 }
 @media (max-width: 370px) {
   :where(.room-scope-checkers) .checkers-player-avatar .avatar { width: 20px; height: 20px; }
+  :where(.room-scope-checkers) .checkers-bot-level { display: none; }
   :where(.room-scope-checkers) .checkers-player-name svg { display: none; }
   :where(.room-scope-checkers) .checkers-view-select > svg:first-child { display: none; }
 }

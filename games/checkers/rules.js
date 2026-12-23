@@ -83,7 +83,8 @@ const directionMatch = (delta, multiplier = 1) => directions.some(direction =>
 
 export function createState() {
   return { id: globalThis.crypto.randomUUID(), version: 0, board: Array(size).fill(null), turn: null,
-    players: [], moves: 0, selected: null, last: null, lastPath: [], jumpCount: 0, jumping: false, notice: null };
+    players: [], moves: 0, selected: null, last: null, lastPath: [], jumpCount: 0, jumping: false,
+    turnOrigin: null, recentTurns: {}, notice: null };
 }
 
 export function setup(state, players) {
@@ -91,7 +92,8 @@ export function setup(state, players) {
   if (!chosen || chosen.length < minPlayers) throw new Error('跳棋需要至少两名玩家');
   const board = Array(size).fill(null);
   chosen.forEach(seat => campIndices[seats.findIndex(item => item.id === seat)].forEach(index => { board[index] = seat; }));
-  return { ...state, board, players: chosen, turn: chosen[0], selected: null, last: null, lastPath: [], jumpCount: 0, jumping: false };
+  return { ...state, board, players: chosen, turn: chosen[0], selected: null, last: null, lastPath: [], jumpCount: 0, jumping: false,
+    turnOrigin: null, recentTurns: {} };
 }
 
 export function view(state) { return state; }
@@ -123,9 +125,25 @@ export function jumpTargets(board, from) {
   return playable.filter(to => isJump(board, from, to));
 }
 
+export function hasLegalMove(board, seat) {
+  return board.some((piece, index) => piece === seat && legalTargets(board, index).length > 0);
+}
+
 export function inGoal(index, seat) {
   return campIndices[oppositeCamp(seat)].includes(index);
 }
+
+const nextSeat = (state, seat) => state.players[(state.players.indexOf(seat) + 1) % state.players.length];
+
+// Bounded per-camp history lets automated players avoid repeating reversals
+// across turns without restricting any of the human player's legal moves.
+function recordTurn(state, seat, from, to) {
+  const recent = state.recentTurns ?? {};
+  return { ...recent, [seat]: [...(recent[seat] ?? []), { from, to }].slice(-6) };
+}
+
+// Let each hop's existing 230ms animation finish before the bot's next hop.
+export function botDelay(state) { return state.jumping ? 360 : 650; }
 
 export function play(state, seat, action = {}) {
   if (!state.players.includes(seat)) throw new Error('你没有入座');
@@ -136,12 +154,20 @@ export function play(state, seat, action = {}) {
     return {
       state: {
         ...state,
-        turn: state.players[(state.players.indexOf(seat) + 1) % state.players.length],
+        turn: nextSeat(state, seat),
         jumping: false,
+        turnOrigin: null,
+        recentTurns: recordTurn(state, seat, state.turnOrigin ?? state.lastPath?.[0] ?? state.last, state.last),
         version: state.version + 1,
       },
       result: null,
     };
+  }
+  if (action.type === 'pass') {
+    // A completely blocked seat must not freeze a multiplayer match. Passing
+    // is never allowed while a legal move exists or during an active chain.
+    if (state.jumping || hasLegalMove(state.board, seat)) throw new Error('当前还有可走的棋子，不能跳过回合');
+    return { state: { ...state, turn: nextSeat(state, seat), turnOrigin: null, version: state.version + 1 }, result: null };
   }
   if (action.type !== 'move' || !Number.isInteger(action.from) || !Number.isInteger(action.to)) throw new Error('请选择合法的移动');
   if (state.jumping && action.from !== state.last) throw new Error('连续跳跃必须使用同一枚棋子');
@@ -155,15 +181,19 @@ export function play(state, seat, action = {}) {
   const delta = end.map((value, index) => value - start[index]);
   const jumping = directionMatch(delta, 2);
   const continueJump = jumping && action.continueJump !== false;
-  const next = continueJump ? seat : state.players[(state.players.indexOf(seat) + 1) % state.players.length];
+  const next = continueJump ? seat : nextSeat(state, seat);
   // Keep a bounded, authoritative visual trail, including the origin of the last hop.
   // It is presentation data only: revisiting a hole remains legal under the existing rules.
   const lastPath = state.jumping
     ? [...(state.lastPath?.length ? state.lastPath : [action.from]), action.to].slice(-25)
     : [action.from, action.to];
   const jumpCount = jumping ? (state.jumping ? state.jumpCount ?? 0 : 0) + 1 : 0;
+  const turnOrigin = state.jumping ? state.turnOrigin ?? state.lastPath?.[0] ?? action.from : action.from;
+  const stillJumping = !won && continueJump;
   return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to,
-    lastPath, jumpCount, jumping: !won && continueJump, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
+    lastPath, jumpCount, jumping: stillJumping, turnOrigin: stillJumping ? turnOrigin : null,
+    recentTurns: stillJumping ? state.recentTurns ?? {} : recordTurn(state, seat, turnOrigin, action.to),
+    version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
 }
 
 export function forfeit(state, seat) { return { winner: state.players.find(player => player !== seat), reason: 'forfeit' }; }
