@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Crown, Flag, Link2, MessageCircle, Mic, Minimize2, Play, RotateCcw, UserRoundPlus, WifiOff } from 'lucide-react';
-import { minPlayers, seats } from './rules.js';
+import { Bot, Check, ChevronDown, Crown, Flag, Link2, MessageCircle, Mic, Minimize2, Play, RotateCcw, UserRoundPlus, WifiOff } from 'lucide-react';
+import { campNames, hasLegalMove, minPlayers, seats } from './rules.js';
 import { goalCount, previewBoard, seatsForView, targetsFor, viewRotation } from './boardGeometry.js';
 import { CheckersBoard, pieceColors } from './Board.jsx';
 import { Avatar } from './RoomUI.jsx';
@@ -22,12 +22,14 @@ function PlayerCard({ slot, seat, member, room, board, turn, active, connected, 
   return <div className={`checkers-player-slot checkers-player slot-${slot}${current ? ' is-turn' : ''}${self ? ' is-self' : ''}${member.online ? '' : ' is-offline'}`}
     style={style} data-seat={seat.id} aria-current={current || undefined}>
     <div className="checkers-player-avatar">
-      <Avatar name={member.name} />
+      {member.bot ? <span className="avatar checkers-bot-avatar" aria-label={`机器人 · ${member.botDifficultyName}`}><Bot size={16} /></span>
+        : <Avatar name={member.name} />}
       <i className="checkers-player-camp" aria-hidden="true" />
     </div>
     <div className="checkers-player-copy">
-      <div className="checkers-player-name" title={member.name}>
+      <div className="checkers-player-name" title={member.bot ? `${member.name} · ${member.botDifficultyName}` : member.name}>
         <strong>{member.name}</strong>{self && <span className="checkers-you">你</span>}
+        {member.bot && <span className="checkers-bot-level">{member.botDifficultyName}</span>}
         {room.hostId === member.id && <Crown size={12} aria-label="房主" />}
       </div>
       <div className="checkers-player-meta">
@@ -40,7 +42,7 @@ function PlayerCard({ slot, seat, member, room, board, turn, active, connected, 
   </div>;
 }
 
-export function CheckersView({ room, connected, send, confirm, invite, inviting, openChat, unread = 0, fullscreen }) {
+export function CheckersView({ room, connected, send, confirm, invite, inviting, onAddBot, openChat, unread = 0, fullscreen }) {
   const state = room.match?.state;
   const own = room.seats.find(seat => seat.playerId === room.selfId);
   const ownId = own?.id;
@@ -57,6 +59,9 @@ export function CheckersView({ room, connected, send, confirm, invite, inviting,
   const myTurn = active && state?.turn === ownId;
   const canAct = myTurn && connected && !paused && !pending;
   const board = useMemo(() => state?.board ?? previewBoard(seated.map(seat => seat.id)), [state?.board, room.seats]);
+  const noMove = useMemo(() => Boolean(myTurn && state && !state.jumping && !hasLegalMove(board, ownId)), [myTurn, state, board, ownId]);
+  const opposite = ownId ? campNames[(campNames.indexOf(ownId) + 3) % campNames.length] : null;
+  const suggestedBotSeat = room.seats.find(seat => seat.id === opposite && !seat.playerId) ?? room.seats.find(seat => !seat.playerId);
   const rotation = viewRotation(viewSeat === 'auto' ? ownId : viewSeat);
   const screenSeats = seatsForView(rotation).map(({ slot, seat }) => ({ slot, seat: room.seats.find(item => item.id === seat) }));
   const selected = myTurn && state
@@ -65,7 +70,8 @@ export function CheckersView({ room, connected, send, confirm, invite, inviting,
   const { steps, jumps } = canAct ? targetsFor(state, selected) : noTargets;
   const canEndJump = Boolean(myTurn && state?.jumping);
   const turnMember = room.members.find(member => member.id === room.seats.find(seat => seat.id === state?.turn)?.playerId);
-  const activeTitle = !connected ? '正在重连' : paused ? '等待玩家重连' : myTurn ? state.jumping ? '继续连跳' : '轮到你了' : `等待 ${turnMember?.name ?? label(state?.turn)}`;
+  const activeTitle = !connected ? '正在重连' : paused ? '等待玩家重连' : myTurn ? state.jumping ? '继续连跳' : '轮到你了'
+    : turnMember?.bot ? `${label(state.turn)} · ${turnMember.name}${state.jumping ? '连跳中' : '行棋中'}` : `等待 ${turnMember?.name ?? label(state?.turn)}`;
   const status = result ? (result.winner === ownId ? '你赢了' : result.winnerName ? `${result.winnerName} 获胜` : '对局结束')
     : active ? activeTitle : '等待开局';
   const detail = result ? result.forfeit ? `${result.forfeit.playerName} · ${result.forfeit.cause === 'left' ? '退出房间' : result.forfeit.cause === 'timedOut' ? '断线' : '认输'}`
@@ -73,9 +79,9 @@ export function CheckersView({ room, connected, send, confirm, invite, inviting,
     : active ? paused || !connected ? '座位已保留，恢复连接后继续' : `${state.moves} 步 · ${state.players.length} 人对局${state.jumping ? ` · 已连跳 ${state.jumpCount ?? 1} 次` : ''}`
     : `${seated.length}/6 人就座 · 至少 2 人开局`;
   const hint = active ? !connected || paused ? '连接恢复前不可行棋' : myTurn
-    ? state.jumping ? '选择下一跳，或结束本回合' : selected != null ? '选择棋盘上的可落点' : '选择一枚己方棋子'
+    ? state.jumping ? '选择下一跳，或结束本回合' : noMove ? '没有合法落点，可跳过本回合' : selected != null ? '选择棋盘上的可落点' : '选择一枚己方棋子'
     : '其他玩家行棋中'
-    : result ? '房主可以开启下一局' : '选择阵营，邀请好友一起下棋';
+    : result ? '房主可以开启下一局' : host && suggestedBotSeat ? '添加机器人或邀请好友' : '选择阵营，邀请好友一起下棋';
 
   async function move(payload) {
     if (!canAct || requestInFlight.current) return;
@@ -142,6 +148,12 @@ export function CheckersView({ room, connected, send, confirm, invite, inviting,
         {canEndJump && <button className="button button-primary checkers-end-jump" disabled={!canAct} onClick={() => move({ type: 'end-jump' })}>
           <Check size={17} />结束连跳
         </button>}
+        {noMove && <button className="button button-primary checkers-end-jump" disabled={!canAct} onClick={() => move({ type: 'pass' })}>
+          <Check size={17} />跳过回合
+        </button>}
+        {!active && host && onAddBot && suggestedBotSeat && <button type="button" className="button button-outline checkers-add-bot"
+          disabled={!connected} title={`添加${suggestedBotSeat.label}机器人`} aria-label={`添加${suggestedBotSeat.label}机器人`}
+          onClick={() => onAddBot(suggestedBotSeat.id)}><Bot size={16} />机器人</button>}
         {!active && !result && <button className="icon-button" disabled={!connected || inviting} aria-label="邀请好友"
           title="邀请好友" onClick={invite}><Link2 size={19} /></button>}
         {openChat && !fullscreen?.isFullscreen && <button className="icon-button checkers-mobile-chat-launch" aria-label="打开聊天"

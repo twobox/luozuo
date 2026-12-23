@@ -41,7 +41,7 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
               <SeatMarker seat={seat} />
               <div className="seat-name">
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
-                <span>{seat.label} · {seat.detail}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{!active && member && seat.ready ? ' · 已准备' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 已离线' : ''}</span>
+                <span>{seat.label}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{!active && member && seat.ready ? ' · 已准备' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 已离线' : ''}</span>
               </div>
               {!member && !active && <div className="seat-actions">
                 <button className="button button-small" disabled={!connected}
@@ -388,7 +388,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
         <div className="room-main">
           <PlayStage fullscreen={fullscreen} inlineFullscreen>
             <GameView key={room.game} {...{ room, connected, send, confirm, invite, inviting, voice, fullscreen, unread }}
-              openChat={() => setMobileChatOpen(true)} />
+              onAddBot={seatId => setBotDialog({ seatId })} openChat={() => setMobileChatOpen(true)} />
           </PlayStage>
         </div>
         <aside className="room-side">
@@ -423,7 +423,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
       {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
       {botDialog && (
         <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
-          <p className="dialog-description">{BOT_NAME}会自动入座并按选择的难度行动。</p>
+          <p className="dialog-description">{BOT_NAME}会自动入座{room.seats.find(seat => seat.id === botDialog.seatId)?.label ?? ''}并按选择的难度行动。</p>
           <div className="bot-picker">
             {botDifficultyOptions(room.game).map(option =>
               <button key={option.id} type="button" aria-label={`添加${option.label}难度机器人`} onClick={async () => {

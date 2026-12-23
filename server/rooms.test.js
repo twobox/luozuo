@@ -9,6 +9,8 @@ import { io as connect } from 'socket.io-client';
 import { hashPassword, writeAuthFile } from './auth-store.js';
 import { createApp } from './index.js';
 import { VOICE_ROOM_ID } from '../shared/games.js';
+import { chooseCheckersBotAction } from '../bots/checkers-local.js';
+import { legalTargets as checkersTargets } from '../games/checkers/rules.js';
 
 async function startRuntime(roomTimings) {
   const directory = await mkdtemp(join(tmpdir(), 'luozuo-rooms-test-'));
@@ -178,6 +180,136 @@ test('机器人统一名称为小落，添加和移除消息通过座位与难�
   } finally {
     await env.cleanup();
   }
+});
+
+test('跳棋单人加机器人，服务器逐跳广播连跳、自动交还回合，观战者同步', { timeout: 15_000 }, async () => {
+  const env = await startRuntime({ sweepInterval: 20, botDelay: 25 });
+  const ack = (socket, event, payload = {}) => socket.timeout(2000).emitWithAck(event, payload);
+  const waitFor = async predicate => {
+    for (let i = 0; i < 250; i++) { if (predicate()) return; await delay(10); }
+    assert.fail('未收到预期的跳棋机器人状态');
+  };
+  try {
+    const host = await env.connectClient(await env.loginCookie());
+    const observer = await env.connectClient(await env.loginCookie());
+    let latest, observed;
+    const updates = [];
+    host.on('room:update', room => { latest = room; if (room.match) updates.push(room.match.state); });
+    observer.on('room:update', room => { observed = room; });
+    const created = await ack(host, 'room:create', { name: '跳棋房主', game: 'checkers' });
+    assert.equal(created.ok, true);
+    const code = created.room.code;
+    assert.equal((await ack(observer, 'room:join', { code, name: '观战者', observe: true })).ok, true);
+    assert.equal((await ack(host, 'room:bot', { seatId: 'blue', difficulty: 'hard' })).ok, true);
+    await waitFor(() => latest?.members.some(m => m.bot));
+    const bot = latest.members.find(member => member.bot);
+    assert.equal(bot.name, '小落');
+    assert.equal(bot.botDifficultyName, '挑战');
+    assert.equal(latest.seats.find(seat => seat.id === 'blue').playerId, bot.id);
+    assert.equal((await ack(host, 'match:start')).ok, true);
+    await waitFor(() => latest?.match?.state.turn === 'red');
+    assert.equal(latest.match.paused, false);
+    assert.equal(latest.match.state.board.filter(Boolean).length, 20);
+    assert.ok((await ack(observer, 'match:play', { type: 'move' })).error);
+    assert.ok((await ack(host, 'room:bot', { action: 'remove', botId: bot.id })).error);
+
+    // Exercise a few real human turns until a server bot performs a multi-hop
+    // chain. Each emitted action still passes through the normal room API.
+    const multiHop = s => s.jumpCount >= 2 && s.lastPath.length >= 3 && s.board[s.lastPath.at(-1)] === 'blue';
+    for (let turn = 0; turn < 20 && !updates.some(multiHop); turn++) {
+      let actionCount = 0;
+      do {
+        const state = latest.match.state;
+        const action = chooseCheckersBotAction({ seat: 'red', difficulty: 'standard', view: state, random: () => 0 });
+        assert.equal((await ack(host, 'match:play', action)).ok, true);
+        await waitFor(() => latest.match.state.version > state.version);
+        assert.ok(++actionCount <= 9);
+      } while (latest.match.state.turn === 'red' && !latest.match.result);
+      await waitFor(() => latest.match.state.turn === 'red' || latest.match.result);
+    }
+    const following = updates.find(multiHop);
+    assert.ok(following, '机器人应该至少一次完成实际的连续两跳');
+    const botChain = updates.find(s => s.id === following.id && s.version === following.version - 1);
+    assert.equal(botChain?.turn, 'blue');
+    assert.equal(botChain?.jumping, true);
+    assert.equal(new Set(following.lastPath).size, following.lastPath.length);
+    await waitFor(() => observed?.match?.state.version === latest.match.state.version);
+    assert.deepEqual(observed.match.state.board, latest.match.state.board);
+    assert.deepEqual(observed.match.state.lastPath, latest.match.state.lastPath);
+    assert.equal(latest.match.state.turn, 'red');
+    const finished = await ack(host, 'match:forfeit');
+    assert.equal(finished.ok, true);
+    await waitFor(() => latest.match.result);
+    const version = latest.match.state.version;
+    await delay(100);
+    assert.equal(latest.match.state.version, version);
+    assert.equal((await ack(host, 'room:bot', { action: 'remove', botId: bot.id })).ok, true);
+    await waitFor(() => !latest.members.some(member => member.bot));
+    assert.equal((await ack(host, 'room:bot', { seatId: 'blue', difficulty: 'easy' })).ok, true);
+    assert.equal((await ack(host, 'match:start')).ok, true);
+    await waitFor(() => latest.match.state.id !== botChain.id);
+    assert.equal(latest.match.state.moves, 0);
+    assert.deepEqual(latest.match.state.recentTurns, {});
+  } finally { await env.cleanup(); }
+});
+
+test('跳棋六人混合对局：仅房主管理机器人，断线暂停，恢复后四个机器人各自行动', { timeout: 15_000 }, async () => {
+  const env = await startRuntime({ reconnectWindow: 5000, sweepInterval: 30, botDelay: 150 });
+  const ack = (socket, event, payload = {}) => socket.timeout(2000).emitWithAck(event, payload);
+  const waitFor = async predicate => {
+    for (let i = 0; i < 400; i++) { if (predicate()) return; await delay(10); }
+    assert.fail('未收到预期的六人跳棋状态');
+  };
+  try {
+    const host = await env.connectClient(await env.loginCookie());
+    const guestCookie = await env.loginCookie();
+    let guest = await env.connectClient(guestCookie);
+    let latest, guestView;
+    const states = [];
+    host.on('room:update', room => { latest = room; if (room.match) states.push(room.match.state); });
+    guest.on('room:update', room => { guestView = room; });
+    const created = await ack(host, 'room:create', { name: '房主', game: 'checkers' });
+    assert.equal(created.ok, true);
+    const code = created.room.code;
+    const joined = await ack(guest, 'room:join', { code, name: '好友' });
+    assert.equal(joined.ok, true);
+    assert.equal((await ack(guest, 'room:seat', { seatId: 'blue' })).ok, true);
+    assert.ok((await ack(guest, 'room:bot', { seatId: 'green', difficulty: 'easy' })).error);
+    for (const [seatId, difficulty] of [['yellow', 'easy'], ['green', 'standard'], ['purple', 'hard'], ['orange', 'standard']]) {
+      assert.equal((await ack(host, 'room:bot', { seatId, difficulty })).ok, true);
+    }
+    await waitFor(() => latest?.members.filter(m => m.bot).length === 4);
+    assert.equal((await ack(host, 'match:start')).ok, true);
+    await waitFor(() => latest?.match?.state.turn === 'red');
+    const state = latest.match.state;
+    assert.equal(state.players.length, 6);
+    assert.equal(state.board.filter(Boolean).length, 60);
+    assert.equal((await ack(host, 'match:play', { type: 'move', id: state.id, version: state.version, from: 4, to: 15, continueJump: false })).ok, true);
+    guest.disconnect();
+    await waitFor(() => latest?.match?.paused === true);
+    const version = latest.match.state.version;
+    await delay(300);
+    assert.equal(latest.match.state.version, version);
+    guest = await env.connectClient(guestCookie);
+    guest.on('room:update', room => { guestView = room; });
+    const restored = await ack(guest, 'room:join', { code, token: joined.token });
+    assert.equal(restored.ok, true);
+    assert.equal(restored.room.match.paused, false);
+    await waitFor(() => latest.match.state.turn === 'blue');
+    const blue = latest.match.state;
+    for (const seat of ['yellow', 'green']) assert.ok(blue.recentTurns[seat]?.length > 0);
+    const from = blue.board.findIndex((piece, index) => piece === 'blue' && checkersTargets(blue.board, index).length > 0);
+    assert.ok(from >= 0);
+    const to = checkersTargets(blue.board, from)[0];
+    assert.equal((await ack(guest, 'match:play', { type: 'move', id: blue.id, version: blue.version, from, to, continueJump: false })).ok, true);
+    await waitFor(() => latest.match.state.turn === 'red');
+    const final = latest.match.state;
+    for (const seat of ['yellow', 'green', 'purple', 'orange']) assert.ok(final.recentTurns[seat]?.length > 0);
+    assert.ok(states.some(s => s.turn === 'purple'));
+    await waitFor(() => guestView?.match?.state.version === final.version);
+    assert.deepEqual(guestView.match.state.board, final.board);
+    assert.equal(final.board.filter(Boolean).length, 60);
+  } finally { await env.cleanup(); }
 });
 
 test('跑得快支持托管开关并由服务端按回合自动动作', async () => {
