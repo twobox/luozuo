@@ -83,7 +83,7 @@ const directionMatch = (delta, multiplier = 1) => directions.some(direction =>
 
 export function createState() {
   return { id: globalThis.crypto.randomUUID(), version: 0, board: Array(size).fill(null), turn: null,
-    players: [], moves: 0, selected: null, last: null, jumping: false, notice: null };
+    players: [], moves: 0, selected: null, last: null, lastPath: [], jumpCount: 0, jumping: false, notice: null };
 }
 
 export function setup(state, players) {
@@ -91,7 +91,7 @@ export function setup(state, players) {
   if (!chosen || chosen.length < minPlayers) throw new Error('跳棋需要至少两名玩家');
   const board = Array(size).fill(null);
   chosen.forEach(seat => campIndices[seats.findIndex(item => item.id === seat)].forEach(index => { board[index] = seat; }));
-  return { ...state, board, players: chosen, turn: chosen[0], selected: null, last: null, jumping: false };
+  return { ...state, board, players: chosen, turn: chosen[0], selected: null, last: null, lastPath: [], jumpCount: 0, jumping: false };
 }
 
 export function view(state) { return state; }
@@ -123,7 +123,7 @@ export function jumpTargets(board, from) {
   return playable.filter(to => isJump(board, from, to));
 }
 
-function inGoal(index, seat) {
+export function inGoal(index, seat) {
   return campIndices[oppositeCamp(seat)].includes(index);
 }
 
@@ -146,6 +146,7 @@ export function play(state, seat, action = {}) {
   if (action.type !== 'move' || !Number.isInteger(action.from) || !Number.isInteger(action.to)) throw new Error('请选择合法的移动');
   if (state.jumping && action.from !== state.last) throw new Error('连续跳跃必须使用同一枚棋子');
   if (state.board[action.from] !== seat || !canReach(state.board, action.from, action.to)) throw new Error('不能这样移动棋子');
+  if (state.jumping && !isJump(state.board, action.from, action.to)) throw new Error('连续跳跃期间只能继续跳跃');
   const board = state.board.slice(); board[action.from] = null; board[action.to] = seat;
   const won = state.players.every(player => state.board.every((value, index) => value !== player || inGoal(index, player))) ||
     inGoal(action.to, seat) && board.filter((value, index) => value === seat && inGoal(index, seat)).length === campIndices[seats.findIndex(item => item.id === seat)].length;
@@ -155,7 +156,14 @@ export function play(state, seat, action = {}) {
   const jumping = directionMatch(delta, 2);
   const continueJump = jumping && action.continueJump !== false;
   const next = continueJump ? seat : state.players[(state.players.indexOf(seat) + 1) % state.players.length];
-  return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to, jumping: !won && continueJump, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
+  // Keep a bounded, authoritative visual trail, including the origin of the last hop.
+  // It is presentation data only: revisiting a hole remains legal under the existing rules.
+  const lastPath = state.jumping
+    ? [...(state.lastPath?.length ? state.lastPath : [action.from]), action.to].slice(-25)
+    : [action.from, action.to];
+  const jumpCount = jumping ? (state.jumping ? state.jumpCount ?? 0 : 0) + 1 : 0;
+  return { state: { ...state, board, turn: won ? null : next, moves: state.moves + 1, last: action.to,
+    lastPath, jumpCount, jumping: !won && continueJump, version: state.version + 1 }, result: won ? { winner: seat, reason: 'win' } : null };
 }
 
 export function forfeit(state, seat) { return { winner: state.players.find(player => player !== seat), reason: 'forfeit' }; }

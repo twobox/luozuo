@@ -50,3 +50,29 @@ test('jump keeps the same piece until the player ends the chain', () => {
   assert.equal(ended.turn, 'blue');
   assert.equal(ended.jumping, false);
 });
+
+test('a chained jump rejects a normal step server-side and retains its trail when ended', () => {
+  const s = state();
+  const jumped = play(s, 'red', { type: 'move', from: 4, to: 15, id: s.id, version: s.version }).state;
+  assert.deepEqual(jumped.lastPath, [4, 15]);
+  assert.equal(jumped.jumpCount, 1);
+  assert.ok(legalTargets(jumped.board, 15).includes(14));
+  assert.ok(!jumpTargets(jumped.board, 15).includes(14));
+  assert.throws(() => play(jumped, 'red', { type: 'move', from: 15, to: 14, id: s.id, version: jumped.version }), /只能继续跳跃/);
+  const second = play(jumped, 'red', { type: 'move', from: 15, to: 4, id: s.id, version: jumped.version }).state;
+  assert.deepEqual(second.lastPath, [4, 15, 4]);
+  assert.equal(second.jumpCount, 2);
+  const ended = play(second, 'red', { type: 'end-jump', id: s.id, version: second.version }).state;
+  assert.deepEqual(ended.lastPath, second.lastPath);
+  assert.equal(ended.turn, 'blue');
+});
+
+test('path history is bounded even on a very long chain', () => {
+  let next = state();
+  for (let i = 0; i < 60; i++) {
+    next = play(next, 'red', { type: 'move', from: i % 2 ? 15 : 4, to: i % 2 ? 4 : 15, id: next.id, version: next.version }).state;
+  }
+  assert.equal(next.jumpCount, 60);
+  assert.equal(next.lastPath.length, 25);
+  assert.equal(next.lastPath.at(-1), next.last);
+});

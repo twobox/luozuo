@@ -1,100 +1,152 @@
-import { useState } from 'react';
-import { Check, Flag, Play, Users } from 'lucide-react';
-import { campFor, campNames, connections, jumpTargets, legalTargets, minPlayers, positions, seats } from './rules.js';
+import { useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Crown, Flag, Link2, MessageCircle, Mic, Minimize2, Play, RotateCcw, UserRoundPlus, WifiOff } from 'lucide-react';
+import { minPlayers, seats } from './rules.js';
+import { goalCount, previewBoard, seatsForView, targetsFor, viewRotation } from './boardGeometry.js';
+import { CheckersBoard, pieceColors } from './Board.jsx';
+import { Avatar } from './RoomUI.jsx';
 import './checkers.css';
 
-const campPolygons = [
-  ['red', '50,0 33,24 67,24'], ['orange', '67,24 101,24 84,50'],
-  ['yellow', '84,50 101,76 67,76'], ['blue', '67,76 33,76 50,101'],
-  ['green', '33,76 -1,76 16,50'], ['purple', '16,50 -1,24 33,24'],
-];
-const boardInset = 8;
-const boardSpan = 84;
-const boardPosition = value => boardInset + value * boardSpan / 100;
+const label = seat => seats.find(item => item.id === seat)?.label ?? '';
+const noTargets = { steps: [], jumps: [] };
 
-export function CheckersView({ room, connected, send, confirm, invite }) {
+function PlayerCard({ slot, seat, member, room, board, turn, active, connected, send }) {
+  const self = member?.id === room.selfId;
+  const current = turn === seat.id && active;
+  const count = member ? goalCount(board, seat.id) : 0;
+  const style = { '--checkers-camp': pieceColors[seat.id][1], '--checkers-camp-dark': pieceColors[seat.id][2] };
+  if (!member) return active ? <div className={`checkers-player-slot slot-${slot}`} /> :
+    <button className={`checkers-player-slot checkers-empty-seat slot-${slot}`} style={style}
+      disabled={!connected} onClick={() => send('room:seat', { seatId: seat.id })} aria-label={`入座${seat.label}`}>
+      <UserRoundPlus size={15} /><span>{seat.label} · 入座</span>
+    </button>;
+  return <div className={`checkers-player-slot checkers-player slot-${slot}${current ? ' is-turn' : ''}${self ? ' is-self' : ''}${member.online ? '' : ' is-offline'}`}
+    style={style} data-seat={seat.id} aria-current={current || undefined}>
+    <div className="checkers-player-avatar">
+      <Avatar name={member.name} />
+      <i className="checkers-player-camp" aria-hidden="true" />
+    </div>
+    <div className="checkers-player-copy">
+      <div className="checkers-player-name" title={member.name}>
+        <strong>{member.name}</strong>{self && <span className="checkers-you">你</span>}
+        {room.hostId === member.id && <Crown size={12} aria-label="房主" />}
+      </div>
+      <div className="checkers-player-meta">
+        <span>{seat.label}</span>
+        {active || room.match?.result ? <span className="checkers-progress" title={`已到达目标营地 ${count}/10`}>{count}/10</span> : null}
+        {!member.online ? <WifiOff size={12} aria-label="已离线" /> : member.voice ? <Mic size={12} aria-label="语音中" /> : null}
+      </div>
+    </div>
+    {current && <span className="checkers-turn-dot" aria-label="正在行棋" />}
+  </div>;
+}
+
+export function CheckersView({ room, connected, send, confirm, invite, inviting, openChat, unread = 0, fullscreen }) {
   const state = room.match?.state;
   const own = room.seats.find(seat => seat.playerId === room.selfId);
+  const ownId = own?.id;
   const host = room.hostId === room.selfId;
   const active = Boolean(room.match && !room.match.result);
-  const [pending, setPending] = useState(false);
+  const paused = Boolean(room.match?.paused);
   const result = room.match?.result;
   const seated = room.seats.filter(seat => seat.playerId);
   const ready = seated.length >= minPlayers && seated.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
-  const [from, setFrom] = useState(null);
-  const ownId = own?.id;
+  const [selection, setSelection] = useState(null);
+  const [viewSeat, setViewSeat] = useState('auto');
+  const [pending, setPending] = useState(false);
+  const requestInFlight = useRef(false);
   const myTurn = active && state?.turn === ownId;
-  const selected = state?.jumping ? state.last : from;
-  const destinations = selected != null && myTurn ? legalTargets(state.board, selected) : [];
-  const canEndJump = Boolean(state?.jumping && myTurn && selected != null);
+  const canAct = myTurn && connected && !paused && !pending;
+  const board = useMemo(() => state?.board ?? previewBoard(seated.map(seat => seat.id)), [state?.board, room.seats]);
+  const rotation = viewRotation(viewSeat === 'auto' ? ownId : viewSeat);
+  const screenSeats = seatsForView(rotation).map(({ slot, seat }) => ({ slot, seat: room.seats.find(item => item.id === seat) }));
+  const selected = myTurn && state
+    ? state.jumping ? state.last : selection?.id === state.id && selection.version === state.version && state.board[selection.from] === ownId ? selection.from : null
+    : null;
+  const { steps, jumps } = canAct ? targetsFor(state, selected) : noTargets;
+  const canEndJump = Boolean(myTurn && state?.jumping);
+  const turnMember = room.members.find(member => member.id === room.seats.find(seat => seat.id === state?.turn)?.playerId);
+  const activeTitle = !connected ? '正在重连' : paused ? '等待玩家重连' : myTurn ? state.jumping ? '继续连跳' : '轮到你了' : `等待 ${turnMember?.name ?? label(state?.turn)}`;
+  const status = result ? (result.winner === ownId ? '你赢了' : result.winnerName ? `${result.winnerName} 获胜` : '对局结束')
+    : active ? activeTitle : '等待开局';
+  const detail = result ? result.forfeit ? `${result.forfeit.playerName} · ${result.forfeit.cause === 'left' ? '退出房间' : result.forfeit.cause === 'timedOut' ? '断线' : '认输'}`
+    : result.reason === 'win' ? '对局结束' : '本局已结束'
+    : active ? paused || !connected ? '座位已保留，恢复连接后继续' : `${state.moves} 步 · ${state.players.length} 人对局${state.jumping ? ` · 已连跳 ${state.jumpCount ?? 1} 次` : ''}`
+    : `${seated.length}/6 人就座 · 至少 2 人开局`;
+  const hint = active ? !connected || paused ? '连接恢复前不可行棋' : myTurn
+    ? state.jumping ? '选择下一跳，或结束本回合' : selected != null ? '选择棋盘上的可落点' : '选择一枚己方棋子'
+    : '其他玩家行棋中'
+    : result ? '房主可以开启下一局' : '选择阵营，邀请好友一起下棋';
 
-  const play = async (payload, keepJumping) => {
+  async function move(payload) {
+    if (!canAct || requestInFlight.current) return;
+    requestInFlight.current = true;
     setPending(true);
     try {
-      const ok = await send('match:play', { ...payload, type: 'move', id: state.id, version: state.version });
-      if (ok) setFrom(keepJumping ? payload.to : null);
-    }
-    finally { setPending(false); }
-  };
-
-  async function endJump() {
-    setPending(true);
-    try {
-      if (await send('match:play', { type: 'end-jump', id: state.id, version: state.version })) setFrom(null);
+      if (await send('match:play', { ...payload, id: state.id, version: state.version })) setSelection(null);
     } finally {
+      requestInFlight.current = false;
       setPending(false);
     }
   }
 
-  return <section className="checkers-panel" aria-label="跳棋对局">
+  function handleCell(index) {
+    if (!canAct || requestInFlight.current) return;
+    if (steps.includes(index) || jumps.includes(index)) {
+      void move({ type: 'move', from: selected, to: index, continueJump: jumps.includes(index) });
+    } else if (!state.jumping && board[index] === ownId) {
+      setSelection(selected === index ? null : { id: state.id, version: state.version, from: index });
+    }
+  }
+
+  return <section className="checkers-panel play-panel" aria-label="跳棋对局">
     <header className="checkers-status">
-      <div>
-        <strong>{result ? (result.winner === ownId ? '你赢了' : '对局结束') : active ? (state.jumping && myTurn ? '继续跳跃' : myTurn ? '轮到你了' : `等待${seats.find(seat => seat.id === state.turn)?.label ?? ''}`) : '等待开局'}</strong>
-        <span>{active ? state.jumping && myTurn ? '同一枚棋子继续跳，或结束本回合' : `${state.moves} 步 · ${state.players.length} 人对战` : '六方星形棋盘，沿线移动或连续跳跃'}</span>
+      <div className={`checkers-status-copy${myTurn && !paused && connected ? ' is-my-turn' : ''}`} aria-live="polite">
+        <span className="checkers-status-dot" />
+        <div><strong>{status}</strong><span>{detail}</span></div>
       </div>
-      {!active && host && <button className="button button-primary" disabled={!connected || !ready || pending} onClick={() => send('match:start')}>
-        {result ? <><Play size={16} />再来一局</> : <><Play size={16} />开始游戏</>}
-      </button>}
-      {canEndJump && <button className="button button-outline" disabled={pending} onClick={endJump}><Check size={16} />结束连跳</button>}
-      {active && own && <button className="button button-outline" disabled={pending} onClick={() => confirm({ title: '确定认输？', text: '这局将结束。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16} />认输</button>}
+      <div className="checkers-actions">
+        {!active && host && <button className="button button-primary checkers-start" disabled={!connected || !ready || pending}
+          onClick={() => send('match:start')}><Play size={16} />{result ? '再来一局' : '开始游戏'}</button>}
+        <label className="checkers-view-select" title="棋盘视角">
+          <RotateCcw size={15} aria-hidden="true" />
+          <select aria-label="棋盘视角" value={viewSeat} onChange={event => setViewSeat(event.target.value)}>
+            <option value="auto">{ownId ? '我的视角' : '默认视角'}</option>
+            <option value="fixed">固定视角</option>
+            {seats.map(seat => <option key={seat.id} value={seat.id}>{seat.label}视角</option>)}
+          </select>
+          <ChevronDown size={13} aria-hidden="true" />
+        </label>
+        {active && own && <button className="icon-button checkers-forfeit" disabled={!connected || pending}
+          title="认输" aria-label="认输" onClick={() => confirm({ title: '确定认输？', text: '这局将结束。', label: '认输', action: () => send('match:forfeit') })}><Flag size={18} /></button>}
+        {fullscreen?.isFullscreen && <button className="icon-button checkers-exit-fullscreen" aria-label="退出全屏" onClick={fullscreen.toggleFullscreen}>
+          <Minimize2 size={16} />退出全屏
+        </button>}
+      </div>
     </header>
-    <div className="checkers-players"><Users size={16} />{(state?.players ?? room.seats.map(seat => seat.id)).map(player => <span key={player} className={state?.turn === player ? 'current' : ''}>{seats.find(seat => seat.id === player)?.label ?? player}</span>)}</div>
-    <div className="checkers-board" aria-label="标准六角星形跳棋棋盘">
-      <svg className="checkers-lines" viewBox="0 0 100 100" aria-hidden="true">
-        <g transform={`translate(${boardInset} ${boardInset}) scale(${boardSpan / 100})`}>
-          <polygon className="checkers-star-surface" points="50,-1 67,24 101,24 84,50 101,76 67,76 50,101 33,76 -1,76 16,50 -1,24 33,24" />
-          {campPolygons.map(([camp, points]) => <polygon key={camp} className={`checkers-camp-fill camp-${camp}`} points={points} />)}
-          {connections.map(([fromIndex, toIndex]) => <line key={`${fromIndex}-${toIndex}`}
-            x1={positions[fromIndex].left} y1={positions[fromIndex].top}
-            x2={positions[toIndex].left} y2={positions[toIndex].top} />)}
-        </g>
-      </svg>
-      {positions.map((position, index) => {
-        const camp = campFor(index);
-        const piece = state?.board[index];
-        const campLabel = camp === undefined ? '棋位' : seats[camp].label;
-        const legal = destinations.includes(index);
-        const lastMove = state?.last === index;
-        return <button
-          key={index}
-          type="button"
-          className={`checkers-cell camp-${campNames[camp]} ${piece ?? ''} ${selected === index ? 'selected' : ''} ${legal ? 'legal' : ''} ${lastMove ? 'last-move' : ''}`}
-          style={{ '--left': `${boardPosition(position.left)}%`, '--top': `${boardPosition(position.top)}%` }}
-          disabled={!active || !myTurn || pending}
-          aria-pressed={selected === index}
-          aria-label={`${campLabel}${piece ? ' · ' + seats.find(seat => seat.id === piece)?.label : ' · 空位'}${legal ? ' · 可落子' : ''}${lastMove ? ' · 上一步' : ''}`}
-          onClick={() => {
-            if (!active || !myTurn || pending) return;
-            if (legal && selected != null) {
-              const jumping = jumpTargets(state.board, selected).includes(index);
-              play({ from: selected, to: index, continueJump: jumping }, jumping);
-            } else if (!state.jumping && piece === ownId) {
-              setFrom(selected === index ? null : index);
-            }
-          }}
-        >{piece && <i />}</button>;
-      })}
+    <div className="checkers-table">
+      <div className="checkers-board-wrap">
+        <CheckersBoard {...{ board, rotation, selected, steps, jumps, canAct }} jumping={Boolean(state?.jumping)}
+          own={ownId} path={state?.lastPath ?? []} moveKey={state ? state.id + ':' + state.moves : ''} onCell={handleCell} />
+      </div>
+      {screenSeats.filter(item => item.seat).map(({ slot, seat }) => <PlayerCard key={seat.id} {...{ slot, seat, room, board, active, connected, send }}
+        member={room.members.find(member => member.id === seat.playerId)} turn={state?.turn} />)}
     </div>
-    {!active && <button className="text-button" onClick={invite}>邀请朋友加入</button>}
+    <footer className="checkers-footer">
+      <div className="checkers-hint">
+        <span>{hint}</span>
+        {selected != null && canAct && !state.jumping && <div className="checkers-legend">
+          <span><i className="checkers-step-key" />移动</span><span><i className="checkers-jump-key">⌃</i>跳跃</span>
+        </div>}
+      </div>
+      <div className="checkers-footer-actions">
+        {canEndJump && <button className="button button-primary checkers-end-jump" disabled={!canAct} onClick={() => move({ type: 'end-jump' })}>
+          <Check size={17} />结束连跳
+        </button>}
+        {!active && !result && <button className="icon-button" disabled={!connected || inviting} aria-label="邀请好友"
+          title="邀请好友" onClick={invite}><Link2 size={19} /></button>}
+        {openChat && !fullscreen?.isFullscreen && <button className="icon-button checkers-mobile-chat-launch" aria-label="打开聊天"
+          onClick={openChat}><MessageCircle size={20} />{unread > 0 && <b>{Math.min(unread, 99)}</b>}</button>}
+      </div>
+    </footer>
   </section>;
 }

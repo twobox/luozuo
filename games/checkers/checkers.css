@@ -1,172 +1,254 @@
 :where(.room-scope-checkers) .checkers-panel {
+  --checkers-table-bg: #edf0e6;
+  --checkers-card-bg: #fffdf7;
+  --checkers-turn-bg: #e7f2e8;
+  --checkers-focus: #28694f;
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  padding: 0;
+  background: var(--white);
+  overflow: hidden;
 }
-
-:where(.room-scope-checkers) .checkers-status,
-:where(.room-scope-checkers) .checkers-players {
+:where(.room-scope-checkers) .checkers-status {
+  min-height: 65px;
   display: flex;
   align-items: center;
-  gap: 10px;
   justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
 }
-
-:where(.room-scope-checkers) .checkers-status strong,
-:where(.room-scope-checkers) .checkers-status span {
-  display: block;
+:where(.room-scope-checkers) .checkers-status-copy {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
 }
-
-:where(.room-scope-checkers) .checkers-status span {
-  color: var(--muted);
-  font-size: 12px;
+:where(.room-scope-checkers) .checkers-status-dot {
+  flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); opacity: .7;
 }
-
-:where(.room-scope-checkers) .checkers-players {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  font-size: 12px;
+:where(.room-scope-checkers) .checkers-status-copy.is-my-turn .checkers-status-dot {
+  background: #34946a; opacity: 1; box-shadow: 0 0 0 4px #34946a24;
 }
-
-:where(.room-scope-checkers) .checkers-players span.current {
-  color: #17624b;
-  font-weight: 700;
+:where(.room-scope-checkers) .checkers-status-copy strong,
+:where(.room-scope-checkers) .checkers-status-copy div > span { display: block; }
+:where(.room-scope-checkers) .checkers-status-copy strong {
+  font-size: 16px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere;
 }
-
+:where(.room-scope-checkers) .checkers-status-copy.is-my-turn strong { color: var(--pine-dark); }
+:where(.room-scope-checkers) .checkers-status-copy div > span {
+  font-size: 11px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere;
+}
+:where(.room-scope-checkers) .checkers-actions { display: flex; flex: none; gap: 5px; align-items: center; }
+:where(.room-scope-checkers) .checkers-start { min-height: 36px; padding: 0 11px; border-radius: 8px; }
+:where(.room-scope-checkers) .checkers-view-select {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; position: relative;
+  padding: 0 8px; height: 36px; border: 1px solid var(--line); border-radius: 8px;
+  color: var(--muted); background: var(--white); font-size: 12px;
+}
+:where(.room-scope-checkers) .checkers-view-select select {
+  font: inherit; color: var(--ink); max-width: 82px; outline: none; padding: 0; cursor: pointer;
+  appearance: none; background: var(--white); border: 0;
+}
+:where(.room-scope-checkers) .checkers-view-select:focus-within { outline: 2px solid var(--pine); outline-offset: 2px; }
+:where(.room-scope-checkers) .checkers-forfeit { border: 1px solid var(--line); }
+:where(.room-scope-checkers) .checkers-forfeit:hover { color: #b35b48; }
+:where(.room-scope-checkers) .checkers-table {
+  display: grid;
+  grid-template-columns: minmax(96px, 1fr) minmax(0, 4fr) minmax(96px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2px 3px;
+  padding: 9px 12px;
+  align-items: center;
+  background: radial-gradient(ellipse at 50% 45%, #ecede1 0%, transparent 68%), var(--checkers-table-bg);
+  min-width: 0;
+}
+:where(.room-scope-checkers) .checkers-board-wrap {
+  grid-column: 2; grid-row: 2; display: flex; justify-content: center; align-items: center; min-width: 0;
+}
 :where(.room-scope-checkers) .checkers-board {
-  position: relative;
-  width: min(100%, 560px);
-  aspect-ratio: 1;
-  margin: auto;
-  border: 1px solid #b97d43;
-  border-radius: 22px;
-  background:
-    repeating-linear-gradient(4deg, #fff2 0 2px, #0001 2px 4px, transparent 4px 11px),
-    linear-gradient(145deg, #f0d092, #d3a15f 72%, #b8793f);
-  box-shadow: inset 0 0 26px #6a452533, 0 10px 24px #5c40263d;
+  display: block; width: min(100%, 600px, max(345px, calc((100dvh - 246px) * 0.878)));
+  height: auto; aspect-ratio: 720 / 820; max-width: 100%; overflow: visible; user-select: none;
+  -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-
-:where(.room-scope-checkers) .checkers-lines {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+:where(.room-scope-checkers) .checkers-cell { outline: none; }
+:where(.room-scope-checkers) .checkers-cell.is-actionable { cursor: pointer; }
+:where(.room-scope-checkers) .checkers-cell.is-actionable:focus-visible .checkers-hit {
+  stroke: #1b674e; stroke-width: 2.8; fill: #f6ffec; fill-opacity: .35;
 }
-
-:where(.room-scope-checkers) .checkers-lines line {
-  stroke: #76542f;
-  stroke-width: .62;
-  stroke-linecap: round;
-  opacity: .58;
+@media (hover: hover) {
+  :where(.room-scope-checkers) .checkers-cell.is-actionable:hover .checkers-hit { fill: #faffeb; fill-opacity: .34; }
 }
-
-:where(.room-scope-checkers) .checkers-star-surface {
-  fill: #d6a461;
-  stroke: #85552f;
-  stroke-width: .9;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 2px 2px #6a452555);
+:where(.room-scope-checkers) .checkers-moving-piece {
+  animation: checkers-hop-in .23s cubic-bezier(.2,.55,.25,1) both;
 }
-
-:where(.room-scope-checkers) .checkers-camp-fill {
-  stroke: currentColor;
-  stroke-width: .45;
-  opacity: .13;
+@keyframes checkers-hop-in {
+  from { transform: translate(var(--checkers-dx), var(--checkers-dy)); }
+  48% { transform: translate(calc(var(--checkers-dx) * .36), calc(var(--checkers-dy) * .36 - 6px)) scale(1.09); }
+  to { transform: translate(0, 0); }
 }
-
-:where(.room-scope-checkers) .checkers-camp-fill.camp-red { fill: #d94c44; color: #d94c44; }
-:where(.room-scope-checkers) .checkers-camp-fill.camp-yellow { fill: #e2b42d; color: #e2b42d; }
-:where(.room-scope-checkers) .checkers-camp-fill.camp-green { fill: #4f9c68; color: #4f9c68; }
-:where(.room-scope-checkers) .checkers-camp-fill.camp-blue { fill: #4d7fbd; color: #4d7fbd; }
-:where(.room-scope-checkers) .checkers-camp-fill.camp-purple { fill: #8a60b5; color: #8a60b5; }
-:where(.room-scope-checkers) .checkers-camp-fill.camp-orange { fill: #d77836; color: #d77836; }
-
-:where(.room-scope-checkers) .checkers-cell {
-  position: absolute;
-  left: var(--left);
-  top: var(--top);
-  z-index: 1;
-  width: 9%;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  transform: translate(-50%, -50%);
-  appearance: none;
-  -webkit-appearance: none;
-  touch-action: manipulation;
+@media (prefers-reduced-motion: reduce) {
+  :where(.room-scope-checkers) .checkers-moving-piece { animation: none; }
 }
-
-:where(.room-scope-checkers) .checkers-cell::before {
-  position: absolute;
-  inset: 23%;
-  border-radius: 50%;
-  background: #9a6a3d;
-  box-shadow: inset 0 1px 1px #fff8, 0 2px 4px #68472580;
-  content: '';
+:where(.room-scope-checkers) .checkers-player-slot { min-width: 0; align-self: center; justify-self: stretch; }
+:where(.room-scope-checkers) .slot-north { grid-area: 1 / 2; justify-self: center; width: min(100%, 164px); }
+:where(.room-scope-checkers) .slot-south { grid-area: 3 / 2; justify-self: center; width: min(100%, 164px); }
+:where(.room-scope-checkers) .slot-northwest { grid-area: 2 / 1; align-self: start; margin-top: 42%; }
+:where(.room-scope-checkers) .slot-northeast { grid-area: 2 / 3; align-self: start; margin-top: 42%; }
+:where(.room-scope-checkers) .slot-southwest { grid-area: 2 / 1; align-self: end; margin-bottom: 42%; }
+:where(.room-scope-checkers) .slot-southeast { grid-area: 2 / 3; align-self: end; margin-bottom: 42%; }
+:where(.room-scope-checkers) .checkers-player {
+  display: flex; gap: 6px; align-items: center; position: relative; min-height: 44px; padding: 5px 6px;
+  background: var(--checkers-card-bg); border: 1px solid var(--line); border-left: 3px solid var(--checkers-camp);
+  border-radius: 10px; box-shadow: 0 2px 6px #34422b10;
 }
-
-:where(.room-scope-checkers) .checkers-cell.camp-red::before { background: #d88f82; }
-:where(.room-scope-checkers) .checkers-cell.camp-yellow::before { background: #d9ad58; }
-:where(.room-scope-checkers) .checkers-cell.camp-green::before { background: #76a876; }
-:where(.room-scope-checkers) .checkers-cell.camp-blue::before { background: #7098c3; }
-:where(.room-scope-checkers) .checkers-cell.camp-purple::before { background: #a383b2; }
-:where(.room-scope-checkers) .checkers-cell.camp-orange::before { background: #d99a60; }
-
-:where(.room-scope-checkers) .checkers-cell:not(:disabled):hover::before {
-  outline: 2px solid #17624b;
-  outline-offset: 2px;
-  filter: brightness(1.08);
+:where(.room-scope-checkers) .checkers-player.is-turn {
+  background: var(--checkers-turn-bg); border-color: var(--checkers-focus); box-shadow: 0 0 0 2px #39996a26;
 }
-
-:where(.room-scope-checkers) .checkers-cell.legal::after {
-  position: absolute;
-  inset: 40%;
-  border-radius: 50%;
-  background: #17624b;
-  box-shadow: 0 0 0 3px #17624b33, 0 0 8px #17624b99;
-  content: '';
+:where(.room-scope-checkers) .checkers-player.is-offline { opacity: .62; }
+:where(.room-scope-checkers) .checkers-player-avatar { position: relative; flex: none; }
+:where(.room-scope-checkers) .checkers-player-avatar .avatar { width: 27px; height: 27px; border-radius: 9px; }
+:where(.room-scope-checkers) .checkers-player-camp {
+  position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--checkers-camp); border: 1.5px solid var(--checkers-card-bg);
 }
-
-:where(.room-scope-checkers) .checkers-cell:disabled {
-  cursor: default;
+:where(.room-scope-checkers) .checkers-player-copy { min-width: 0; flex: 1; }
+:where(.room-scope-checkers) .checkers-player-name { display: flex; align-items: center; gap: 3px; line-height: 1.2; min-width: 0; }
+:where(.room-scope-checkers) .checkers-player-name strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: 750; }
+:where(.room-scope-checkers) .checkers-player-name svg { color: #ae792b; flex: none; }
+:where(.room-scope-checkers) .checkers-you { font-size: 10px; color: var(--pine-dark); flex: none; }
+:where(.room-scope-checkers) .checkers-player-meta { display: flex; align-items: center; gap: 4px; margin-top: 4px; white-space: nowrap; font-size: 10px; color: var(--muted); line-height: 1; }
+:where(.room-scope-checkers) .checkers-player-meta svg { flex: none; }
+:where(.room-scope-checkers) .checkers-progress { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); }
+:where(.room-scope-checkers) .checkers-turn-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; background: #2d9264; border: 1.5px solid var(--checkers-card-bg); border-radius: 50%; }
+:where(.room-scope-checkers) .checkers-empty-seat {
+  min-height: 40px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 5px 4px; border: 1px dashed var(--checkers-camp-dark); border-radius: 9px;
+  color: var(--ink); background: var(--checkers-card-bg); font-size: 11px;
 }
-
-:where(.room-scope-checkers) .checkers-cell.selected::before {
-  outline: 3px solid #17624b;
-  outline-offset: 2px;
+:where(.room-scope-checkers) .checkers-empty-seat:hover:not(:disabled) { background: var(--checkers-turn-bg); }
+:where(.room-scope-checkers) .checkers-empty-seat:disabled { opacity: .5; }
+:where(.room-scope-checkers) .checkers-empty-seat svg { flex: none; color: var(--checkers-camp-dark); }
+:where(.room-scope-checkers) .checkers-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 52px; padding: 6px 12px; border-top: 1px solid var(--line);
 }
-
-:where(.room-scope-checkers) .checkers-cell.selected i {
-  transform: scale(1.08);
+:where(.room-scope-checkers) .checkers-hint { min-width: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+:where(.room-scope-checkers) .checkers-legend { display: flex; gap: 9px; align-items: center; margin-top: 3px; font-size: 10px; }
+:where(.room-scope-checkers) .checkers-legend > span { display: flex; align-items: center; gap: 4px; }
+:where(.room-scope-checkers) .checkers-step-key,
+:where(.room-scope-checkers) .checkers-jump-key { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #27664a; background: #e2f3c9; color: #164e39; font-style: normal; display: inline-grid; place-items: center; }
+:where(.room-scope-checkers) .checkers-step-key::before { content: ''; width: 4px; height: 4px; background: #164e39; border-radius: 50%; }
+:where(.room-scope-checkers) .checkers-jump-key { font-size: 12px; font-weight: 800; line-height: 11px; }
+:where(.room-scope-checkers) .checkers-footer-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+:where(.room-scope-checkers) .checkers-end-jump { min-height: 38px; padding: 0 12px; font-size: 13px; }
+:where(.room-scope-checkers) .checkers-mobile-chat-launch { display: none; position: relative; }
+:where(.room-scope-checkers) .checkers-mobile-chat-launch b { position: absolute; top: 0; right: 0; background: #a84b3b; color: white; border-radius: 11px; padding: 1px 4px; font-size: 10px; }
+:where(.room-scope-checkers) .checkers-exit-fullscreen { font-size: 12px; padding-inline: 6px; white-space: nowrap; }
+:where(.room-scope-checkers) .play-stage.is-fullscreen > .checkers-panel {
+  max-width: 1000px; margin-inline: auto; min-height: 100%; height: auto; overflow: auto;
 }
-
-:where(.room-scope-checkers) .checkers-cell.last-move::before {
-  outline: 2px solid #e2b43d;
-  outline-offset: 2px;
+:where(.room-scope-checkers) .play-stage.is-fullscreen .checkers-board {
+  width: min(100%, 730px, max(200px, calc((100dvh - 195px) * .878)));
 }
-
-:where(.room-scope-checkers) .checkers-cell i {
-  position: absolute;
-  z-index: 1;
-  inset: 20%;
-  border-radius: 50%;
-  background: #888;
-  border: 1px solid #3d2c1d99;
-  box-shadow: inset 2px 2px 3px #fff8, 2px 3px 3px #0006;
-  transition: transform .16s ease, filter .16s ease;
+@media (max-width: 960px) {
+  :where(.room-scope-checkers) .checkers-status { min-height: 60px; padding: 8px 9px; gap: 6px; }
+  :where(.room-scope-checkers) .checkers-status-copy { gap: 5px; }
+  :where(.room-scope-checkers) .checkers-status-dot { width: 7px; height: 7px; }
+  :where(.room-scope-checkers) .checkers-status-copy strong { font-size: 14px; }
+  :where(.room-scope-checkers) .checkers-status-copy div > span { font-size: 10px; }
+  :where(.room-scope-checkers) .checkers-start { font-size: 12px; padding-inline: 6px; gap: 3px; }
+  :where(.room-scope-checkers) .checkers-view-select { padding: 0 5px; gap: 2px; }
+  :where(.room-scope-checkers) .checkers-view-select select { width: 62px; font-size: 11px; }
+  :where(.room-scope-checkers) .checkers-table { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 3px 4px; padding: 7px 5px; }
+  :where(.room-scope-checkers) .checkers-board-wrap { grid-area: 2 / 1 / 3 / 4; }
+  :where(.room-scope-checkers) .checkers-board { width: min(100%, 530px); }
+  :where(.room-scope-checkers) .slot-northwest { grid-area: 1 / 1; }
+  :where(.room-scope-checkers) .slot-north { grid-area: 1 / 2; }
+  :where(.room-scope-checkers) .slot-northeast { grid-area: 1 / 3; }
+  :where(.room-scope-checkers) .slot-southwest { grid-area: 3 / 1; }
+  :where(.room-scope-checkers) .slot-south { grid-area: 3 / 2; }
+  :where(.room-scope-checkers) .slot-southeast { grid-area: 3 / 3; }
+  :where(.room-scope-checkers) .checkers-player-slot { margin: 0; width: auto; justify-self: stretch; align-self: stretch; }
+  :where(.room-scope-checkers) .checkers-player { min-height: 39px; gap: 4px; padding: 4px; border-radius: 7px; }
+  :where(.room-scope-checkers) .checkers-player-avatar .avatar { width: 23px; height: 23px; font-size: 11px; }
+  :where(.room-scope-checkers) .checkers-player-name strong { font-size: 11px; }
+  :where(.room-scope-checkers) .checkers-player-meta { gap: 3px; font-size: 9px; }
+  :where(.room-scope-checkers) .checkers-empty-seat { min-height: 38px; }
+  :where(.room-scope-checkers) .checkers-mobile-chat-launch { display: inline-flex; }
+  :where(.room-scope-checkers) .checkers-footer { padding: 5px 9px; min-height: 47px; }
+  :where(.room-scope-checkers) .checkers-hint { font-size: 11px; }
 }
+@media (max-width: 370px) {
+  :where(.room-scope-checkers) .checkers-player-avatar .avatar { width: 20px; height: 20px; }
+  :where(.room-scope-checkers) .checkers-player-name svg { display: none; }
+  :where(.room-scope-checkers) .checkers-view-select > svg:first-child { display: none; }
+}
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 500px) {
+  :where(.room-scope-checkers) .checkers-table { grid-template-columns: minmax(80px, 1fr) minmax(0, 3fr) minmax(80px, 1fr); grid-template-rows: auto 1fr auto; }
+  :where(.room-scope-checkers) .checkers-board-wrap { grid-area: 2 / 2; }
+  :where(.room-scope-checkers) .checkers-board { width: min(100%, 360px, max(210px, calc((100dvh - 90px) * .878))); }
+  :where(.room-scope-checkers) .slot-north { grid-area: 1 / 2; }
+  :where(.room-scope-checkers) .slot-south { grid-area: 3 / 2; }
+  :where(.room-scope-checkers) .slot-northwest { grid-area: 2 / 1; align-self: start; }
+  :where(.room-scope-checkers) .slot-southwest { grid-area: 2 / 1; align-self: end; }
+  :where(.room-scope-checkers) .slot-northeast { grid-area: 2 / 3; align-self: start; }
+  :where(.room-scope-checkers) .slot-southeast { grid-area: 2 / 3; align-self: end; }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .checkers-board { width: min(100%, max(140px, calc((100dvh - 165px) * .878))); }
+}
+@media (prefers-color-scheme: dark) {
+  :where(:root:not([data-lobby-theme="light"])) :where(.room-scope-checkers) .checkers-panel {
+    --checkers-table-bg: #26362c; --checkers-card-bg: #222d26; --checkers-turn-bg: #294637; --checkers-focus: #6bc49b;
+  }
+  :where(:root:not([data-lobby-theme="light"])) :where(.room-scope-checkers) .checkers-table { background: radial-gradient(ellipse at center, #354638, transparent 70%), var(--checkers-table-bg); }
+}
+:where(:root[data-lobby-theme="dark"]) :where(.room-scope-checkers) .checkers-panel {
+  --checkers-table-bg: #26362c; --checkers-card-bg: #222d26; --checkers-turn-bg: #294637; --checkers-focus: #6bc49b;
+}
+:where(:root[data-lobby-theme="dark"]) :where(.room-scope-checkers) .checkers-table { background: radial-gradient(ellipse at center, #354638, transparent 70%), var(--checkers-table-bg); }
 
-:where(.room-scope-checkers) .checkers-cell.red i { background: linear-gradient(145deg, #f06a60, #b83232); }
-:where(.room-scope-checkers) .checkers-cell.yellow i { background: linear-gradient(145deg, #f6cf54, #d29719); }
-:where(.room-scope-checkers) .checkers-cell.green i { background: linear-gradient(145deg, #78bd83, #388755); }
-:where(.room-scope-checkers) .checkers-cell.blue i { background: linear-gradient(145deg, #73a5e3, #396cae); }
-:where(.room-scope-checkers) .checkers-cell.purple i { background: linear-gradient(145deg, #bd8ddb, #77489e); }
-:where(.room-scope-checkers) .checkers-cell.orange i { background: linear-gradient(145deg, #f2a15e, #bd5d25); }
-
-@media (max-width: 500px) {
-  :where(.room-scope-checkers) .checkers-panel { padding: 6px; }
+/* On a wide screen, use the naturally empty space beside the two vertical
+   tips rather than adding two rows above/below the board. The whole board and
+   end-turn control fit typical desktop viewports without unnecessary scrolling. */
+@media (min-width: 961px) {
+  :where(.room-scope-checkers) .checkers-status { min-height: 56px; padding-block: 7px; }
+  :where(.room-scope-checkers) .checkers-table { position: relative; grid-template-rows: minmax(0, 1fr); padding: 6px 12px; }
+  :where(.room-scope-checkers) .checkers-board-wrap { grid-row: 1; }
+  :where(.room-scope-checkers) .checkers-board { width: min(100%, 680px, max(320px, calc((100dvh - 263px) * .878))); }
+  :where(.room-scope-checkers) .slot-north,
+  :where(.room-scope-checkers) .slot-south { position: absolute; grid-area: auto; left: calc(50% + 40px); width: min(18%, 160px); }
+  :where(.room-scope-checkers) .slot-north { top: 9px; }
+  :where(.room-scope-checkers) .slot-south { bottom: 9px; }
+  :where(.room-scope-checkers) .slot-northwest,
+  :where(.room-scope-checkers) .slot-northeast,
+  :where(.room-scope-checkers) .slot-southwest,
+  :where(.room-scope-checkers) .slot-southeast {
+    grid-row: 1; position: relative; align-self: start; margin: 0; top: 25%; transform: translateY(-50%);
+  }
+  :where(.room-scope-checkers) .slot-southwest,
+  :where(.room-scope-checkers) .slot-southeast { top: 75%; }
+  :where(.room-scope-checkers) .checkers-footer { min-height: 46px; padding-block: 4px; }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .checkers-board { width: min(100%, 820px, max(200px, calc((100dvh - 118px) * .878))); }
+}
+@media (min-width: 751px) and (max-width: 960px) and (min-height: 501px) {
+  :where(.room-scope-checkers) .checkers-board { width: min(100%, 530px, max(300px, calc((100dvh - 270px) * .878))); }
+}
+@media (min-width: 561px) and (max-width: 960px) and (orientation: landscape) and (max-height: 500px) {
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .checkers-table {
+    position: relative; grid-template-rows: minmax(0, 1fr); padding-block: 4px;
+  }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .checkers-board-wrap { grid-row: 1; }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .checkers-board { width: min(100%, max(140px, calc((100dvh - 124px) * .878))); }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-north,
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-south {
+    position: absolute; grid-area: auto; left: calc(50% + 28px); width: min(19%, 132px);
+  }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-north { top: 5px; }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-south { bottom: 5px; }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-northwest,
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-northeast {
+    grid-row: 1; align-self: start; margin-top: 16px;
+  }
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-southwest,
+  :where(.room-scope-checkers) .play-stage.is-fullscreen .slot-southeast {
+    grid-row: 1; align-self: end; margin-bottom: 16px;
+  }
 }
