@@ -8,7 +8,7 @@ import { InviteDialog, Avatar } from './RoomUI.jsx';
 import { MiniPlayer, Player, Queue, SearchPanel } from './View.jsx';
 import { useMusic } from './useMusic.js';
 
-const permissions = [['add','搜索与点歌'],['play','播放与暂停'],['skip','上一首 / 下一首'],['seek','调整播放进度'],['reorder','调整队列顺序'],['remove','移除队列歌曲'],['mode','切换播放模式']];
+const permissions = [['add','搜索与点歌'],['play','播放与暂停'],['skip','上一首 / 下一首'],['seek','调整播放进度'],['reorder','调整队列顺序 / 优先点播'],['remove','移除队列歌曲'],['mode','切换播放模式']];
 const tabs = [['queue','队列',ListMusic],['search','点歌',Search],['chat','聊天',MessageCircle],['members','成员',Users]];
 function Settings({ room, connected, action, close }) {
   const [draft,setDraft] = useState(room.music.permissions);
