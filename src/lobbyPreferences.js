@@ -1,4 +1,4 @@
-import { gameById, VOICE_ROOM_ID } from '../shared/games.js';
+import { gameById, isSocialRoom } from '../shared/games.js';
 import { validAvatarId } from '../shared/avatars.js';
 
 export const keys = Object.freeze({
@@ -29,7 +29,7 @@ function readArray(key) {
   catch { return []; }
 }
 const available = id => typeof id === 'string' && gameById.get(id)?.available === true;
-const playable = id => available(id) && id !== VOICE_ROOM_ID;
+const playable = id => available(id) && !isSocialRoom(id);
 
 export function normalizeNickname(value) {
   if (typeof value !== 'string') return null;

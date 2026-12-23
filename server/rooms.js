@@ -1,5 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { VOICE_ROOM_ID, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
+import { MUSIC_ROOM_ID, VOICE_ROOM_ID, isSocialRoom, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
+import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, allowedCover } from './music-room.js';
 import { botByGame, rulesByGame } from './games.js';
 import { validAvatarId } from '../games/paodekuai-v2/avatars.js';
 import { isV2Room, offlineHosted, scheduleDisconnectHosting, restoreDisconnectHosting, clearDisconnectTimer } from '../games/paodekuai-v2/roomPolicy.js';
@@ -38,7 +39,7 @@ function roomSettings(game, settings = {}) {
   return { ...defaultSettings(game), ...settings };
 }
 
-export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
+export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config) {
   const reconnectWindow = timings.reconnectWindow ?? defaultReconnectWindow;
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
   const inviteLifetime = timings.inviteLifetime ?? defaultInviteLifetime;
@@ -47,8 +48,32 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   const rooms = new Map();
   const humanMembers = room => [...room.members.values()].filter(player => !player.bot);
   const occupiedSeats = room => room.seats.filter(seat => seat.playerId);
-  const isVoiceRoom = room => room.game === VOICE_ROOM_ID;
-  const voiceLimit = room => isVoiceRoom(room) ? roomCapacity : voiceCapacity;
+  const isSeatlessRoom = room => isSocialRoom(room.game);
+  const capacityFor = room => room.capacity ?? roomCapacity;
+  const voiceLimit = room => isSeatlessRoom(room) ? capacityFor(room) : voiceCapacity;
+  const creationAttempts = new Map();
+  let pendingCreationChecks = 0;
+
+  async function authorizeCreate(socket, game, password) {
+    if (!config) return;
+    if (!config.publicPolicy(game).passwordRequired) return config.authorizeCreation(game, password);
+    const key = socket.handshake.address;
+    const now = Date.now();
+    const previous = creationAttempts.get(key);
+    const attempts = previous && now - previous.at < 60_000 ? previous : { at: now, count: 0 };
+    if (attempts.count >= 8 || pendingCreationChecks >= 8) throw new Error('创建口令尝试过多，请稍后再试');
+    attempts.count++;
+    creationAttempts.set(key, attempts);
+    pendingCreationChecks++;
+    try { await config.authorizeCreation(game, password); } finally { pendingCreationChecks--; }
+  }
+
+  function closeMedia(member, keep) {
+    for (const stream of member.mediaStreams ?? []) if (!keep?.(stream)) {
+      stream.abort();
+      member.mediaStreams.delete(stream);
+    }
+  }
 
   function view(room, member) {
     const match = room.match;
@@ -63,6 +88,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
         ...(isV2Room(room) && pdkAvatar && { pdkAvatar }),
       })),
       selfId: member.id, messages: room.messages,
+      ...(room.music && { music: musicView(room.music), musicAccess: member.musicAccess }),
       match: match && {
         players: match.players,
         result: match.result,
@@ -77,6 +103,8 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
 
   function publish(room) {
     syncClock(room);
+    syncMusic(room, publish);
+    if (room.music) for (const member of room.members.values()) closeMedia(member, stream => stream.kind !== 'stream' || stream.id === room.music.current?.id);
     for (const member of room.members.values()) {
       if (member.socketId) io.to(member.socketId).emit('room:update', view(room, member));
     }
@@ -160,6 +188,8 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   function destroyRoom(room) {
     stopClock(room.match);
     stopBot(room);
+    stopMusic(room.music);
+    for (const member of room.members.values()) closeMedia(member);
     room.scores.clear();
     for (const member of room.members.values()) clearDisconnectTimer(member);
     rooms.delete(room.code);
@@ -326,6 +356,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   }
 
   function removeMember(room, member, cause) {
+    closeMedia(member);
     clearDisconnectTimer(member);
     const seat = room.seats.find(item => item.playerId === member.id);
     if (seat) {
@@ -345,6 +376,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       room.messages = [];
       room.savedSeats.clear();
       room.scores.clear();
+      syncMusic(room, publish);
       return;
     }
     if (!humans.some(player => player.socketId)) room.emptySince ??= Date.now();
@@ -366,6 +398,11 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     }
     socket.data.membership = { code: room.code, id: member.id };
     member.socketId = socket.id;
+    if (room.music) {
+      closeMedia(member);
+      member.musicAccess = randomUUID();
+      member.musicSubject = socket.data.accessSession.subject;
+    }
     member.disconnectedAt = null;
     if (restoreDisconnectHosting(room, member)) stopBot(room);
     room.emptySince = null;
@@ -374,7 +411,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   }
 
   function addMember(socket, room, name, observe) {
-    if (room.members.size >= roomCapacity) throw new Error('房间已满');
+    if (room.members.size >= capacityFor(room)) throw new Error('房间已满');
     const wasEmpty = humanMembers(room).length === 0;
     const member = {
       id: randomUUID(), token: randomUUID(), name: nickname(name),
@@ -459,7 +496,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     for (const room of rooms.values()) {
       if (room.game !== game || room.inviteOnly || !keepRoom(room, now)) continue;
       const humans = humanMembers(room);
-      const voiceRoom = isVoiceRoom(room);
+      const voiceRoom = isSeatlessRoom(room);
       if (humans.length === 0) continue;
       const seated = room.seats.filter(seat => seat.playerId);
       const seatedIds = new Set(seated.map(seat => seat.playerId));
@@ -477,8 +514,8 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
         : humans.filter(member => member.socketId && !seatedIds.has(member.id)).length;
       const empty = onlineHumans === 0;
       const playing = Boolean(active(room));
-      const full = room.members.size >= roomCapacity;
-      const capacity = voiceRoom ? roomCapacity : room.seats.length;
+      const full = room.members.size >= capacityFor(room);
+      const capacity = voiceRoom ? capacityFor(room) : room.seats.length;
       const occupied = voiceRoom ? humans.length : seated.length;
       list.push({
         code: room.code, title: room.title, seats: capacity, occupied,
@@ -533,7 +570,12 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
 
     listen('room:list', ({ game }) => {
       if (access.room) throw new Error('请验证访问口令后查看房间列表');
-      return { rooms: listRooms(game) };
+      return { rooms: listRooms(game), policy: config?.publicPolicy(game) };
+    });
+
+    listen('room:policies', () => {
+      if (access.room) throw new Error('请验证访问口令后查看房间设置');
+      return { policies: config?.publicView().rooms ?? {} };
     });
 
     listen('room:check', ({ code }) => {
@@ -559,13 +601,17 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       };
     });
 
-    listen('room:create', ({ name, game = defaultGame.id, inviteOnly, ...rest }) => {
+    listen('room:create', async ({ name, game = defaultGame.id, inviteOnly, creationPassword, ...rest }) => {
       if (access.room) throw new Error('请验证访问口令后创建房间');
       if (socket.data.membership) throw new Error('请先退出当前房间');
-      const voiceRoom = game === VOICE_ROOM_ID;
+      const voiceRoom = isSocialRoom(game);
       if (!voiceRoom && !rulesByGame.has(game)) throw new Error('这个游戏还在筹备中');
-      if (rooms.size >= 500) throw new Error('房间数量已达上限，请稍后再试');
       const validName = nickname(name);
+      if (socket.data.creating) throw new Error('正在创建房间，请稍候');
+      socket.data.creating = true;
+      try { await authorizeCreate(socket, game, creationPassword); } finally { socket.data.creating = false; }
+      if (!socket.connected || socket.data.membership) throw new Error('请先退出当前房间');
+      if (rooms.size >= 500) throw new Error('房间数量已达上限，请稍后再试');
       let code;
       do {
         code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
@@ -582,9 +628,9 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       if (game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const room = {
         code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
-        inviteOnly: inviteOnly === true, creator: access.subject, hostId: null, members: new Map(),
+        inviteOnly: game === MUSIC_ROOM_ID ? inviteOnly !== false : inviteOnly === true, capacity: config?.publicPolicy(game).capacity ?? roomCapacity, creator: access.subject, hostId: null, members: new Map(),
         seats: voiceRoom ? [] : makeSeats(game, settings),
-        settings, match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
+        settings, ...(game === MUSIC_ROOM_ID && { music: createMusicRoom() }), match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
       };
       rooms.set(code, room);
       return addMember(socket, room, validName, false);
@@ -628,7 +674,9 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
     inRoom('room:game', (room, member, { game }) => {
       requireHost(room, member);
       if (!gameById.has(game)) throw new Error('未找到这个游戏');
-      if (game === VOICE_ROOM_ID || isVoiceRoom(room)) throw new Error('语音房不能切换游戏');
+      if (game === VOICE_ROOM_ID || room.game === VOICE_ROOM_ID) throw new Error('语音房不能切换游戏');
+      if (isSocialRoom(game) || isSeatlessRoom(room)) throw new Error('音乐房不能切换游戏');
+      if (config && game !== room.game && (!config.publicPolicy(game).enabled || config.publicPolicy(game).passwordRequired)) throw new Error('此类房间已关闭或需要创建口令，请在大厅创建');
       if (active(room)) throw new Error('这局结束后才能切换游戏');
       if (game === room.game) return;
       if ([...room.members.values()].some(player => player.bot) && !botByGame.has(game)) {
@@ -652,6 +700,13 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       }
       addMessage(room, { kind: 'system', text: '房主选择了' + gameById.get(game).name });
       publish(room);
+    });
+
+    inRoom('music:browse', (room, member, payload) => musicBrowse(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member));
+    inRoom('music:action', (room, member, payload) => musicAction(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member, publish));
+    inRoom('music:clock', room => {
+      if (!room.music) throw new Error('请先进入音乐房');
+      return { serverNow: Date.now() };
     });
 
     inRoom('room:seat', (room, member, { seatId }) => {
@@ -820,6 +875,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
 
     inRoom('voice:token', async (room, member) => {
       if (!member.voice) throw new Error('请先加入语音');
+      const voiceConfig = config?.voice() ?? voiceEnv;
       if (!voiceConfig.url || !voiceConfig.appId || !voiceConfig.secret) {
         throw new Error('语音服务尚未配置');
       }
@@ -851,6 +907,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       const room = rooms.get(current?.code);
       const member = room?.members.get(current?.id);
       if (!member || member.socketId !== socket.id) return;
+      closeMedia(member);
       member.socketId = null;
       member.voice = false;
       member.disconnectedAt = Date.now();
@@ -863,9 +920,44 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
   const timer = setInterval(() => {
     const now = Date.now();
     for (const room of [...rooms.values()]) keepRoom(room, now);
+    for (const [key, attempts] of creationAttempts) if (now - attempts.at >= 60_000) creationAttempts.delete(key);
   }, sweepInterval);
   timer.unref();
   return {
+    resetMusic() {
+      for (const room of rooms.values()) {
+        if (!room.music) continue;
+        const { permissions, version } = room.music;
+        stopMusic(room.music);
+        room.music = createMusicRoom();
+        room.music.permissions = permissions;
+        room.music.version = version + 1;
+        for (const member of room.members.values()) {
+          closeMedia(member);
+          member.musicAccess = randomUUID();
+        }
+        addMessage(room, { kind: 'system', text: '音乐服务配置已更新，播放队列已重置。' });
+        publish(room);
+      }
+    },
+    stats() {
+      const active = [...rooms.values()].filter(room => humanMembers(room).some(m => m.socketId));
+      return { rooms: active.length, online: active.reduce((sum, room) => sum + humanMembers(room).filter(m => m.socketId).length, 0),
+        musicRooms: active.filter(room => room.music).length };
+    },
+    mediaAccess(code, key, session, kind, id) {
+      const room = rooms.get(code);
+      if (!room?.music || !session || (session.room && session.roomId !== room.id)) return null;
+      const member = humanMembers(room).find(m => m.socketId && m.musicAccess === key && m.musicSubject === session.subject);
+      if (!member || (kind === 'stream' ? room.music.current?.id !== id : !allowedCover(room.music, id))) return null;
+      member.mediaStreams ??= new Set();
+      if (member.mediaStreams.size >= 12) return null;
+      return abort => {
+        const stream = { kind, id, abort };
+        member.mediaStreams.add(stream);
+        return () => member.mediaStreams.delete(stream);
+      };
+    },
     roomExists(code, id) {
       const room = rooms.get(code);
       return room?.id === id && keepRoom(room, Date.now());
@@ -885,7 +977,8 @@ export function installRooms(io, roomGrant, timings = {}, voiceConfig = {}) {
       for (const room of rooms.values()) {
         stopClock(room.match);
         stopBot(room);
-        for (const member of room.members.values()) clearDisconnectTimer(member);
+        stopMusic(room.music);
+        for (const member of room.members.values()) { closeMedia(member); clearDisconnectTimer(member); }
       }
     },
   };

@@ -1,0 +1,58 @@
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+
+// Synthetic audio and metadata only, never any real library or credentials.
+export const fixtureUser = 'fixture-user';
+export const fixturePassword = 'fixture-password';
+export const tracks = [
+  { id:'one', title:'山间晚风', artist:'测试乐队', album:'旅行日记', duration:30, coverArt:'one-cover' },
+  { id:'two', title:'午后小曲', artist:'测试歌手', album:'日常', duration:30, coverArt:'two-cover' },
+  { id:'three', title:'清晨练习', artist:'测试乐队', album:'旅行日记', duration:30 },
+  { id:'short', title:'短测试音', artist:'测试', duration:1 },
+];
+function wave(seconds=30) {
+  const rate=8000, length=seconds*rate*2, b=Buffer.alloc(44+length);
+  b.write('RIFF'); b.writeUInt32LE(36+length,4); b.write('WAVEfmt ',8);
+  b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);
+  b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(length,40);
+  // Low amplitude original test tone.
+  for(let i=0;i<seconds*rate;i++)b.writeInt16LE(Math.round(Math.sin(2*Math.PI*220*i/rate)*250),44+i*2);
+  return b;
+}
+export async function startNavidromeFixture(port=0) {
+  const audio=wave(), short=wave(1);
+  // 1×1 PNG placeholder generated for media proxy tests.
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jN1sAAAAASUVORK5CYII=','base64');
+  const server=createServer((req,res)=>{
+    const url=new URL(req.url,'http://localhost');
+    const p=url.searchParams;
+    const reply=(body={})=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({'subsonic-response':{status:'ok',...body}}));
+    if(p.get('u')!==fixtureUser||p.get('t')!==createHash('md5').update(fixturePassword+p.get('s')).digest('hex')){
+      return reply({status:'failed',error:{code:40,message:'invalid login'}});
+    }
+    const op=url.pathname.split('/').at(-1).replace('.view','');
+    if(op==='ping')return reply();
+    if(op==='getMusicFolders')return reply({musicFolders:{musicFolder:[{id:1,name:'测试曲库'}]}});
+    if(op==='search3')return reply({searchResult3:{song:tracks.filter(t=>[t.title,t.artist,t.album].join(' ').includes(p.get('query')))}});
+    if(op==='getRandomSongs')return reply({randomSongs:{song:tracks}});
+    if(op==='getPlaylists')return reply({playlists:{playlist:[{id:'playlist',name:'测试歌单',songCount:3}]}});
+    if(op==='getPlaylist')return reply({playlist:{entry:tracks.slice(0,3)}});
+    if(op==='getSong'){const song=tracks.find(t=>t.id===p.get('id'));return song?reply({song}):reply({status:'failed',error:{code:70}});}
+    if(op==='getCoverArt')return res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length}).end(png);
+    if(op==='stream'){
+      const b=p.get('id')==='short'?short:audio;
+      const range=req.headers.range;
+      if(range){
+        const match=range.match(/^bytes=(\d+)-(\d*)$/);
+        if(!match||Number(match[1])>=b.length)return res.writeHead(416,{'Content-Range':'bytes */'+b.length}).end();
+        const start=Number(match[1]),end=Math.min(match[2]?Number(match[2]):b.length-1,b.length-1);
+        return res.writeHead(206,{'Content-Type':'audio/wav','Accept-Ranges':'bytes','Content-Range':`bytes ${start}-${end}/${b.length}`,'Content-Length':end-start+1}).end(b.subarray(start,end+1));
+      }
+      return res.writeHead(200,{'Content-Type':'audio/wav','Accept-Ranges':'bytes','Content-Length':b.length}).end(b);
+    }
+    reply({status:'failed',error:{code:70}});
+  });
+  server.listen(port,'127.0.0.1');await once(server,'listening');
+  return { server,url:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}) };
+}

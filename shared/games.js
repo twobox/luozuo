@@ -4,6 +4,8 @@ export const categories = [
 ];
 
 export const VOICE_ROOM_ID = 'voice-room';
+export const MUSIC_ROOM_ID = 'music-room';
+export const isSocialRoom = id => id === VOICE_ROOM_ID || id === MUSIC_ROOM_ID;
 
 const entries = [
   ['gomoku', '五子棋', 'board', '2 人', '黑白交锋，先连成五子就获胜。', 'gomoku', true],
@@ -23,6 +25,7 @@ const entries = [
   ['guangdong-mahjong', '广东麻将', 'mahjong', '4 人', '碰杠胡，四人围桌比牌技。', 'mahjong'],
   ['fengxin-mahjong', '奉新麻将', 'mahjong', '4 人', '字可成顺、正副精百搭、冲关霸王精与同一首歌下精。', 'mahjong', true],
   [VOICE_ROOM_ID, '语音房', 'party', '最多 16 人', '不设棋局，进来和朋友聊天。', 'party', true],
+  [MUSIC_ROOM_ID, '音乐房', 'party', '最多 16 人', '一起听歌、点歌，边听边聊。', 'music', true],
   ['undercover', '谁是卧底', 'party', '4–10 人', '轮流描述词语，投票找出卧底。', 'party'],
   ['werewolf', '狼人杀', 'party', '6–12 人', '白天发言，夜晚行动，找出隐藏的狼人。', 'party'],
   ['minesweeper', '扫雷对战', 'casual', '2 人', '轮流揭开方格，安全区域和得分决定胜负。', 'ludo', true],

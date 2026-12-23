@@ -52,6 +52,8 @@ export default function App({ accessRoom }) {
   const [theme, setTheme] = useState(readLobbyTheme);
   const [preferences, setPreferences] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
+  const [policies, setPolicies] = useState({});
+  const [joinGame, setJoinGame] = useState(null);
   const [restoring, setRestoring] = useState(() => Boolean(code && tokenFor(code)));
   const [error, setError] = useState('');
   const [entry, setEntry] = useState(null);
@@ -65,6 +67,21 @@ export default function App({ accessRoom }) {
   const timer = useRef(null);
 
   useEffect(enableGameAudioOnInteraction, []);
+  useEffect(() => {
+    setJoinGame(null);
+    if (!code || room || !connected) return;
+    let cancelled = false;
+    void request('room:check', { code }).then(result => { if (!cancelled && result.exists) setJoinGame({ code, game: gameById.get(result.room.game) }); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [code, connected, Boolean(room)]);
+  useEffect(() => {
+    if (!connected || accessRoom || code) return;
+    let cancelled = false;
+    const refresh = () => request('room:policies').then(result => { if (!cancelled) setPolicies(result.policies); }).catch(() => {});
+    void refresh();
+    const timer = setInterval(refresh, 10_000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [connected, accessRoom, code]);
 
   // Manual theme applies outside game rooms; their original system styling remains intact.
   useLayoutEffect(() => {
@@ -347,8 +364,8 @@ export default function App({ accessRoom }) {
       </button>} />
       {!code && !game && <Lobby onJoin={() => showEntry('join')}
         onGame={game => game.available ? navigate(null, false, game.id) : setPreview(game)}
-        recent={verifiedRecent} onRecent={returnToRoom} recentPlayed={recentPlayed} favorites={favorites} onFavorite={id => setFavorites(toggleFavorite(id))} onGuide={() => setGuide(true)} />}
-      {!code && game && <RoomList key={game.id} {...{ game, connected, canRestore: tokenFor }}
+        policies={policies} recent={verifiedRecent} onRecent={returnToRoom} recentPlayed={recentPlayed} favorites={favorites} onFavorite={id => setFavorites(toggleFavorite(id))} onGuide={() => setGuide(true)} />}
+      {!code && game && <RoomList key={game.id} policy={policies[game.id]} {...{ game, connected, canRestore: tokenFor }}
         recent={verifiedRecent?.game === game.id ? verifiedRecent : null} onRecent={returnToRoom}
         onBack={() => navigate(null)} onCreate={() => showEntry('create', game)} onJoin={(fixedCode, observe) => {
           if (tokenFor(fixedCode)) {
@@ -356,7 +373,7 @@ export default function App({ accessRoom }) {
             return;
           }
           setError('');
-          setEntry({ mode: 'join', fixedCode, observe });
+          setEntry({ mode: 'join', fixedCode, observe, game });
         }} />}
       {code && room && <Room key={room.code} {...{ room, connected, send, notify, leave }} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
@@ -364,7 +381,7 @@ export default function App({ accessRoom }) {
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}
       </main>}
       {(entry || showInvite) && !guide && <Entry key={showInvite ? code : entry.fixedCode ?? entry.mode} mode={entry?.mode ?? 'join'}
-        game={entry?.game} code={showInvite ? code : entry?.fixedCode} initialObserve={entry?.observe}
+        game={entry?.game ?? (joinGame?.code === code ? joinGame.game : undefined)} policy={policies[entry?.game?.id]} code={showInvite ? code : entry?.fixedCode} initialObserve={entry?.observe}
         initialName={name} {...{ submit, pending, connected, error }}
         onClose={() => {
           if (pending) return;

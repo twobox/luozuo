@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, Shield } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, Shield } from 'lucide-react';
 import { Logo } from './components/Common.jsx';
 import { socket } from './socket.js';
 import { recentRoom, roomCodeFromPath } from './roomHistory.js';
@@ -8,6 +8,7 @@ import './styles.css';
 import './access.css';
 
 const GameApp = lazy(() => import('./main.jsx'));
+const Dashboard = lazy(() => import('./components/AdminPanel.jsx').then(module => ({ default: module.AdminPanel })));
 const admin = /^\/admin\/?$/.test(window.location.pathname);
 const endpoint = admin ? '/api/admin' : '/api/auth';
 
@@ -33,9 +34,9 @@ async function authRequest(path, method = 'GET', data) {
   return result;
 }
 
-function AccessFrame({ children }) {
+function AccessFrame({ children, dashboard }) {
   return (
-    <div className="access-page">
+    <div className={'access-page' + (dashboard ? ' admin-layout' : '')}>
       <header className="site-header">
         <div className="container header-inner">
           <Logo onClick={() => window.location.assign('/')} />
@@ -138,7 +139,7 @@ function Login({ onAuthenticated, message }) {
     <>
       <span className="dialog-icon"><Icon size={24} /></span>
       <h1>{admin ? '管理后台' : '进入落座'}</h1>
-      <p className="access-description">{admin ? '使用管理员密码登录，管理好友的访问口令。'
+      <p className="access-description">{admin ? '使用管理员密码登录，管理服务与房间配置。'
         : window.location.pathname.startsWith('/room/') ? '选择快捷选项即可免输访问口令。' : '选择快捷选项进入游戏大厅。'}</p>
       {!admin && <QuickAccess onAuthenticated={onAuthenticated} />}
       {admin ? <form onSubmit={submit}>
@@ -160,7 +161,7 @@ function Login({ onAuthenticated, message }) {
   );
 }
 
-function AdminPanel({ onSignedOut }) {
+function AccessPasswordForm({ onSignedOut }) {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
@@ -190,25 +191,9 @@ function AdminPanel({ onSignedOut }) {
     }
   }
 
-  async function signOut() {
-    setBusy(true);
-    try {
-      await authRequest('/logout', 'POST');
-      onSignedOut();
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <>
-      <div className="admin-top">
-        <span className="dialog-icon"><Shield size={24} /></span>
-        <button className="text-button" onClick={signOut} disabled={busy}><LogOut size={17} /> 退出后台</button>
-      </div>
-      <h1>访问口令</h1>
+      <h2>大厅访问口令</h2>
       <p className="access-description">保存后，旧口令立即失效。已在线的好友需要用新口令重新验证。</p>
       <form onSubmit={update}>
         <PasswordField label="新访问口令" name="new-password" value={password} autoComplete="new-password"
@@ -302,8 +287,8 @@ function AccessGate() {
 
   if (!admin && status === 'ready') return <GameSession {...{ onRevoked, refreshStatus, accessRoom }} />;
   return (
-    <AccessFrame>
-      {status === 'ready' && <AdminPanel onSignedOut={onRevoked} />}
+    <AccessFrame dashboard={admin && status === 'ready'}>
+      {status === 'ready' && <Suspense fallback={<p className="access-loading" role="status"><LoaderCircle className="spinning" size={19} /> 正在打开后台…</p>}><Dashboard request={authRequest} onSignedOut={onRevoked} accessForm={<AccessPasswordForm onSignedOut={onRevoked} />} /></Suspense>}
       {status === 'loading' && <p className="access-loading" role="status"><LoaderCircle className="spinning" size={19} /> 正在连接…</p>}
       {status === 'locked' && <Login {...{ onAuthenticated, message }} />}
       {status === 'error' && <>
