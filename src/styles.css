@@ -115,6 +115,19 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .header-action { margin-left: auto; min-height: 39px; border-radius: 10px; }
 .header-action.mobile-guide, .room-back-arrow { display: none; }
 
+/* Opt-in room header destination. Empty slots do not change existing headers.
+   A populated slot may wrap as a unit without compressing the main navigation. */
+.room-header-slot:empty { display: none; }
+.room-header-slot { min-width: 0; max-width: 100%; margin-left: auto; }
+.room-header:has(.room-header-slot:not(:empty)) { height: auto; min-height: 69px; }
+.room-header:has(.room-header-slot:not(:empty)) .header-inner {
+  min-height: 68px; height: auto; flex-wrap: wrap; gap: 4px 26px; padding-block: 8px;
+}
+.room-header:has(.room-header-slot:not(:empty)) .header-inner > nav {
+  flex-shrink: 0; height: auto; gap: 24px;
+}
+.room-header:has(.room-header-slot:not(:empty)) .nav-item { min-height: 44px; white-space: nowrap; }
+
 .lobby { padding-top: 30px; }
 .hero {
   min-height: 373px; display: grid; grid-template-columns: 45% 55%; overflow: hidden;
@@ -360,6 +373,16 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .catalog-link { display: none; }
 }
 
+@media (max-width: 740px) {
+  .room-header:has(.room-header-slot:not(:empty)) { min-height: 0; }
+  .room-header:has(.room-header-slot:not(:empty)) .header-inner {
+    min-height: 0; gap: 0 10px; padding-block: 0 5px;
+  }
+  .room-header:has(.room-header-slot:not(:empty)) .header-action.mobile-guide { min-height: 44px; }
+  .room-header:has(.room-header-slot:not(:empty)) .room-header-slot {
+    flex: 1 1 100%; margin-left: 0; padding-top: 2px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: .001s !important; }
 }

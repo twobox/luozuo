@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, CircleHelp, DoorOpen, X } from 'lucide-react';
 
 export function Logo({ onClick }) {
@@ -10,7 +11,7 @@ export function Logo({ onClick }) {
   );
 }
 
-export function Header({ home, showGuide, showJoin, inRoom, profileAction }) {
+export function Header({ home, showGuide, showJoin, inRoom, profileAction, roomHeaderRef }) {
   return (
     <header className={'site-header' + (inRoom ? ' room-header' : ' lobby-header')}>
       <div className="container header-inner">
@@ -22,7 +23,10 @@ export function Header({ home, showGuide, showJoin, inRoom, profileAction }) {
           <button className="nav-item guide-nav" onClick={showGuide}>玩法指南</button>
         </nav>
         {inRoom
-          ? <button className="text-button header-action mobile-guide" onClick={showGuide}><CircleHelp size={17} /> 玩法指南</button>
+          ? <>
+              <button className="text-button header-action mobile-guide" onClick={showGuide}><CircleHelp size={17} /> 玩法指南</button>
+              <div className="room-header-slot" ref={roomHeaderRef} />
+            </>
           : <div className="header-personal-actions">
               <button className="button button-outline header-action" onClick={showJoin}><DoorOpen size={17} /> <span>加入房间</span></button>
               {profileAction}
@@ -30,6 +34,12 @@ export function Header({ home, showGuide, showJoin, inRoom, profileAction }) {
       </div>
     </header>
   );
+}
+
+// A room owns its controls and state. The platform supplies only a destination;
+// React removes the portaled content on room unmount or game switch.
+export function RoomHeaderContent({ target, children }) {
+  return target ? createPortal(children, target) : children;
 }
 
 export function Dialog({ title, icon: Icon, children, onClose, className = '' }) {

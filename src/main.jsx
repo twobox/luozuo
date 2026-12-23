@@ -43,6 +43,7 @@ export default function App({ accessRoom }) {
   const [game, setGame] = useState(gameFromPath);
   const route = useRef(code);
   const [room, setRoom] = useState(null);
+  const [roomHeaderTarget, setRoomHeaderTarget] = useState(null);
   const joinedSocket = useRef(null);
   const replacedCode = useRef(null);
   const [name, setName] = useState(savedNickname);
@@ -359,7 +360,7 @@ export default function App({ accessRoom }) {
   const showInvite = code && !room && !restoring;
   return (
     <>
-      <Header home={leave} showGuide={() => setGuide(true)} showJoin={() => showEntry('join')} inRoom={Boolean(code)} profileAction={!code && <button type="button" className="profile-trigger" aria-label="个人资料与设置" title="个人资料与设置" onClick={() => setPreferences(true)}>
+      <Header roomHeaderRef={setRoomHeaderTarget} home={leave} showGuide={() => setGuide(true)} showJoin={() => showEntry('join')} inRoom={Boolean(code)} profileAction={!code && <button type="button" className="profile-trigger" aria-label="个人资料与设置" title="个人资料与设置" onClick={() => setPreferences(true)}>
         <ProfileAvatar avatar={avatar} /><span className="profile-trigger-name" dir="auto">{name || '我的'}</span><ChevronDown size={14} className="profile-trigger-chevron" />
       </button>} />
       {!code && !game && <Lobby onJoin={() => showEntry('join')}
@@ -375,7 +376,7 @@ export default function App({ accessRoom }) {
           setError('');
           setEntry({ mode: 'join', fixedCode, observe, game });
         }} />}
-      {code && room && <Room key={room.code} {...{ room, send, notify, leave }} connected={connected && (room.game !== 'music-room' || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
+      {code && room && <Room key={room.code} {...{ room, send, notify, leave, roomHeaderTarget }} connected={connected && (room.game !== 'music-room' || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
         {restoring ? <p role="status"><LoaderCircle className="spinning" size={22} /> 正在恢复房间…</p>
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}

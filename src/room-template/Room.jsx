@@ -7,7 +7,7 @@ import {
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
 import { categories, gameById, games } from '../../shared/games.js';
 import { request } from '../../src/socket.js';
-import { Dialog } from '../../src/components/Common.jsx';
+import { Dialog, RoomHeaderContent } from '../../src/components/Common.jsx';
 import { Avatar, InviteDialog } from './RoomUI.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 import { ExampleView as GameView } from './View.jsx';
@@ -147,7 +147,7 @@ export function Room({ room, ...props }) {
 }
 
 // Keep the same local chat instance while panes switch; reset only for a new room.
-function RoomContent({ room, connected, send, notify, leave, confirm, voice }) {
+function RoomContent({ room, connected, send, notify, leave, confirm, voice, roomHeaderTarget }) {
   const game = gameById.get(room.game);
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
@@ -202,26 +202,30 @@ function RoomContent({ room, connected, send, notify, leave, confirm, voice }) {
 
   return (
     <main className="container room-page room-scope-template">
-      <div className="room-title-row">
-        <div className="room-title">
-          <h1>{game.name}</h1>
-          <div className="room-label">房间 <b>{room.code}</b><span>· {room.members.filter(member => member.online).length} 人在线</span></div>
+      <RoomHeaderContent target={roomHeaderTarget}>
+        <div className="room-scope-template template-header">
+          <div className="room-title-row">
+            <div className="room-title">
+              <h1>{game.name}</h1>
+              <div className="room-label">房间 <b>{room.code}</b><span>· {room.members.filter(member => member.online).length} 人在线</span></div>
+            </div>
+            <div className="room-actions">
+              {host && !IS_VOICE_ROOM && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
+                title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
+                <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
+              </button>}
+              {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
+                aria-label="游戏全屏" title="游戏全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
+              <button type="button" className="button button-outline template-toolbar" disabled={!connected || inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>
+              {!INLINE_FULLSCREEN && <FloatingVoiceControl {...{ voice, connected, shortcutVolume }} onShortcutVolumeChange={changeShortcutVolume} />}
+              <button type="button" className="icon-button template-chat-entry" onClick={openChat} aria-label={unread ? `房间聊天，${unread} 条未读消息` : '房间聊天'} title="房间聊天">
+                <MessageCircle size={20}/>{unread > 0 && <span className="template-unread">{unread > 99 ? '99+' : unread}</span>}
+              </button>
+              <button type="button" className="icon-button" onClick={leave} aria-label="退出房间" title="退出房间"><LogOut size={19}/></button>
+            </div>
+          </div>
         </div>
-        <div className="room-actions">
-          {host && !IS_VOICE_ROOM && <button className="button button-outline switch-game" disabled={active || !connected} aria-label="切换游戏"
-            title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
-            <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
-          </button>}
-          {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
-            aria-label="游戏全屏" title="游戏全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
-          <button type="button" className="button button-outline template-toolbar" disabled={!connected || inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>
-          {!INLINE_FULLSCREEN && <FloatingVoiceControl {...{ voice, connected, shortcutVolume }} onShortcutVolumeChange={changeShortcutVolume} />}
-          <button type="button" className="icon-button template-chat-entry" onClick={openChat} aria-label={unread ? `房间聊天，${unread} 条未读消息` : '房间聊天'} title="房间聊天">
-            <MessageCircle size={20}/>{unread > 0 && <span className="template-unread">{unread > 99 ? '99+' : unread}</span>}
-          </button>
-          <button type="button" className="icon-button" onClick={leave} aria-label="退出房间" title="退出房间"><LogOut size={19}/></button>
-        </div>
-      </div>
+      </RoomHeaderContent>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。{room.seats.length > 0 ? "房间会暂时保留你的座位。" : "恢复后将同步房间。"}</div>}
       <div className="room-grid">
         <div className="room-main">

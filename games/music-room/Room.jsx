@@ -1,7 +1,7 @@
 import './room.css';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronsDown, ChevronsUp, Crown, Headphones, Link2, ListMusic, LogOut, MessageCircle, Mic, MicOff, Search, Send, Settings2, Smile, Users, Volume2, WifiOff } from 'lucide-react';
-import { Dialog } from '../../src/components/Common.jsx';
+import { Dialog, RoomHeaderContent } from '../../src/components/Common.jsx';
 import { request } from '../../src/socket.js';
 import { reactions, chatVoices } from '../../shared/games.js';
 import { InviteDialog, Avatar } from './RoomUI.jsx';
@@ -95,7 +95,7 @@ function Chat({ room, connected, send, visible }) {
     </form>
   </section>;
 }
-export function Room({ room, connected, send, notify, leave, voice }) {
+export function Room({ room, connected, send, notify, leave, voice, roomHeaderTarget }) {
   const desktop = useDesktop();
   const [desktopTab,setDesktopTab] = useState('search');
   const [mobileTab,setMobileTab] = useState('queue');
@@ -137,9 +137,18 @@ export function Room({ room, connected, send, notify, leave, voice }) {
     catch(error){notify(error.message);}finally{setInviting(false);}
   }
   return <main className="container room-scope-music-room">
-    <div className="music-room-title"><div className="music-title-text"><span className="music-title-icon"><Headphones size={24}/></span><div><h1>音乐房</h1><span>房间 {room.code}<b className="music-title-online"> · {room.members.filter(m=>m.online).length} 人在线</b></span></div></div>
-      <div className="music-title-actions">{host && <button type="button" className="button button-outline" onClick={()=>setSettings(true)} aria-label="音乐房权限"><Settings2 size={18}/><span>权限</span></button>}<button className="button button-primary" disabled={!connected||inviting} onClick={invite}><Link2 size={18}/><span>邀请好友</span></button><button className="icon-button" onClick={leave} aria-label="退出房间"><LogOut size={20}/></button></div>
-    </div>
+    <RoomHeaderContent target={roomHeaderTarget}>
+      <div className="room-scope-music-room music-header">
+        <div className="music-room-title">
+          <div className="music-title-text"><span className="music-title-icon" aria-hidden="true"><Headphones size={21}/></span><div><h1>音乐房</h1><span className="music-title-meta">房间 {room.code}<b className="music-title-online"> · {room.members.filter(m=>m.online).length} 人在线</b></span></div></div>
+          <div className="music-title-actions">
+            {host && <button type="button" className="button button-outline" onClick={()=>setSettings(true)} aria-label="音乐房权限" title="音乐房权限"><Settings2 size={18}/><span>权限</span></button>}
+            <button type="button" className="button button-primary" disabled={!connected||inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>
+            <button type="button" className="icon-button" onClick={leave} aria-label="退出房间" title="退出房间"><LogOut size={20}/></button>
+          </div>
+        </div>
+      </div>
+    </RoomHeaderContent>
     {!connected&&<p className="music-reconnect" role="status"><WifiOff size={18}/> 网络重连中，恢复后将同步房间。</p>}
     <div className="music-layout">
       <div className="music-stage">
