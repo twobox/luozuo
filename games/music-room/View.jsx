@@ -79,10 +79,11 @@ export function MiniPlayer({ room, connected, player, action, onExpand }) {
 function TrackRow({ room, track, children, ...props }) {
   return <div className="music-track" {...props}><Cover room={room} track={track}/><div className="music-track-info"><strong title={track.title}>{track.title}</strong><span>{track.artist}{track.requestedBy ? ' · ' + track.requestedBy : track.album ? ' · ' + track.album : ''}</span></div>{children}</div>;
 }
-function MoreMenu({ title, children }) {
+function MoreMenu({ title, children, visible }) {
   const ref = useRef(null), menuRef = useRef(null);
   const [position,setPosition] = useState(null);
-  const open=!!position;
+  const open=visible&&!!position;
+  useEffect(()=>{if(!visible)setPosition(null);},[visible]);
   function locate() {
     const box=ref.current?.getBoundingClientRect();
     if(!box||box.bottom<=0||box.top>=window.innerHeight)return null;
@@ -100,9 +101,9 @@ function MoreMenu({ title, children }) {
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);window.removeEventListener('resize',reposition);window.removeEventListener('scroll',reposition,true);};
   },[open]);
   const root = ref.current?.closest('.room-scope-music-room');
-  return <><button ref={ref} className="icon-button music-more" type="button" aria-label={title} title={title} aria-expanded={open} onClick={()=>setPosition(open?null:locate())}><Ellipsis size={22}/></button>{position&&root&&createPortal(<div ref={menuRef} className="music-more-menu" style={position} onClick={e=>{if(e.target.closest('button'))setPosition(null);}}>{children}</div>,root)}</>;
+  return <><button ref={ref} className="icon-button music-more" type="button" aria-label={title} title={title} aria-expanded={open} onClick={()=>setPosition(open?null:locate())}><Ellipsis size={22}/></button>{open&&root&&createPortal(<div ref={menuRef} className="music-more-menu" style={position} onClick={e=>{if(e.target.closest('button'))setPosition(null);}}>{children}</div>,root)}</>;
 }
-export function Queue({ room, connected, action, setTab }) {
+export function Queue({ room, connected, action, setTab, visible }) {
   const queue = room.music.queue, canReorder = connected && canControl(room,'reorder'), canRemove = connected && canControl(room,'remove');
   const [drag, setDrag] = useState(null);
   const moving = useRef(null), listRef = useRef(null);
@@ -134,7 +135,7 @@ export function Queue({ room, connected, action, setTab }) {
     {!queue.length ? <div className="music-empty"><ListMusic size={30}/><strong>队列还是空的</strong><span>点几首喜欢的歌，轮流播放。</span></div> : <div ref={listRef} className="music-track-list music-queue-list">
       {queue.map((track, i) => <TrackRow key={track.itemId} {...{ room, track }} data-queue-item={track.itemId} className={'music-track music-queue-track'+(drag?.itemId===track.itemId?' dragging':'')+(drag?.targetId===track.itemId?' drop-'+drag.to:'')}><div className="music-queue-actions">
         {canReorder && <button className="music-drag icon-button" title="拖动调整顺序，更多菜单也可排序" aria-label={'拖动排序 '+track.title} onPointerDown={e=>startDrag(e,track.itemId)} onPointerMove={moveDrag} onPointerUp={()=>endDrag(true)} onPointerCancel={()=>endDrag(false)} onLostPointerCapture={()=>endDrag(false)}><GripVertical size={20}/></button>}
-        {(canReorder || canRemove) && <MoreMenu title={'更多操作 '+track.title}>
+        {(canReorder || canRemove) && <MoreMenu title={'更多操作 '+track.title} visible={visible}>
           {canReorder && <><button disabled={i===0} onClick={() => action('reorder',{itemId:track.itemId,to:'top'})}><ArrowUpToLine size={16}/> 移到最前</button><button disabled={i===0} onClick={() => action('reorder',{itemId:track.itemId,to:'up'})}><ArrowUp size={16}/> 上移</button><button disabled={i===queue.length-1} onClick={() => action('reorder',{itemId:track.itemId,to:'down'})}><ArrowDown size={16}/> 下移</button></>}
           {canRemove && <button className="music-remove" onClick={()=>action('remove',{itemId:track.itemId})}><Trash2 size={16}/> 移除</button>}
         </MoreMenu>}

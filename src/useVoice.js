@@ -42,7 +42,7 @@ export function useVoice({ members, connected, notify, game }) {
   const operation = useRef(0);
   const [enabled, setEnabled] = useState(false);
   // Active speaker state is only consumed by music rooms. Other games keep their existing voice behavior.
-  const [speaking, setSpeaking] = useState(false);
+  const [activeSpeakerIds, setActiveSpeakerIds] = useState([]);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [volume, setVolumeState] = useState(initialVolume);
@@ -58,7 +58,7 @@ export function useVoice({ members, connected, notify, game }) {
 
   const disconnect = useCallback(() => {
     intentionalDisconnect.current = true;
-    setSpeaking(false);
+    setActiveSpeakerIds(previous => previous.length ? [] : previous);
     roomRef.current?.disconnect();
     roomRef.current = null;
     removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
@@ -109,7 +109,8 @@ export function useVoice({ members, connected, notify, game }) {
     const room = new Room({ adaptiveStream: false, dynacast: false, webAudioMix: true });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
     if (game === 'music-room') room.on(RoomEvent.ActiveSpeakersChanged, speakers => {
-      setSpeaking(speakers.length > 0);
+      const ids = speakers.map(speaker => speaker.identity);
+      setActiveSpeakerIds(previous => previous.length === ids.length && ids.every(id => previous.includes(id)) ? previous : ids);
     });
     room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
       const trackKey = audioTrackKey(track, participant);
@@ -124,7 +125,7 @@ export function useVoice({ members, connected, notify, game }) {
     room.on(RoomEvent.Disconnected, () => {
       if (intentionalDisconnect.current || !mounted.current) return;
       roomRef.current = null;
-      setSpeaking(false);
+      setActiveSpeakerIds(previous => previous.length ? [] : previous);
       removeAttachedAudio(audioElements.current, attachedAudioByTrack.current);
       setEnabled(false);
       setMuted(false);
@@ -187,5 +188,5 @@ export function useVoice({ members, connected, notify, game }) {
     }
   }
 
-  return { enabled, muted, busy, volume, setVolume, voiceMembers, toggle, toggleMute, speaking };
+  return { enabled, muted, busy, volume, setVolume, voiceMembers, toggle, toggleMute, speaking: activeSpeakerIds.length > 0, activeSpeakerIds };
 }
