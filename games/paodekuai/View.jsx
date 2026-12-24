@@ -222,7 +222,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
   );
 }
 
-export function PaodekuaiView({ room, connected, send, confirm, invite, fullscreen, voice, shortcutVolume, onShortcutVolumeChange }) {
+export function PaodekuaiView({ room, connected, send, confirm, fullscreen, voice, shortcutVolume, onShortcutVolumeChange }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -467,11 +467,6 @@ export function PaodekuaiView({ room, connected, send, confirm, invite, fullscre
                   <button type="button" className="button pdk-primary" disabled={!connected || !allReady || pending}
                     onClick={() => submit('match:start')}>
                     <Play size={16} /> 开始游戏
-                  </button>
-                )}
-                {!allReady && (
-                  <button type="button" className="button pdk-secondary" disabled={!connected} onClick={invite}>
-                    邀请好友
                   </button>
                 )}
               </div>

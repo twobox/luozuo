@@ -9,10 +9,14 @@ import { choosePaodekuaiBotAction } from '../bots/paodekuai-local.js';
 import { choosePaodekuaiV2BotAction } from '../bots/paodekuai-v2-local.js';
 import { chooseFengxinMahjongBotAction } from '../bots/fengxin-mahjong-local.js';
 import { chooseTexasHoldemBotAction } from '../bots/texas-holdem-local.js';
+import { chooseXiangqiBotAction } from '../bots/xiangqi-local.js';
+import { chooseGoBotAction } from '../bots/go-local.js';
 import { chooseCheckersBotAction } from '../bots/checkers-local.js';
 
 export function chooseBotAction({ game, seat, difficulty, view }) {
   if (game === 'gomoku') return botAction(view, seat, difficulty);
+  if (game === 'xiangqi') return chooseXiangqiBotAction({ seat, difficulty, view });
+  if (game === 'go') return chooseGoBotAction({ seat, difficulty, view });
   if (game === 'checkers') return chooseCheckersBotAction({ seat, difficulty, view });
   if (game === 'zhajinhua') return chooseZhajinhuaBotAction({ seat, difficulty, view });
   if (game === 'niuniu') return chooseNiuniuBotAction({ seat, difficulty, view });

@@ -17,7 +17,7 @@ const INLINE_FULLSCREEN = false;
 
 
 
-function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, inviting }) {
+function Players({ room, connected, send, onAddBot, onRemoveBot }) {
   const active = Boolean(room.match && !room.match.result);
   const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
   return (
@@ -26,9 +26,6 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
         <h2><Users size={18} /> 房间成员</h2>
         <div className="side-heading-right">
           <span>{room.members.filter(member => member.online).length} 人在线</span>
-          <button type="button" className="button button-small button-primary" disabled={!connected || inviting} onClick={onInvite}>
-            <Link2 size={14} /> 邀请好友
-          </button>
         </div>
       </div>
       <div className="seats">
@@ -316,9 +313,8 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
           </button>}
           {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
             aria-label="牌桌全屏" title="牌桌全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
-          {IS_VOICE_ROOM
-            ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
-            : !INLINE_FULLSCREEN && <VoiceAction {...{ voice, connected }} />}
+          <button className="button button-outline" disabled={!connected || inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18} /><span>邀请好友</span></button>
+          {!IS_VOICE_ROOM && !INLINE_FULLSCREEN && <VoiceAction {...{ voice, connected }} />}
         </div>
       </div>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
@@ -336,7 +332,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
           </PlayStage>
         </div>
         <aside className="room-side">
-          {!IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
+          {!IS_VOICE_ROOM && <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
           <RoomChat {...{ room, connected, send }} />
           <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>

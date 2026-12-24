@@ -52,7 +52,7 @@ function Board({ state, enabled, side, onPlay }) {
   );
 }
 
-export function GomokuView({ room, connected, send, confirm, invite, fullscreen }) {
+export function GomokuView({ room, connected, send, confirm, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
@@ -125,8 +125,7 @@ export function GomokuView({ room, connected, send, confirm, invite, fullscreen 
       </div>
       <div className="gomoku-board-footer">
         {!active && <span>15 × 15 棋盘</span>}
-        {active || canStart ? <span className="gomoku-board-rule">五子连珠 · 黑棋先手</span>
-          : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
+        <span className="gomoku-board-rule">五子连珠 · 黑棋先手</span>
         <div className="gomoku-board-footer-actions">
           {active && ownSeat && <button className="icon-button" type="button"
             disabled={!available || pending || offer || !canUndo(state, ownSeat.id)}

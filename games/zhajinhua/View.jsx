@@ -160,7 +160,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn, selectable, onSelect })
   return <div className={classes} aria-current={isTurn || undefined}>{content}</div>;
 }
 
-export function ZhajinhuaView({ room, connected, send, invite, fullscreen }) {
+export function ZhajinhuaView({ room, connected, send, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -302,11 +302,6 @@ export function ZhajinhuaView({ room, connected, send, invite, fullscreen }) {
                 {host && (
                   <button type="button" className="button zjh-primary" disabled={!connected || !allReady || busy} onClick={startMatch}>
                     <Play size={16} /> 开始对局
-                  </button>
-                )}
-                {!allReady && (
-                  <button type="button" className="button zjh-secondary" disabled={!connected} onClick={invite}>
-                    邀请好友
                   </button>
                 )}
               </div>

@@ -8,7 +8,7 @@ const width = 8;
 
 const resultDetails = { score: '安全格已经全部揭开', draw: '双方得分相同', forfeit: '对手认输' };
 
-export function MinesweeperView({ room, connected, send, confirm, invite, fullscreen }) {
+export function MinesweeperView({ room, connected, send, confirm, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
@@ -67,7 +67,6 @@ export function MinesweeperView({ room, connected, send, confirm, invite, fullsc
           onClick={async () => { setPending(true); try { await send('match:start'); } finally { setPending(false); } }}>
           {result ? <RotateCcw size={17} /> : <Play size={17} />}{result ? '再来一局' : '开始游戏'}
         </button>}
-        {!active && !canStart && <button className="text-button number-invite" onClick={invite}>邀请朋友加入</button>}
       </div>
     </section>
   );

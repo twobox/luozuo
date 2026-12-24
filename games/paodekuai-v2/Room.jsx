@@ -58,7 +58,7 @@ function useV2Voice(voice) {
 
 
 
-function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, inviting }) {
+function Players({ room, connected, send, onAddBot, onRemoveBot }) {
   const active = Boolean(room.match && !room.match.result);
   const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
   return (
@@ -67,9 +67,6 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
         <h2><Users size={18} /> 房间成员</h2>
         <div className="side-heading-right">
           <span>{room.members.filter(member => member.online).length} 人在线</span>
-          <button type="button" className="button button-small button-primary" disabled={!connected || inviting} onClick={onInvite}>
-            <Link2 size={14} /> 邀请好友
-          </button>
         </div>
       </div>
       <div className="seats">
@@ -431,6 +428,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
             title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
             <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
           </button>}
+          {!immersive && <button type="button" className="button button-outline pdk-invite-tool" disabled={!connected || inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>}
           {host && <button className="button button-outline settings-button" disabled={active || !connected}
             aria-label="房间设置" title={active ? '这局结束后才能修改设置' : '房间设置'} onClick={() => setSettingsDialog(true)}><Settings2 size={17} /><span>设置</span></button>}
         </div>
@@ -439,7 +437,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
       <div className="room-grid">
         <div className="room-main">
           <div className="play-stage">
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat }} mobileChat={mobileChat} hasChatDraft={hasChatDraft} floatChatEntry={Boolean(mobileChat && layout?.entry)}
+            <GameView key={room.game} {...{ room, connected, send, confirm, invite, inviting, voice, immersive, chatOpen, unreadChat }} mobileChat={mobileChat} hasChatDraft={hasChatDraft} floatChatEntry={Boolean(mobileChat && layout?.entry)}
               shortcutVolume={shortcutVolume} onShortcutVolumeChange={changeShortcutVolume} onAvatar={() => setAvatarOpen(true)} onRoom={toggleChat} onRoomInfo={() => setRoomInfoOpen(true)}
               onLeave={leave} onReturnToRoom={returnToRoom} />
           </div>
@@ -447,7 +445,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
         <aside className="room-side" aria-label="房间与聊天"
           style={mobileChat && layout ? { ...chatPosition(layout.composer), '--pdk-popup-height': layout.popupHeight + 'px' } : undefined}
           data-expand={mobileChat ? layout?.expand : undefined}>
-          {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
+          {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
           <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, mobileChat }} voiceVolume={shortcutVolume}
             previewEnabled={chatPreview.enabled} onTogglePreview={chatPreview.toggle} onDraftChange={setHasChatDraft} onClose={closeChat} onLeave={leave} />
@@ -458,7 +456,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
       {avatarOpen && <AvatarPicker member={selfMember} onChoose={chooseAvatar} pending={avatarPending} onClose={() => setAvatarOpen(false)}/>}
       {roomInfoOpen && immersive && <Dialog title={'房间 ' + room.code} icon={Users} onClose={() => setRoomInfoOpen(false)}>
         <div className="pdk-room-info-content">
-          <Players {...{ room, connected, send, inviting }} onInvite={() => { setRoomInfoOpen(false); void invite(); }}
+          <Players {...{ room, connected, send }}
             onAddBot={seatId => { setRoomInfoOpen(false); setBotDialog({ seatId }); }}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
           <button type="button" className="button button-outline" disabled={!connected} onClick={() => { setRoomInfoOpen(false); setAvatarOpen(true); }}><Avatar member={selfMember}/> 选择头像</button>

@@ -1,8 +1,8 @@
 export const size=19;
 export const seats=[{id:'black',label:'黑棋',detail:'先手'},{id:'white',label:'白棋',detail:'后手'}];
 const opp=s=>s==='black'?'white':'black';
-function around(i){const x=i%size,y=Math.floor(i/size),a=[];if(x)a.push(i-1);if(x<size-1)a.push(i+1);if(y)a.push(i-size);if(y<size-1)a.push(i+size);return a}
-function group(board,start){const side=board[start], stones=[], liberties=new Set(), seen=new Set([start]), q=[start];while(q.length){const i=q.pop();stones.push(i);for(const n of around(i)){if(board[n]===side&&!seen.has(n)){seen.add(n);q.push(n)}else if(!board[n])liberties.add(n)}}return {stones,liberties}}
+export function around(i){const x=i%size,y=Math.floor(i/size),a=[];if(x)a.push(i-1);if(x<size-1)a.push(i+1);if(y)a.push(i-size);if(y<size-1)a.push(i+size);return a}
+export function group(board,start){const side=board[start], stones=[], liberties=new Set(), seen=new Set([start]), q=[start];while(q.length){const i=q.pop();stones.push(i);for(const n of around(i)){if(board[n]===side&&!seen.has(n)){seen.add(n);q.push(n)}else if(!board[n])liberties.add(n)}}return {stones,liberties}}
 function capture(board, side){let removed=0;for(let i=0;i<board.length;i++)if(board[i]===side){const g=group(board,i);if(!g.liberties.size){for(const x of g.stones){board[x]=null;removed++}}}return removed}
 export function createState(){return {id:globalThis.crypto.randomUUID(),version:0,board:Array(size*size).fill(null),turn:'black',moves:0,last:null,history:[],offer:null,notice:null,passes:0,ko:null,score:null}}
 export function view({history,...state}){return {...state,undoAvailable:canUndo({...state,history})}}

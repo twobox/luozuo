@@ -1005,3 +1005,51 @@ test('公共头像在创建、加入、切换游戏及重连中保持；只公�
     assert.equal(reset.room.members.find(m => m.id === selfId).pdkAvatar, undefined);
   } finally { await env.cleanup(); }
 });
+
+test('象棋和围棋一位真人从空房添加机器人，自动应手并支持换局', async () => {
+  const env = await startRuntime({ botDelay: 40 });
+  const ack = (client,event,payload={}) => client.timeout(2500).emitWithAck(event,payload);
+  const waitFor = async predicate => {
+    for (let i=0;i<300;i++) { if (predicate()) return; await delay(10); }
+    assert.fail('未收到预期机器人对局状态');
+  };
+  try {
+    for (const game of ['xiangqi','go']) {
+      const client=await env.connectClient(await env.loginCookie());
+      let room;
+      client.on('room:update',v=>{room=v;});
+      const created=await ack(client,'room:create',{name:'棋手',game});
+      assert.ok(created.ok,created.error);
+      const seat=created.room.seats.find(s=>!s.playerId);
+      assert.ok((await ack(client,'room:bot',{seatId:seat.id,difficulty:'standard'})).ok);
+      await waitFor(()=>room?.members.some(m=>m.bot));
+      const bot=room.members.find(m=>m.bot);
+      assert.equal(bot.botDifficultyName,'标准');
+      assert.ok((await ack(client,'match:start')).ok);
+      await waitFor(()=>room.match?.state.version===0);
+      let state=room.match.state;
+      const fields=game==='xiangqi'?{from:54,to:45}:{index:140};
+      assert.ok((await ack(client,'match:play',{id:state.id,version:state.version,type:'move',...fields})).ok);
+      await waitFor(()=>room.match?.state.version>=2);
+      assert.equal(room.match.state.turn,game==='xiangqi'?'red':'black');
+      assert.equal(room.match.paused,false);
+      if(game==='xiangqi'){
+        state=room.match.state;
+        assert.equal(state.history.length,2);
+        assert.ok((await ack(client,'match:play',{id:state.id,version:state.version,type:'undo'})).ok);
+        await waitFor(()=>room.match.state.history.length===0);
+        assert.equal(room.match.state.turn,'red');
+      }else assert.equal(room.match.state.board.filter(Boolean).length,2);
+      assert.ok((await ack(client,'match:forfeit')).ok);
+      await waitFor(()=>room.match.result);
+      const previous=room.match.state.id;
+      assert.ok((await ack(client,'match:start')).ok);
+      await waitFor(()=>room.match.state.id!==previous&&room.match.state.version>=1);
+      assert.equal(room.match.state.turn,seat.id);
+      assert.ok((await ack(client,'match:forfeit')).ok);
+      assert.ok((await ack(client,'room:bot',{action:'remove',botId:bot.id})).ok);
+      await waitFor(()=>!room.members.some(m=>m.bot));
+      client.disconnect();
+    }
+  }finally{await env.cleanup();}
+});

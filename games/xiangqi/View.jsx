@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ArrowDownUp, BookOpen, Clock3, Flag, Handshake, Minus, Play, RotateCcw, ScrollText,
+  ArrowDownUp, BookOpen, Bot, Clock3, Flag, Handshake, Minus, Play, RotateCcw, ScrollText,
   Trophy, Undo2, Users, Volume2, VolumeX, Minimize2,
 } from 'lucide-react';
 import { BoardOfferActions } from './BoardOfferActions.jsx';
@@ -32,7 +32,7 @@ function matchStatus({ match, canStart, host, myTurn, side, selfId }) {
     return [outcome === 'loss' ? Flag : outcome === 'draw' ? Minus : Trophy, title, detail];
   }
   if (!match) {
-    if (!canStart) return [Users, '等待玩家入座', '邀请一位朋友，或者等观战者入座。'];
+    if (!canStart) return [Users, '等待玩家入座', '可以添加机器人，或通过右上角邀请好友。'];
     return [Users, host ? '玩家已就绪' : '等待房主开局', '红方先手。'];
   }
   if (match.paused) return [Clock3, '等待玩家重连', '棋局已暂停，玩家回来后继续。'];
@@ -57,11 +57,12 @@ function matchStatus({ match, canStart, host, myTurn, side, selfId }) {
   return [Clock3, title, latest];
 }
 
-export function XiangqiView({ room, connected, send, confirm, invite, fullscreen }) {
+export function XiangqiView({ room, connected, send, confirm, fullscreen, onAddBot }) {
   const { match } = room;
   const state = match?.state;
   const side = room.seats.find(seat => seat.playerId === room.selfId)?.id;
   const host = room.hostId === room.selfId;
+  const emptySeat = room.seats.find(seat => !seat.playerId);
   const canStart = room.seats.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
   const active = Boolean(match && !match.result);
   const myTurn = active && side === state.turn;
@@ -105,7 +106,8 @@ export function XiangqiView({ room, connected, send, confirm, invite, fullscreen
       <div className={'play-status' + (enabled ? ' my-turn' : '')}>
         <span className="play-status-icon"><Icon size={20} /></span>
         <div className="xiangqi-status" role="status"><strong>{status}</strong><span>{detail}</span></div>
-        {!active && host && <button className="button button-primary start-button"
+        {!active && host && emptySeat && onAddBot ? <button className="button button-primary start-button"
+          disabled={!connected} onClick={() => onAddBot(emptySeat.id)}><Bot size={17} />添加机器人</button> : !active && host && <button className="button button-primary start-button"
           disabled={!connected || !canStart || pending} onClick={() => submit('match:start')}>
           {match?.result ? <RotateCcw size={17} /> : <Play size={17} />}{match?.result ? '再来一局' : '开始游戏'}
         </button>}
@@ -137,7 +139,6 @@ export function XiangqiView({ room, connected, send, confirm, invite, fullscreen
           onClick={sound.toggle}>{sound.enabled ? <Volume2 size={18} /> : <VolumeX size={18} />}音效</button>
         <button className="icon-button" type="button" onClick={() => setDialog('rules')}><BookOpen size={18} />规则</button>
       </div>
-      {!match && !canStart && <button className="text-button xiangqi-invite" onClick={invite}>邀请朋友加入</button>}
       {dialog === 'record' && <MoveRecord history={state?.history ?? []} onClose={() => setDialog(null)} />}
       {dialog === 'rules' && <XiangqiHelp onClose={() => setDialog(null)} />}
     </section>

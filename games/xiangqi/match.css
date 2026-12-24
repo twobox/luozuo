@@ -78,3 +78,7 @@
   :where(.room-scope-xiangqi) .seat-marker.seat7 { background: #574536; border-color: #a68669; }
   :where(.room-scope-xiangqi) .seat-marker.seat8 { background: #514d32; border-color: #9b9259; }
 }
+
+@media (max-width: 740px) {
+  :where(.room-scope-xiangqi) .play-status .start-button { min-height: 44px; }
+}

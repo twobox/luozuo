@@ -215,7 +215,7 @@ function RoomContent({ room, connected, send, notify, leave, confirm, voice, roo
       <div className="room-grid">
         <div className="room-main">
           <PlayStage fullscreen={fullscreen}>
-            <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, fullscreen }} />
+            <GameView key={room.game} {...{ room, connected, send, confirm, voice, fullscreen }} onAddBot={seatId => setBotDialog({ seatId })} />
           </PlayStage>
           <ChatPreview {...{ room }} enabled={previewEnabled} chatVisible={sideTab === 'chat'} onOpen={openChat}/>
         </div>

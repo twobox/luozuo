@@ -198,16 +198,6 @@ try {
       const made=await ack(host,'room:create',{game:id,name:'测试房主',avatarId:'fox',inviteOnly:false});assert.ok(made.ok,made.error);
       const {code}=made.room;
       const joined=await ack(guest,'room:join',{code,name:'测试好友',avatarId:'owl',observe:true});assert.ok(joined.ok,joined.error);
-      if(resizedRooms.has(id)||id==='paodekuai-v2'){
-        if(!botSupported(id)){
-          const seat=made.room.seats.find(seat=>!seat.playerId);
-          const seated=await ack(guest,'room:seat',{seatId:seat.id});assert.ok(seated.ok,seated.error);
-        } else {
-          for(const seat of made.room.seats.filter(seat=>!seat.playerId)){
-            const bot=await ack(host,'room:bot',{seatId:seat.id,difficulty:'easy'});assert.ok(bot.ok,bot.error);
-          }
-        }
-      }
       context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true});
       const [name,...value]=hCookie.split('=');
       await context.addCookies([{name,value:value.join('='),url:origin}]);
@@ -226,10 +216,41 @@ try {
       if(process.env.SMOKE_SCREENSHOTS&&id==='paodekuai-v2'){
         await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'brand-room-desktop.jpg'),type:'jpeg',quality:85,clip:{x:0,y:0,width:1280,height:320}});
       }
-      const invite=page.getByRole('button',{name:'邀请好友',exact:true}).first();await expectVisible(invite,'invite');await invite.click();
+      const invite=page.getByRole('button',{name:'邀请好友',exact:true});
+      const assertUniqueInvite=async()=>{
+        assert.equal(await invite.count(),1,'room should expose exactly one invite button');
+        assert.equal(await page.getByRole('button',{name:'邀请朋友加入',exact:true}).count(),0,'duplicate invite');
+        await expectVisible(invite,'invite');
+      };
+      await assertUniqueInvite();await invite.click();
       const dialog=page.locator('dialog[open]'),qr=dialog.locator('img[alt*="扫码加入"]');
       await expectVisible(qr,'QR invite');assert.match(await qr.getAttribute('src'),/^data:image\/png/);
       await dialog.getByRole('button',{name:'关闭',exact:true}).click();
+      await page.setViewportSize({width:320,height:700});
+      await assertUniqueInvite();
+      if(id==='xiangqi'||id==='go'){
+        await page.getByRole('button',{name:'添加机器人',exact:true}).tap();
+        await expectVisible(page.getByRole('dialog',{name:'添加机器人'}),'bot difficulty picker');
+        await page.getByRole('button',{name:'添加标准难度机器人',exact:true}).tap();
+        await expectVisible(page.getByRole('button',{name:'开始游戏',exact:true}),'start with bot');
+        assert.equal(await page.getByRole('button',{name:'开始游戏',exact:true}).isEnabled(),true);
+      } else if(resizedRooms.has(id)||id==='paodekuai-v2'){
+        if(!botSupported(id)){
+          const seat=made.room.seats.find(seat=>!seat.playerId);
+          const seated=await ack(guest,'room:seat',{seatId:seat.id});assert.ok(seated.ok,seated.error);
+        } else {
+          await page.setViewportSize({width:1280,height:800});
+          const add=page.getByRole('button',{name:'机器人',exact:true});
+          for(const seat of made.room.seats.filter(seat=>!seat.playerId)){
+            await add.first().click();
+            await page.getByRole('button',{name:'添加休闲难度机器人',exact:true}).click();
+            await page.getByRole('dialog',{name:'添加机器人'}).waitFor({state:'hidden'});
+          }
+        }
+      }
+      await page.setViewportSize({width:1280,height:800});
+      await assertUniqueInvite();
+      if(process.env.SMOKE_SCREENSHOTS&&id==='xiangqi') await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'xiangqi-desktop.jpg'),type:'jpeg',quality:88});
       if(id!=='music-room'){
         const avatar=page.locator('main.room-scope-'+id+' .avatar').filter({hasText:'🦉'});
         assert.ok(await avatar.count()>0||id==='paodekuai-v2','friend avatar not rendered');
@@ -255,7 +276,7 @@ try {
       }
       await page.setViewportSize({width:320,height:700});
       await page.waitForTimeout(200);
-      await invite.click();
+      await assertUniqueInvite();await invite.click();
       await expectVisible(qr,'mobile QR');
       const inviteBox=await dialog.boundingBox();
       assert.ok(inviteBox.x>=-1&&inviteBox.x+inviteBox.width<=321,'mobile invite clipped');
@@ -309,7 +330,22 @@ try {
           if(id==='go') assert.equal(await page.getByRole('button',{name:'悔棋',exact:true}).isDisabled(),true,'undo enabled on empty board');
           await point.tap();
           await expectVisible(page.getByRole('button',{name:/^H8 (黑棋|白棋)$/}),'mobile board move');
-          if(id==='go') assert.equal(await page.getByRole('button',{name:'悔棋',exact:true}).isEnabled(),true,'undo not enabled after move');
+          if(id==='go'){
+            assert.equal(await page.getByRole('button',{name:'悔棋',exact:true}).isEnabled(),true,'undo not enabled after move');
+            await expectVisible(page.locator('.go-board-stone.white:not(.go-ghost)').first(),'Go bot response');
+            assert.equal(await page.locator('.go-board-stone.white:not(.go-ghost)').count(),1);
+          }
+        }
+        if(id==='xiangqi'){
+          await page.locator('[data-square="54"]').tap();
+          await page.locator('[data-square="45"]').tap();
+          await expectVisible(page.locator('[data-square="45"] .xiangqi-piece.red'),'Xiangqi human move');
+          await page.waitForFunction(()=>document.querySelector('.xiangqi-status strong')?.textContent==='轮到你走棋');
+          await page.getByRole('button',{name:'棋谱',exact:true}).tap();
+          await expectVisible(page.locator('.xiangqi-record tbody tr').first(),'move record after bot reply');
+          assert.ok(await page.locator('.xiangqi-record tbody tr').count()>=1);
+          await page.locator('dialog[open]').getByRole('button',{name:'关闭',exact:true}).tap();
+          if(process.env.SMOKE_SCREENSHOTS) await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'xiangqi-mobile.jpg'),type:'jpeg',quality:88});
         }
         for(const size of phoneSizes) await verifyFullscreen(page,size,{sound:cardRooms.has(id)&&size.width===844,screenshot: id+'-active-fullscreen-'+size.width});
         await verifyFullscreen(page,phoneSizes[1],{fallback:true});
@@ -317,6 +353,10 @@ try {
       if(id==='paodekuai-v2'){
         await page.getByRole('button',{name:'开始游戏',exact:true}).click();
         await expectVisible(page.locator('main.pdk-immersive'),'immersive match');
+        await assertUniqueInvite();
+        await invite.tap();
+        await expectVisible(qr,'immersive QR');
+        await dialog.getByRole('button',{name:'关闭',exact:true}).tap();
         const more=page.getByRole('button',{name:'更多工具',exact:true});
         if(await more.isVisible())await more.click();
         const trigger=page.locator('button.voice-trigger').first();

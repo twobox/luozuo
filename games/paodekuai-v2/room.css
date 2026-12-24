@@ -686,3 +686,8 @@
 :where(.room-scope-paodekuai-v2) .room-invite-actions .button { flex:1 1 auto; min-height:44px; }
 :where(.room-scope-paodekuai-v2) .room-invite-main { width:100%; }
 :where(.room-scope-paodekuai-v2) .room-invite-save { display:flex; align-items:center; gap:6px; min-height:44px; }
+
+@media (max-width: 740px) {
+  :where(.room-scope-paodekuai-v2) .room-actions .pdk-invite-tool { min-width: 44px; min-height: 44px; }
+  :where(.room-scope-paodekuai-v2) .room-actions .pdk-invite-tool span { display: none; }
+}

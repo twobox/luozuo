@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Bot, Check, ChevronDown, Crown, Flag, Link2, MessageCircle, Mic, Minimize2, Play, RotateCcw, UserRoundPlus, WifiOff } from 'lucide-react';
+import { Bot, Check, ChevronDown, Crown, Flag, MessageCircle, Mic, Minimize2, Play, RotateCcw, UserRoundPlus, WifiOff } from 'lucide-react';
 import { campNames, hasLegalMove, minPlayers, seats } from './rules.js';
 import { goalCount, previewBoard, seatsForView, targetsFor, viewRotation } from './boardGeometry.js';
 import { CheckersBoard, pieceColors } from './Board.jsx';
@@ -42,7 +42,7 @@ function PlayerCard({ slot, seat, member, room, board, turn, active, connected, 
   </div>;
 }
 
-export function CheckersView({ room, connected, send, confirm, invite, inviting, onAddBot, openChat, unread = 0, fullscreen }) {
+export function CheckersView({ room, connected, send, confirm, onAddBot, openChat, unread = 0, fullscreen }) {
   const state = room.match?.state;
   const own = room.seats.find(seat => seat.playerId === room.selfId);
   const ownId = own?.id;
@@ -154,8 +154,6 @@ export function CheckersView({ room, connected, send, confirm, invite, inviting,
         {!active && host && onAddBot && suggestedBotSeat && <button type="button" className="button button-outline checkers-add-bot"
           disabled={!connected} title={`添加${suggestedBotSeat.label}机器人`} aria-label={`添加${suggestedBotSeat.label}机器人`}
           onClick={() => onAddBot(suggestedBotSeat.id)}><Bot size={16} />机器人</button>}
-        {!active && !result && <button className="icon-button" disabled={!connected || inviting} aria-label="邀请好友"
-          title="邀请好友" onClick={invite}><Link2 size={19} /></button>}
         {openChat && !fullscreen?.isFullscreen && <button className="icon-button checkers-mobile-chat-launch" aria-label="打开聊天"
           onClick={openChat}><MessageCircle size={20} />{unread > 0 && <b>{Math.min(unread, 99)}</b>}</button>}
       </div>

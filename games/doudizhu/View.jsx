@@ -273,7 +273,7 @@ function UndoActions({ offer, seat, disabled, act }) {
   </>;
 }
 
-export function DoudizhuView({ room, connected, send, confirm, invite, fullscreen }) {
+export function DoudizhuView({ room, connected, send, confirm, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const memberFor = id => room.members.find(member => member.id === id);
@@ -510,7 +510,6 @@ export function DoudizhuView({ room, connected, send, confirm, invite, fullscree
             <span className="dd-waiting-mark"><Spade size={36} aria-hidden="true" /></span>
             <h2 role="status">{status}</h2>
             {!canStart && <p>三人入座并全部准备后自动发牌。</p>}
-            {!canStart && <button type="button" className="dd-invite" onClick={invite}>邀请朋友加入</button>}
             {ownSeat && (
               <button
                 type="button"

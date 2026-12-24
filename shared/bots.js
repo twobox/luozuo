@@ -2,7 +2,7 @@ export const BOT_NAME = '小落';
 
 export const BOT_GAMES = [
   'gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai', 'paodekuai-v2',
-  'fengxin-mahjong', 'texas-holdem', 'checkers',
+  'fengxin-mahjong', 'texas-holdem', 'checkers', 'xiangqi', 'go',
 ];
 
 export const BOT_DIFFICULTIES = [
@@ -53,6 +53,16 @@ const difficultyDescriptions = {
     easy: '优先落子和防守，适合熟悉玩法。',
     standard: '平衡进攻和防守。',
     hard: '更重视连续进攻和关键点。',
+  },
+  xiangqi: {
+    easy: '基础合法走棋，兼顾吃子和护子。',
+    standard: '搜索对手的应手，兼顾攻守。',
+    hard: '在限时内进一步搜索攻防变化。',
+  },
+  go: {
+    easy: '基础布局与提子，练习十九路围棋。',
+    standard: '关注气、连接和局部攻防。',
+    hard: '更重视提子、救棋与棋形，仍为本地启发式策略。',
   },
   checkers: {
     easy: '基础移动和短连跳，偶尔选择其他可行路线。',

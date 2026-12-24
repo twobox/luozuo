@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Undo2, Users, Volume2, VolumeX, Minimize2 } from 'lucide-react';
+import { Bot, Clock3, Flag, Minus, Play, RotateCcw, Trophy, Undo2, Users, Volume2, VolumeX, Minimize2 } from 'lucide-react';
 import { describeResult } from './result.js';
 import { canUndo, size } from './rules.js';
 import { useGameSound } from '../../src/useGameSound.js';
@@ -52,11 +52,12 @@ function Board({ state, enabled, side, onPlay }) {
   );
 }
 
-export function GoView({ room, connected, send, confirm, invite, fullscreen }) {
+export function GoView({ room, connected, send, confirm, fullscreen, onAddBot }) {
   const { match } = room;
   const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
   const host = room.hostId === room.selfId;
+  const emptySeat = room.seats.find(seat => !seat.playerId);
   const canStart = room.seats.every(seat => room.members.some(member => member.id === seat.playerId && member.online));
   const active = Boolean(match && !match.result);
   const [pending, setPending] = useState(false);
@@ -78,7 +79,7 @@ export function GoView({ room, connected, send, confirm, invite, fullscreen }) {
   }
 
   let status = '等待玩家入座';
-  let detail = '邀请一位朋友，或者等观战者入座。';
+  let detail = '可以添加机器人，或通过右上角邀请好友。';
   let Icon = Users;
   if (result) {
     const summary = describeResult(match, room.selfId);
@@ -105,7 +106,8 @@ export function GoView({ room, connected, send, confirm, invite, fullscreen }) {
       <div className={'play-status' + (enabled ? ' my-turn' : '')}>
         <span className="play-status-icon"><Icon size={20} /></span>
         <div role="status"><strong>{status}</strong><span>{detail}</span></div>
-        {!active && host && <button className="button button-primary start-button"
+        {!active && host && emptySeat && onAddBot ? <button className="button button-primary start-button"
+          disabled={!connected} onClick={() => onAddBot(emptySeat.id)}><Bot size={17} />添加机器人</button> : !active && host && <button className="button button-primary start-button"
           disabled={!connected || !canStart || pending} onClick={() => submit('match:start')}>
           {result ? <RotateCcw size={17} /> : <Play size={17} />}{result ? '再来一局' : '开始游戏'}
         </button>}
@@ -126,8 +128,7 @@ export function GoView({ room, connected, send, confirm, invite, fullscreen }) {
       </div>
       <div className="go-board-footer">
         {!active && <span>19 × 19 棋盘</span>}
-        {active || canStart ? <span className="go-board-rule">围地取势 · 黑棋先手</span>
-          : <button className="text-button" onClick={invite}>邀请朋友加入</button>}
+        <span className="go-board-rule">围地取势 · 黑棋先手</span>
         <div className="go-board-footer-actions">
           {active && ownSeat && <button className="icon-button" type="button"
             disabled={!available || pending || offer || !canUndo(state, ownSeat.id)}

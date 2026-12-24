@@ -156,7 +156,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn }) {
   );
 }
 
-export function NiuniuView({ room, connected, send, invite, fullscreen }) {
+export function NiuniuView({ room, connected, send, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -275,11 +275,6 @@ export function NiuniuView({ room, connected, send, invite, fullscreen }) {
                 {host && (
                   <button type="button" className="button nn-primary" disabled={!connected || !allReady || busy} onClick={startMatch}>
                     <Play size={16} /> 开始对局
-                  </button>
-                )}
-                {!allReady && (
-                  <button type="button" className="button nn-secondary" disabled={!connected} onClick={invite}>
-                    邀请好友
                   </button>
                 )}
               </div>

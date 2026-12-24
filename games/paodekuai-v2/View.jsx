@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Bot, CircleHelp, Crown, Ellipsis, Layers, Lightbulb, MessageCircle, Play,
+  ArrowLeft, Bot, CircleHelp, Crown, Ellipsis, Layers, Lightbulb, Link2, MessageCircle, Play,
   Spade, X, WifiOff,
 } from 'lucide-react';
 import { Dialog } from '../../src/components/Common.jsx';
@@ -38,7 +38,7 @@ function RulesDialog({ onClose }) {
   );
 }
 
-export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, mobileChat, floatChatEntry, hasChatDraft, onAvatar, shortcutVolume, onShortcutVolumeChange }) {
+export function PaodekuaiV2View({ room, connected, send, confirm, invite, inviting, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, mobileChat, floatChatEntry, hasChatDraft, onAvatar, shortcutVolume, onShortcutVolumeChange }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -195,7 +195,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
     <header className="pdk-toolbar">
       <div className="pdk-toolbar-left">
         {immersive && <button type="button" className="icon-button pdk-exit-tool" aria-label="退出房间" title="退出房间" onClick={onLeave}><ArrowLeft size={23}/></button>}
-        {immersive ? <button type="button" className="pdk-brand pdk-room-info-tool" aria-label="房间信息" title="房间信息、邀请好友与认输" onClick={onRoomInfo}><strong>跑得快 V2</strong><small>{room.code}</small></button>
+        {immersive ? <button type="button" className="pdk-brand pdk-room-info-tool" aria-label="房间信息" title="房间信息与认输" onClick={onRoomInfo}><strong>跑得快 V2</strong><small>{room.code}</small></button>
           : <div className="pdk-brand"><strong>跑得快 V2</strong><small>{room.code}</small></div>}
       </div>
       <div className="pdk-stakes" aria-label="牌局信息">
@@ -204,6 +204,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
         {state && <span className="pdk-stake"><b>{multiplier} 倍</b>{state.bombs > 0 && <small className="pdk-bombs"> · 炸 {state.bombs}</small>}</span>}
       </div>
       <div className="pdk-tools">
+        {immersive && <button type="button" className="icon-button pdk-invite-tool" disabled={!connected || inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/></button>}
         <div ref={moreRef} className={'pdk-more' + (moreOpen ? ' is-open' : '')}>
           <button type="button" className="icon-button pdk-more-trigger" aria-label="更多工具" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}><Ellipsis size={22}/></button>
           <div className="pdk-extra-tools">
@@ -241,7 +242,6 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
               <div className="pdk-lobby-actions">
                 {host && <button type="button" className="button pdk-primary" disabled={!connected || !allReady || pending}
                   onClick={() => submit('match:start')}><Play size={16}/> 开始游戏</button>}
-                {!allReady && <button type="button" className="button pdk-secondary" disabled={!connected} onClick={invite}>邀请好友</button>}
               </div>
             </div>}
             {active && drawing && <div className="pdk-draw-stage">
