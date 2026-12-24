@@ -1,7 +1,8 @@
 import './match.css';
+import { PieceGlyph } from './PieceGlyph.jsx';
 
 export function SeatMarker({ seat }) {
-  return <span className={'seat-marker ' + seat.id + (seat.glyph ? ' inscribed' : '')} aria-hidden="true">{seat.glyph}</span>;
+  return <span className={'seat-marker ' + seat.id + (seat.glyph ? ' inscribed' : '')} aria-hidden="true">{seat.glyph && <PieceGlyph glyph={seat.glyph} />}</span>;
 }
 
 export function MatchPlayers({ seats, members, selfId, turn }) {

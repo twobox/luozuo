@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { PieceGlyph } from './PieceGlyph.jsx';
 import { files, fileLabel, fileOf, general, glyphs, opposite, ranks, rankOf, sideLabels, sideOf, squares } from './board.js';
 
 const displayOrder = Array.from({ length: squares }, (_, index) => index);
@@ -75,7 +76,7 @@ export function Board({ board, flipped, last, selected, targets, enabled, onChoo
                 onClick={() => { if (playable || (enabled && !piece && selected !== null)) onChoose(index); }}>
                 {(cannonMarks.includes(index) || soldierMarks.includes(index)) &&
                   <i aria-hidden="true" className={'xiangqi-cross-mark' + (fileOf(cell) === 0 ? ' left' : fileOf(cell) === files - 1 ? ' right' : '')} />}
-                {piece && <span aria-hidden="true" className={'xiangqi-piece ' + side}>{glyphs[piece]}</span>}
+                {piece && <span aria-hidden="true" className={'xiangqi-piece ' + side}><PieceGlyph glyph={glyphs[piece]} /></span>}
                 {target && <i aria-hidden="true" className={piece ? 'xiangqi-target capture' : 'xiangqi-target'} />}
               </button>
             );

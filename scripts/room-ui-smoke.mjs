@@ -47,6 +47,42 @@ async function assertHit(locator, label) {
   });
   assert.ok(hit.ok,label+' is covered or offscreen '+JSON.stringify(hit));
 }
+async function verifyXiangqiPieces(page) {
+  await page.evaluate(() => document.fonts.ready);
+  const proof = await page.locator('.xiangqi-surface').evaluate(surface => {
+    const pieces = [...surface.querySelectorAll('.xiangqi-piece')];
+    const seen = new Set(), transforms = new Set(), issues = [];
+    for (const piece of pieces) {
+      const face = getComputedStyle(piece), glyph = piece.querySelector('.xiangqi-glyph');
+      if (!glyph) { issues.push('missing separately positioned glyph'); continue; }
+      const key = glyph.dataset.glyph, type = piece.classList.contains('red') ? 'red' : 'black';
+      seen.add(key);
+      const style = getComputedStyle(glyph), matrix = new DOMMatrix(style.transform);
+      transforms.add(style.transform);
+      const rect = piece.getBoundingClientRect(), ink = glyph.getBoundingClientRect();
+      const font = parseFloat(style.fontSize);
+      const dx = parseFloat(style.getPropertyValue('--glyph-x'));
+      const dy = parseFloat(style.getPropertyValue('--glyph-y'));
+      const scale = parseFloat(style.getPropertyValue('--glyph-scale'));
+      if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(scale)
+        || Math.abs(matrix.e - font * dx) > .05 || Math.abs(matrix.f - font * dy) > .05
+        || Math.abs(matrix.a - scale) > .001 || dy >= 0 || scale < .95 || scale > 1.05
+        || Math.abs((ink.x + ink.width / 2) - (rect.x + rect.width / 2) - matrix.e) > .5
+        || Math.abs((ink.y + ink.height / 2) - (rect.y + rect.height / 2) - matrix.f) > .5
+        || Math.abs(rect.width - rect.height) > .5
+        || !face.backgroundImage.includes(type === 'red' ? 'rgb(164, 81, 60)' : 'rgb(113, 81, 57)')
+        || face.color !== (type === 'red' ? 'rgb(255, 229, 182)' : 'rgb(245, 219, 165)')
+        || getComputedStyle(piece, '::after').borderRadius !== '50%') issues.push(key + ' ' + type);
+    }
+    return { count: pieces.length, glyphs: [...seen].sort().join(''), transforms: transforms.size,
+      fontLoaded: document.fonts.check('700 24px "Xiangqi Serif"'), issues };
+  });
+  assert.equal(proof.count, 32, 'opening board must show 32 pieces');
+  assert.equal(proof.glyphs, [...'車馬象士將砲卒俥傌相仕帥炮兵'].sort().join(''), 'all fourteen glyphs');
+  assert.equal(proof.transforms, 14, 'each inscription has its own optical correction');
+  assert.ok(proof.fontLoaded, 'bundled font loaded');
+  assert.deepEqual(proof.issues, [], 'C material and glyph layout: ' + JSON.stringify(proof.issues));
+}
 async function verifyLobbyNavigation(browser, origin, cookie) {
   const context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true,colorScheme:'light'});
   try {
@@ -250,6 +286,7 @@ try {
       }
       await page.setViewportSize({width:1280,height:800});
       await assertUniqueInvite();
+      if(id==='xiangqi') await verifyXiangqiPieces(page);
       if(process.env.SMOKE_SCREENSHOTS&&id==='xiangqi') await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'xiangqi-desktop.jpg'),type:'jpeg',quality:88});
       if(id!=='music-room'){
         const avatar=page.locator('main.room-scope-'+id+' .avatar').filter({hasText:'🦉'});
@@ -273,6 +310,13 @@ try {
       for(const size of phoneSizes){
         await page.setViewportSize(size);await page.waitForTimeout(200);
         const err=await overflow(page);if(err)throw new Error(size.width+'px overflow '+JSON.stringify(err));
+        if(id==='xiangqi') await verifyXiangqiPieces(page);
+      }
+      if(id==='xiangqi'){
+        await page.emulateMedia({colorScheme:'dark'});
+        await verifyXiangqiPieces(page);
+        await page.emulateMedia({colorScheme:'light'});
+        console.log('PASS xiangqi C pieces — 32 pieces, 14 independent glyph corrections, light/dark and responsive sizes');
       }
       await page.setViewportSize({width:320,height:700});
       await page.waitForTimeout(200);

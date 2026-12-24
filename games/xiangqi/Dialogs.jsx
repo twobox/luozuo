@@ -1,6 +1,7 @@
 import { BookOpen, ScrollText } from 'lucide-react';
 import { Dialog } from '../../src/components/Common.jsx';
 import { glyphs, sideOf } from './board.js';
+import { PieceGlyph } from './PieceGlyph.jsx';
 
 const pieceRules = [
   ['帥', '帅与将', '在九宫内横走或竖走一格。双方帅将不能在同一路无子相隔。'],
@@ -19,7 +20,7 @@ export function XiangqiHelp({ onClose }) {
       <dl className="xiangqi-help">
         {pieceRules.map(([glyph, name, rule]) => (
           <div key={glyph}>
-            <dt><span aria-hidden="true">{glyph}</span>{name}</dt>
+            <dt><span className="xiangqi-help-marker" aria-hidden="true"><PieceGlyph glyph={glyph} /></span>{name}</dt>
             <dd>{rule}</dd>
           </div>
         ))}

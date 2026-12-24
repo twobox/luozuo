@@ -118,44 +118,92 @@
 }
 :where(.room-scope-xiangqi) .xiangqi-cross-mark.left { clip-path: inset(0 0 0 50%); }
 :where(.room-scope-xiangqi) .xiangqi-cross-mark.right { clip-path: inset(0 50% 0 0); }
+/* C: walnut / redwood, with a separately calibrated inscription. */
 :where(.room-scope-xiangqi) .xiangqi-piece,
-:where(.room-scope-xiangqi) .seat-marker.inscribed {
-  --piece-ink: #23342e;
+:where(.room-scope-xiangqi) .seat-marker.inscribed:is(.red, .black),
+:where(.room-scope-xiangqi) .xiangqi-help-marker {
+  --piece-ink: #f5dba5;
   display: grid;
   place-items: center;
+  position: relative;
+  isolation: isolate;
   aspect-ratio: 1;
-  border: 1px solid #b69b73;
+  border: 1px solid #382518;
   border-radius: 50%;
   color: var(--piece-ink);
-  background: radial-gradient(circle at 38% 24%, #fffdf4, #f4ead4 80%, #e8d9bc);
-  font-family: "Xiangqi Serif", serif;
-  font-weight: 700;
-  line-height: 1;
+  background:
+    repeating-linear-gradient(6deg, #fff0 0 5px, #fff1 6px, #0001 8px, #fff0 11px),
+    radial-gradient(ellipse at 38% 20%, #715139, #4a3426 88%, #352418);
+  box-shadow: inset 0 1px 1px #ac885b88, 0 2px 0 #37271c, 0 4px 5px #33241865;
+  font: 700 5.6cqi/1 "Xiangqi Serif", serif;
+  text-shadow: 0 1px #0d080a98;
 }
 :where(.room-scope-xiangqi) .xiangqi-piece.red,
-:where(.room-scope-xiangqi) .seat-marker.inscribed.red { --piece-ink: #a12d25; }
-:where(.room-scope-xiangqi) .xiangqi-piece {
-  position: relative;
-  width: 81%;
-  padding-bottom: .5px;
-  font-size: 5.65cqi;
-  box-shadow: 0 2px 0 #997b53, 0 3px 5px #49362240;
-  text-shadow: 0 1px #fff8e4;
+:where(.room-scope-xiangqi) .seat-marker.inscribed.red,
+:where(.room-scope-xiangqi) .xiangqi-help-marker {
+  --piece-ink: #ffe5b6;
+  border-color: #692d22;
+  background:
+    repeating-linear-gradient(6deg, #fff0 0 5px, #fff1 6px, #0001 8px, #fff0 11px),
+    radial-gradient(ellipse at 38% 20%, #a4513c, #7c3027 88%, #59271e);
+  box-shadow: inset 0 1px 1px #e5997277, 0 2px 0 #5c291e, 0 4px 5px #33241865;
+}
+:where(.room-scope-xiangqi) .xiangqi-piece::after,
+:where(.room-scope-xiangqi) .seat-marker.inscribed::after,
+:where(.room-scope-xiangqi) .xiangqi-help-marker::after {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border: 1px solid #e6c28c;
+  border-radius: 50%;
+  opacity: .47;
+  box-shadow: 0 1px #1d100a6b;
   pointer-events: none;
 }
-:where(.room-scope-xiangqi) .seat-marker.inscribed {
+:where(.room-scope-xiangqi) .xiangqi-piece {
+  width: 85%;
+  pointer-events: none;
+}
+:where(.room-scope-xiangqi) .seat-marker.inscribed:is(.red, .black) {
   font-size: 13px;
-  box-shadow: 0 1px 2px #4c382b26;
+  box-shadow: inset 0 1px 1px #ac885b60, 0 1px 2px #33241865;
 }
-:where(.room-scope-xiangqi) .xiangqi-point.checked .xiangqi-piece {
-  color: #971d19;
-  background: #fde2c2;
-  outline: 2px solid #9d2720;
-  outline-offset: 1px;
+:where(.room-scope-xiangqi) .xiangqi-help-marker {
+  width: 25px;
+  flex: none;
+  font-size: 14px;
+  box-shadow: inset 0 1px 1px #e5997277, 0 1px 2px #33241865;
 }
+/* Relative offsets preserve optical centering at every responsive board size.
+   Each of the 14 inscriptions is calibrated for the bundled Xiangqi Serif. */
+:where(.room-scope-xiangqi) .xiangqi-glyph {
+  display: block;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(var(--glyph-x, 0em), var(--glyph-y, 0em)) scale(var(--glyph-scale, 1));
+  transform-origin: center;
+}
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="車"] { --glyph-x: -0.0073em; --glyph-y: -0.0496em; --glyph-scale: 1.0331; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="馬"] { --glyph-x: -0.0043em; --glyph-y: -0.0683em; --glyph-scale: 1.0244; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="象"] { --glyph-x: 0.0036em; --glyph-y: -0.0598em; --glyph-scale: 1.0129; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="士"] { --glyph-x: -0.0149em; --glyph-y: -0.0624em; --glyph-scale: 1.0500; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="將"] { --glyph-x: 0.0011em; --glyph-y: -0.0441em; --glyph-scale: 0.9731; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="砲"] { --glyph-x: -0.0027em; --glyph-y: -0.0552em; --glyph-scale: 0.9762; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="卒"] { --glyph-x: -0.0095em; --glyph-y: -0.0456em; --glyph-scale: 1.0500; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="俥"] { --glyph-x: 0.0002em; --glyph-y: -0.0507em; --glyph-scale: 0.9750; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="傌"] { --glyph-x: 0.0027em; --glyph-y: -0.0547em; --glyph-scale: 0.9677; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="相"] { --glyph-x: 0.0015em; --glyph-y: -0.0572em; --glyph-scale: 0.9875; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="仕"] { --glyph-x: 0.0204em; --glyph-y: -0.0611em; --glyph-scale: 1.0433; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="帥"] { --glyph-x: -0.0036em; --glyph-y: -0.0554em; --glyph-scale: 0.9784; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="炮"] { --glyph-x: -0.0042em; --glyph-y: -0.0567em; --glyph-scale: 0.9787; }
+:where(.room-scope-xiangqi) .xiangqi-glyph[data-glyph="兵"] { --glyph-x: -0.0098em; --glyph-y: -0.0662em; --glyph-scale: 1.0500; }
 :where(.room-scope-xiangqi) .xiangqi-point.selected .xiangqi-piece,
 :where(.room-scope-xiangqi) .xiangqi-target.capture {
   outline: 2px solid #a06613;
+  outline-offset: 1px;
+}
+:where(.room-scope-xiangqi) .xiangqi-point.checked .xiangqi-piece {
+  outline: 2px solid #df4537;
   outline-offset: 1px;
 }
 :where(.room-scope-xiangqi) .xiangqi-target {
@@ -184,16 +232,6 @@
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
-}
-:where(.room-scope-xiangqi) .xiangqi-help dt span {
-  display: grid;
-  width: 25px;
-  height: 25px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f3e5cf;
-  color: #8d3828;
-  font: 700 14px "Xiangqi Serif", serif;
 }
 :where(.room-scope-xiangqi) .xiangqi-help dd,
 :where(.room-scope-xiangqi) .xiangqi-help-footer { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
@@ -232,16 +270,10 @@
   :where(.room-scope-xiangqi) .xiangqi-point { color: #d7b47c; }
   :where(.room-scope-xiangqi) .xiangqi-point:focus-visible { outline-color: #9de6bf; }
   :where(.room-scope-xiangqi) .xiangqi-point.recent::before { border-color: #e3b866; background: #f5c76636; }
-  :where(.room-scope-xiangqi) .xiangqi-piece,
-:where(.room-scope-xiangqi) .seat-marker.inscribed { --piece-ink: #23342e; border-color: #b69b73; background: radial-gradient(circle at 38% 24%, #f8eed9, #dfcb9d 80%, #c9ad76); }
-  :where(.room-scope-xiangqi) .xiangqi-piece.red,
-:where(.room-scope-xiangqi) .seat-marker.inscribed.red { --piece-ink: #a92331; }
-  :where(.room-scope-xiangqi) .xiangqi-piece { box-shadow: 0 2px #806340, 0 3px 6px #0008; }
-  :where(.room-scope-xiangqi) .xiangqi-point.checked .xiangqi-piece { color: #ff7481; background: #6c302e; outline-color: #ff8b8b; }
   :where(.room-scope-xiangqi) .xiangqi-point.selected .xiangqi-piece,
 :where(.room-scope-xiangqi) .xiangqi-target.capture { outline-color: #f0c875; }
+  :where(.room-scope-xiangqi) .xiangqi-point.checked .xiangqi-piece { outline-color: #ff8b8b; }
   :where(.room-scope-xiangqi) .xiangqi-target { background: #8ee2b2; }
   :where(.room-scope-xiangqi) .xiangqi-toolbar { border-top-color: #466154; }
-  :where(.room-scope-xiangqi) .xiangqi-help dt span { background: #4d3c2c; color: #ff9b91; }
   :where(.room-scope-xiangqi) .xiangqi-record strong.red { color: #ff8b91; }
 }
