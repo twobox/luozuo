@@ -8,7 +8,9 @@
     "build": "vite build",
     "start": "node server/index.js",
     "test": "node --test",
-    "auth:init": "node server/init-auth.js"
+    "auth:init": "node server/init-auth.js",
+    "preview:room": "vite --config tools/room-preview/vite.config.js",
+    "build:room-preview": "vite build --config tools/room-preview/vite.config.js"
   },
   "engines": {
     "node": ">=20"
