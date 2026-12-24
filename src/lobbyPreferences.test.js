@@ -1,6 +1,6 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { activePlayedGame, favoriteGames, keys, normalizeNickname, readLobbyTheme, readVoiceLevel, recentGames, recordRecentGame, saveLobbyTheme, saveNickname, saveProfile, savedAvatar, savedNickname, saveVoiceLevel, toggleFavorite } from './lobbyPreferences.js';
+import { activePlayedGame, favoriteGames, keys, normalizeNickname, readLobbyTheme, readVoiceLevel, readShortcutVoiceLevel, saveShortcutVoiceLevel, roomPreferences, recentGames, recordRecentGame, saveLobbyTheme, saveNickname, saveProfile, savedAvatar, savedNickname, saveVoiceLevel, toggleFavorite } from './lobbyPreferences.js';
 
 beforeEach(() => {
   const items = new Map();
@@ -54,4 +54,22 @@ test('theme and voice preferences survive reload and sanitize invalid values', (
   saveLobbyTheme('invalid'); saveVoiceLevel(999);
   assert.equal(readLobbyTheme(), 'dark'); assert.equal(readVoiceLevel(), 4);
   localStorage.setItem(keys.voice, 'NaN'); assert.equal(readVoiceLevel(), 4);
+});
+
+test('room preferences are optional local snapshots and preserve independent zero-volume choices', () => {
+  saveProfile('棋友', 'owl');
+  saveVoiceLevel(2);
+  assert.equal(readShortcutVoiceLevel(), 2);
+  saveShortcutVoiceLevel(0);
+  saveLobbyTheme('dark');
+  const snapshot = roomPreferences();
+  assert.equal(snapshot.nickname, '棋友');
+  assert.equal(snapshot.avatarId, 'owl');
+  assert.equal(snapshot.voiceLevel, 2);
+  assert.equal(snapshot.shortcutVoiceLevel, 0);
+  assert.equal(snapshot.theme, 'dark');
+  assert.ok(Object.isFrozen(snapshot));
+  saveShortcutVoiceLevel(999);
+  assert.equal(roomPreferences().shortcutVoiceLevel, 4);
+  assert.equal(snapshot.shortcutVoiceLevel, 0);
 });

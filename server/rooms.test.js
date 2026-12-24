@@ -973,3 +973,35 @@ test('跑得快 V2 头像广播、短暂断线、自动托管接管并恢复；�
     assert.equal(originalRoom.match.disconnectManagedSeats, undefined);
   } finally { await env.cleanup(); }
 });
+
+test('公共头像在创建、加入、切换游戏及重连中保持；只公开合法 ID', async () => {
+  const env = await startRuntime();
+  const ack = (s, e, p = {}) => s.timeout(1500).emitWithAck(e, p);
+  try {
+    const cookie = await env.loginCookie();
+    let a = await env.connectClient(cookie);
+    const b = await env.connectClient(await env.loginCookie());
+    const created = await ack(a, 'room:create', { game: 'gomoku', name: '甲', avatarId: 'fox', voiceLevel: 0, theme: 'dark' });
+    assert.equal(created.ok, true);
+    const { code, selfId } = created.room;
+    const joined = await ack(b, 'room:join', { code, name: '乙', avatarId: 'owl' });
+    assert.equal(joined.room.members.find(m => m.id === selfId).avatarId, 'fox');
+    const self = joined.room.members.find(m => m.id === selfId);
+    assert.equal(self.voiceLevel, undefined);
+    assert.equal(self.theme, undefined);
+    assert.equal(self.pdkAvatar, undefined);
+    assert.equal(joined.room.members.find(m => m.id === joined.room.selfId).avatarId, 'owl');
+    assert.ok((await ack(a, 'room:profile', { avatarId: 'https://invalid.example/a' })).error);
+    assert.equal((await ack(a, 'room:profile', { avatarId: 'cat' })).ok, true);
+    assert.equal((await ack(a, 'room:game', { game: 'paodekuai-v2' })).ok, true);
+    a.disconnect();
+    a = await env.connectClient(cookie);
+    const restored = await ack(a, 'room:join', { code, token: created.token });
+    assert.equal(restored.room.selfId, selfId);
+    assert.equal(restored.room.members.find(m => m.id === selfId).avatarId, 'cat');
+    assert.equal(restored.room.members.find(m => m.id === selfId).pdkAvatar, 'cat');
+    const reset = await ack(a, 'room:join', { code, token: created.token, avatarId: null });
+    assert.equal(reset.room.members.find(m => m.id === selfId).avatarId, undefined);
+    assert.equal(reset.room.members.find(m => m.id === selfId).pdkAvatar, undefined);
+  } finally { await env.cleanup(); }
+});

@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from './RoomUI.jsx';
 import { Dialog } from '../../src/components/Common.jsx';
-import { VolumeControl } from './VolumeControl.jsx';
+import { FloatingSoundControl } from './FloatingSoundControl.jsx';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { useGameSound } from '../../src/useGameSound.js';
@@ -135,7 +135,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn }) {
   return (
     <div className={'nn-seat' + (isTurn ? ' nn-acting' : '') + (!name ? ' nn-vacant' : '')} aria-current={isTurn || undefined}>
       <div className="nn-seat-head">
-        {name ? <Avatar name={name} /> : <span className="nn-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
+        {name ? <Avatar member={member} /> : <span className="nn-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
         <div className="nn-seat-meta">
           <strong title={nameTitle}>
             {isBanker && <Crown size={13} className="nn-crown" aria-label="庄家" />}
@@ -242,8 +242,7 @@ export function NiuniuView({ room, connected, send, invite }) {
           {state?.banker && <span className="nn-stake">庄家 {nameBySeat(state.banker)} · {state.bankerMultiplier}倍</span>}
         </div>
         <div className="nn-tools">
-          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
-          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
+          <FloatingSoundControl bgmLevel={bgm.level} soundLevel={sound.level} onBgmChange={bgm.setLevel} onSoundChange={sound.setLevel} />
           <button type="button" className="icon-button" aria-label="玩法规则" title="玩法规则" onClick={() => setShowRules(true)}>
             <CircleHelp size={19} />
           </button>

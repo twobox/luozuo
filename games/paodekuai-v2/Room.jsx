@@ -125,6 +125,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   const historyWasVisible = useRef(false);
   const followsLatest = useRef(true);
   const chatInput = useRef(null);
+  const composing = useRef(false);
   const seenVoiceIds = useRef(null);
   const activeAudio = useRef(null);
   const lastId = room.messages.at(-1)?.id;
@@ -214,7 +215,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   async function submit(event) {
     event.preventDefault();
     const value = text.trim();
-    if (!value || pending) return;
+    if (!value || [...value].length > 200 || pending || composing.current) return;
     setPending(true);
     try {
       if (await send('chat:send', { text: value })) {
@@ -296,8 +297,9 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
           onClick={() => togglePanel('emoji')}><Smile size={19} /></button>
         {!mobileChat && <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
           aria-expanded={showVoices} disabled={!connected} onClick={() => togglePanel('voice')}><Volume2 size={19}/></button>}
-        <input ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text}
-          onFocus={() => { if (mobileChat) closePanels(); }} onChange={event => setText(event.target.value)} />
+        <input ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" value={text}
+          onCompositionStart={() => { composing.current = true; }} onCompositionEnd={event => { composing.current = false; setText([...event.currentTarget.value].slice(0,200).join("")); }}
+          onFocus={() => { if (mobileChat) closePanels(); }} onChange={event => setText(composing.current ? event.target.value : [...event.target.value].slice(0,200).join(""))} />
         <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
         {mobileChat && <button type="button" className="icon-button pdk-chat-more-tool" aria-label="更多聊天功能" title="更多聊天功能"
           aria-expanded={showMore || showHistory || showVoices} onClick={() => togglePanel('more')}><Ellipsis size={20}/></button>}
@@ -306,8 +308,17 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   );
 }
 
-export function Room({ room, connected, send, notify, leave, confirm, voice: sharedVoice }) {
+export function Room({ room, connected, send, notify, leave, confirm, voice: sharedVoice, userPreferences }) {
   const voice = useV2Voice(sharedVoice);
+  const shortcutKey = 'luozuo:paodekuai-v2:shortcut-volume';
+  const [shortcutVolume, setShortcutVolume] = useState(() => {
+    try { const saved = localStorage.getItem(shortcutKey); return saved === null || !Number.isFinite(Number(saved)) ? (userPreferences?.shortcutVoiceLevel ?? 4) : Math.max(0, Math.min(4, Number(saved))); }
+    catch { return userPreferences?.shortcutVoiceLevel ?? 4; }
+  });
+  function changeShortcutVolume(next) {
+    setShortcutVolume(next);
+    try { localStorage.setItem(shortcutKey, String(next)); } catch { /* optional */ }
+  }
   const game = gameById.get(room.game);
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
@@ -336,7 +347,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
     if (avatarPending || !connected) return;
     setAvatarPending(true);
     try {
-      if (await send('pdk-v2:avatar', { avatar })) {
+      if (await send('room:profile', { avatarId: avatar })) {
         try { localStorage.setItem(AVATAR_KEY, avatar); } catch { /* optional preference */ }
         setAvatarOpen(false);
       }
@@ -352,7 +363,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   const mobileChat = immersive && phone;
   const layout = usePhoneChatLayout(root, mobileChat, room.match?.result ? 'finished' : room.match?.state.phase, room.match?.state.version, room.seats.length);
   const chatPreview = useChatPreview(room.messages, mobileChat);
-  const lastChat = room.messages.findLast(message => message.kind !== 'system');
+  const lastChat = room.messages.findLast(message => message.kind !== 'system' && message.from !== room.selfId);
   const lastChatId = lastChat?.id ?? null;
   function closeChat() {
     if (mobileChat) root.current?.querySelector('.chat-form input[aria-label="聊天消息"]')?.blur();
@@ -371,7 +382,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
     }
   }, [mobileChat, myTurn]);
   const [seenChatId, setSeenChatId] = useState(lastChatId);
-  const unreadChat = Boolean(lastChatId && lastChatId !== seenChatId && (!mobileChat || lastChat.from !== room.selfId));
+  const unreadChat = Boolean(lastChatId && lastChatId !== seenChatId);
   useEffect(() => {
     if (chatOpen || !immersive) setSeenChatId(lastChatId);
   }, [lastChatId, chatOpen, immersive]);
@@ -429,7 +440,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
         <div className="room-main">
           <div className="play-stage">
             <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, immersive, chatOpen, unreadChat }} mobileChat={mobileChat} hasChatDraft={hasChatDraft} floatChatEntry={Boolean(mobileChat && layout?.entry)}
-              onAvatar={() => setAvatarOpen(true)} onRoom={toggleChat} onRoomInfo={() => setRoomInfoOpen(true)}
+              shortcutVolume={shortcutVolume} onShortcutVolumeChange={changeShortcutVolume} onAvatar={() => setAvatarOpen(true)} onRoom={toggleChat} onRoomInfo={() => setRoomInfoOpen(true)}
               onLeave={leave} onReturnToRoom={returnToRoom} />
           </div>
         </div>
@@ -438,7 +449,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
           data-expand={mobileChat ? layout?.expand : undefined}>
           {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
-          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, mobileChat }} voiceVolume={voice.volume}
+          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, mobileChat }} voiceVolume={shortcutVolume}
             previewEnabled={chatPreview.enabled} onTogglePreview={chatPreview.toggle} onDraftChange={setHasChatDraft} onClose={closeChat} onLeave={leave} />
           {!immersive && <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>}
         </aside>
@@ -468,7 +479,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
           </div>)}
         </div>
       </Dialog>}
-      {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
+      {invitation && <InviteDialog code={room.code} {...invitation} roomName={game.name} onClose={() => setInvitation(null)} onRefresh={invite} refreshing={inviting} connected={connected} />}
       {botDialog && (
         <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
           <p className="dialog-description">{BOT_NAME}会自动入座并按选择的难度行动。</p>

@@ -147,7 +147,7 @@ export function Room({ room, ...props }) {
 }
 
 // Keep the same local chat instance while panes switch; reset only for a new room.
-function RoomContent({ room, connected, send, notify, leave, confirm, voice, roomHeaderTarget }) {
+function RoomContent({ room, connected, send, notify, leave, confirm, voice, roomHeaderTarget, userPreferences }) {
   const game = gameById.get(room.game);
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
@@ -161,8 +161,8 @@ function RoomContent({ room, connected, send, notify, leave, confirm, voice, roo
   const [shortcutVolume, setShortcutVolume] = useState(() => {
     try {
       const saved = localStorage.getItem(shortcutVolumeKey);
-      return normalizeVolume(saved === null ? voice.volume : Number(saved));
-    } catch { return normalizeVolume(voice.volume); }
+      return normalizeVolume(saved === null ? (userPreferences?.shortcutVoiceLevel ?? voice.volume) : Number(saved));
+    } catch { return normalizeVolume(userPreferences?.shortcutVoiceLevel ?? voice.volume); }
   });
   const previewKey = 'luozuo:room-template:chat-preview';
   const [previewEnabled, setPreviewEnabled] = useState(() => {
@@ -260,7 +260,7 @@ function RoomContent({ room, connected, send, notify, leave, confirm, voice, roo
           </div>)}
         </div>
       </Dialog>}
-      {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
+      {invitation && <InviteDialog code={room.code} {...invitation} roomName={game.name} onClose={() => setInvitation(null)} onRefresh={invite} refreshing={inviting} connected={connected} />}
       {botDialog && (
         <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
           <p className="dialog-description">{BOT_NAME}会自动入座并按选择的难度行动。</p>

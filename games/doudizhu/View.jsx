@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Avatar } from './RoomUI.jsx';
 import { Dialog } from '../../src/components/Common.jsx';
-import { VolumeControl } from './VolumeControl.jsx';
+import { FloatingSoundControl } from './FloatingSoundControl.jsx';
 import { playCardSelectSound, playCountdownBeep, playTurnSwitchSound } from '../../src/gameAudio.js';
 import { seatPlayerLabel } from '../../src/playerLabel.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
@@ -165,7 +165,7 @@ function Seat({ seat, state, turn, self, totalScore, showReady, clock, clockRunn
     <div className={'dd-seat' + (acting ? ' dd-acting' : '') + (!name ? ' dd-vacant' : '') + (self ? ' dd-self' : '')}
       aria-current={acting || undefined}>
       <div className="dd-seat-id">
-        {name ? <Avatar name={name} /> : <span className="dd-empty-avatar" aria-hidden="true"><Spade size={16} /></span>}
+        {name ? <Avatar member={member} /> : <span className="dd-empty-avatar" aria-hidden="true"><Spade size={16} /></span>}
         <div className="dd-seat-info">
           <strong title={nameTitle}>
             {name ?? '空座位'}{self && <small>你</small>}
@@ -420,8 +420,7 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
             : <span className="dd-stake dd-stake-idle">斗地主</span>}
         </div>
         <div className="dd-tools">
-          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
-          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
+          <FloatingSoundControl bgmLevel={bgm.level} soundLevel={sound.level} onBgmChange={bgm.setLevel} onSoundChange={sound.setLevel} />
           <button className="icon-button" type="button" aria-label="斗地主玩法" title="斗地主玩法" onClick={() => setRulesOpen(true)}><CircleHelp size={19} /></button>
           {active && ownSeat && <button className="icon-button" type="button" disabled={!connected} aria-label="认输" title="认输"
             onClick={() => confirm({

@@ -1,5 +1,6 @@
 import { gameById, isSocialRoom } from '../shared/games.js';
 import { validAvatarId } from '../shared/avatars.js';
+import { gameAudioLevel, gameBgmLevel } from './gameAudio.js';
 
 export const keys = Object.freeze({
   name: 'luozuo.name',
@@ -9,6 +10,7 @@ export const keys = Object.freeze({
   recent: 'luozuo.recent-games',
   theme: 'luozuo.lobby-theme',
   voice: 'luozuo.voice-volume',
+  shortcutVoice: 'luozuo.shortcut-voice-volume',
 });
 export const recentLimit = 5;
 const memory = new Map();
@@ -86,4 +88,20 @@ export function readVoiceLevel() {
 }
 export function saveVoiceLevel(value) {
   if (typeof value === 'number' && Number.isFinite(value)) write(keys.voice, String(Math.min(4, Math.max(0, value))));
+}
+
+export function readShortcutVoiceLevel() {
+  const raw = read(keys.shortcutVoice);
+  return raw !== null && Number.isFinite(Number(raw)) ? Math.min(4, Math.max(0, Number(raw))) : readVoiceLevel();
+}
+export function saveShortcutVoiceLevel(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) write(keys.shortcutVoice, String(Math.min(4, Math.max(0, value))));
+}
+// Optional, read-only snapshot for any game. Never send the full object to the server.
+export function roomPreferences() {
+  return Object.freeze({
+    nickname: savedNickname(), avatarId: savedAvatar(), theme: readLobbyTheme(),
+    soundLevel: gameAudioLevel(), bgmLevel: gameBgmLevel(),
+    voiceLevel: readVoiceLevel(), shortcutVoiceLevel: readShortcutVoiceLevel(),
+  });
 }

@@ -456,3 +456,21 @@ main:where(.room-scope-music-room){width:calc(100% - 24px);padding-top:12px}
   :where(.room-scope-music-room) .music-invite-full{display:none}
   :where(.room-scope-music-room) .music-invite-short{display:inline}
 }
+
+:where(.room-scope-music-room) .music-avatar-peach {background:#f1dfd1}
+:where(.room-scope-music-room) .music-avatar-mint {background:#dcead9}
+:where(.room-scope-music-room) .music-avatar-gold {background:#f3e9bf}
+:where(.room-scope-music-room) .music-avatar-rose {background:#efe0e6}
+:where(.room-scope-music-room) .music-avatar-blue {background:#dce8f0}
+:where(.room-scope-music-room) .music-avatar-peach,:where(.room-scope-music-room) .music-avatar-mint,:where(.room-scope-music-room) .music-avatar-gold,:where(.room-scope-music-room) .music-avatar-rose,:where(.room-scope-music-room) .music-avatar-blue {color:#314438;font-size:20px}
+
+:where(.room-scope-music-room) .music-chat-form { display:grid; grid-template-columns:44px minmax(0,1fr) 44px 44px; gap:4px; position:relative; }
+:where(.room-scope-music-room) .music-chat-form input { width:100%; min-height:44px; font-size:16px; }
+:where(.room-scope-music-room) .music-chat-form .icon-button { min-width:44px; min-height:44px; padding:0; }
+:where(.room-scope-music-room) .music-emoji-picker,:where(.room-scope-music-room) .music-voice-picker { position:absolute; bottom:100%; left:0; right:0; z-index:4; display:grid; gap:5px; padding:8px; background:var(--music-panel); border:1px solid var(--music-line); border-radius:10px; max-height:min(42dvh,300px); overflow:auto; }
+:where(.room-scope-music-room) .template-emoji-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+:where(.room-scope-music-room) .template-emoji-grid button {min-height:44px; min-width:0; padding:0; border:0; background:transparent;font-size:22px}
+:where(.room-scope-music-room) .template-picker-heading {display:flex;align-items:center;justify-content:space-between;gap:5px}
+:where(.room-scope-music-room) .music-voice-picker > button {min-height:44px}
+:where(.room-scope-music-room) .template-chat-empty,:where(.room-scope-music-room) .template-chat-feedback {color:var(--muted);font-size:12px;padding:8px}
+:where(.room-scope-music-room) .template-jump {display:flex;align-items:center;gap:5px;font-size:12px;min-height:44px}

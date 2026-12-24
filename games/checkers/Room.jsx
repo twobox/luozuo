@@ -1,4 +1,5 @@
 import './room.css';
+import './room-experience.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2, Settings2,
@@ -7,7 +8,10 @@ import {
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
 import { categories, chatVoices, gameById, games, reactions } from '../../shared/games.js';
 import { request } from '../../src/socket.js';
-import { Dialog } from '../../src/components/Common.jsx';
+import { Dialog, RoomHeaderContent } from '../../src/components/Common.jsx';
+import { RoomChat } from './RoomChat.jsx';
+import { FloatingVoiceControl } from './FloatingVoiceControl.jsx';
+import { normalizeVolume, memberStatus } from './roomPresentation.js';
 import { Avatar, InviteDialog } from './RoomUI.jsx';
 import { SeatMarker } from './MatchPlayers.jsx';
 import { CheckersView as GameView } from './View.jsx';
@@ -17,18 +21,16 @@ const INLINE_FULLSCREEN = false;
 
 
 
-function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, inviting }) {
+function Players({ room, connected, send, onAddBot, onRemoveBot, voice }) {
   const active = Boolean(room.match && !room.match.result);
   const observers = room.members.filter(member => !room.seats.some(seat => seat.playerId === member.id));
+  const speaking = member => Boolean(voice.activeSpeakerIds?.includes(member.id));
   return (
     <section className="side-panel" aria-label="玩家">
       <div className="side-heading">
         <h2><Users size={18} /> 房间成员</h2>
         <div className="side-heading-right">
           <span>{room.members.filter(member => member.online).length} 人在线</span>
-          <button type="button" className="button button-small button-primary" disabled={!connected || inviting} onClick={onInvite}>
-            <Link2 size={14} /> 邀请好友
-          </button>
         </div>
       </div>
       <div className="seats">
@@ -36,12 +38,16 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
           const member = room.members.find(item => item.id === seat.playerId);
           const self = member?.id === room.selfId;
           const totalScore = member ? room.scores?.[member.id] : undefined;
+          const managed = active && Boolean(room.match?.managedSeats?.[seat.id]);
+          const disconnected = active && Boolean(room.match?.disconnectManagedSeats?.[seat.id]);
+          const status = memberStatus(member, { managed, disconnected, speaking: member && speaking(member) });
           return (
             <div className="seat-row" key={seat.id}>
               <SeatMarker seat={seat} />
+              {member && <Avatar member={member} managed={managed} disconnected={disconnected} speaking={speaking(member)} />}
               <div className="seat-name">
                 <strong>{member?.name ?? '空座位'} {member && room.hostId === member.id && <Crown size={14} className="crown" aria-label="房主" />}</strong>
-                <span>{seat.label}{member?.bot ? ' · 机器人 · ' + member.botDifficultyName : self ? ' · 你' : ''}{!active && member && seat.ready ? ' · 已准备' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{member && !member.online ? ' · 已离线' : ''}</span>
+                <span>{seat.label}{seat.detail ? ' · ' + seat.detail : ''}{member?.bot && member.botDifficultyName ? ' · ' + member.botDifficultyName : self ? ' · 你' : ''}{!active && member && seat.ready ? ' · 已准备' : ''}{typeof totalScore === 'number' ? ` · 累计 ${totalScore > 0 ? '+' : ''}${totalScore}` : ''}{status ? ' · ' + status : ''}</span>
               </div>
               {!member && !active && <div className="seat-actions">
                 <button className="button button-small" disabled={!connected}
@@ -60,168 +66,16 @@ function Players({ room, connected, send, onAddBot, onRemoveBot, onInvite, invit
         {observers.length > 0 && (
           <div className="observers">
             {room.seats.length > 0 && <span><Eye size={15} /> 观战 {observers.length}</span>}
-            <div>{observers.map(member => <span key={member.id} title={member.online ? '在线' : '离线'}
-              className={'observer' + (member.online ? '' : ' offline')}><Avatar name={member.name} />
-              <span>{member.name}{member.id === room.selfId ? ' · 你' : ''}</span>
-              {member.id === room.hostId && <Crown size={13} className="crown" aria-label="房主" />}</span>)}</div>
+            <div className="template-audience">{observers.map(member => <div key={member.id}
+              className={'template-audience-member' + (member.online ? '' : ' offline')}>
+              <Avatar member={member} speaking={speaking(member)} />
+              <strong title={member.name}>{member.name}{member.id === room.selfId ? ' · 你' : ''}{member.id === room.hostId && <Crown size={13} className="crown" aria-label="房主" />}</strong>
+              <span>{memberStatus(member, { speaking: speaking(member) })}</span>
+            </div>)}</div>
           </div>
         )}
       </div>
     </section>
-  );
-}
-
-function RoomChat({ room, connected, send, visible, onClose }) {
-  const [text, setText] = useState('');
-  const [showEmoji, setShowEmoji] = useState(false);
-  const [showVoices, setShowVoices] = useState(false);
-  const [voiceCooldown, setVoiceCooldown] = useState(0);
-  const [pending, setPending] = useState(false);
-  const messages = useRef(null);
-  const seenVoiceIds = useRef(null);
-  const activeAudio = useRef(null);
-  const lastId = room.messages.at(-1)?.id;
-  const following = useRef(true);
-  useEffect(() => {
-    if (visible && following.current && messages.current) messages.current.scrollTop = messages.current.scrollHeight;
-  }, [lastId, visible]);
-  useEffect(() => {
-    if (!visible) { setShowEmoji(false); setShowVoices(false); }
-  }, [visible]);
-
-  function playChatAudio(src) {
-    if (!src) return;
-    try {
-      if (activeAudio.current) {
-        activeAudio.current.pause();
-        activeAudio.current.currentTime = 0;
-      }
-      const audio = new Audio(src);
-      audio.volume = 0.9;
-      activeAudio.current = audio;
-      void audio.play().catch(() => {});
-    } catch { /* ignore autoplay restriction */ }
-  }
-
-  useEffect(() => {
-    if (seenVoiceIds.current === null) {
-      seenVoiceIds.current = new Set(room.messages.filter(m => m.kind === 'voice').map(m => m.id));
-      return;
-    }
-    const fresh = room.messages.filter(m => m.kind === 'voice' && !seenVoiceIds.current.has(m.id));
-    if (!fresh.length) return;
-    for (const item of fresh) seenVoiceIds.current.add(item.id);
-    playChatAudio(fresh.at(-1).src);
-  }, [room.messages]);
-
-  useEffect(() => () => {
-    if (activeAudio.current) {
-      activeAudio.current.pause();
-      activeAudio.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (voiceCooldown <= 0) return undefined;
-    const timer = setInterval(() => {
-      setVoiceCooldown(prev => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [voiceCooldown > 0]);
-
-  async function submit(event) {
-    event.preventDefault();
-    const value = text.trim();
-    if (!value || pending) return;
-    setPending(true);
-    if (await send('chat:send', { text: value })) setText(current => current.trim() === value ? '' : current);
-    setPending(false);
-  }
-
-  async function sendVoice(item) {
-    if (!connected || voiceCooldown > 0) return;
-    setShowVoices(false);
-    if (await send('chat:send', { voice: item.id })) {
-      setVoiceCooldown(3);
-    }
-  }
-
-  return (
-    <section className="side-panel chat-panel" aria-label="房间聊天">
-      <div className="side-heading"><h2><MessageCircle size={17} /> 房间聊天</h2>
-        {onClose && <button className="icon-button" type="button" title="关闭聊天" aria-label="关闭聊天" onClick={onClose}><X size={19} /></button>}
-      </div>
-      <div className="messages" ref={messages} role="log" aria-label="聊天记录" onScroll={event => {
-        const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
-        if (visible) following.current = scrollHeight - clientHeight - scrollTop <= 28;
-      }}>
-        {room.messages.map(message => message.kind === 'system'
-          ? <p key={message.id} className="system-message">{message.text}</p>
-          : <div key={message.id} className={'chat-message' + (message.from === room.selfId ? ' own' : '')}>
-            <Avatar name={message.name} />
-            <div><span className="message-name">{message.name}</span>
-              {message.kind === 'voice'
-                ? <button type="button" className="message-text voice-msg" title="点击重听"
-                  onClick={() => playChatAudio(message.src)}>
-                  <Volume2 size={14} aria-hidden="true" /><span>{message.text}</span>
-                </button>
-                : <p className={'message-text' + (message.kind === 'reaction' ? ' reaction' : '')}>{message.text}</p>}
-            </div>
-          </div>)}
-      </div>
-      <form className="chat-form" onSubmit={submit}>
-        {showEmoji && <div className="emoji-picker" aria-label="选择表情">
-          {reactions.map(emoji => <button type="button" key={emoji} onClick={() => {
-            setShowEmoji(false);
-            void send('chat:send', { reaction: emoji });
-          }}>{emoji}</button>)}
-        </div>}
-        {showVoices && <div className="voice-picker" aria-label="选择快捷语音">
-          {chatVoices.map(item => <button type="button" key={item.id} disabled={voiceCooldown > 0}
-            onClick={() => void sendVoice(item)}>
-            <Volume2 size={13} aria-hidden="true" /><span>{item.text}</span>
-          </button>)}
-          {voiceCooldown > 0 && <p className="voice-cooldown-tip">发送冷却中（{voiceCooldown}s）</p>}
-        </div>}
-        <button type="button" className="icon-button" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
-          onClick={() => { setShowVoices(false); setShowEmoji(current => !current); }}><Smile size={19} /></button>
-        <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
-          aria-expanded={showVoices} disabled={!connected}
-          onClick={() => { setShowEmoji(false); setShowVoices(current => !current); }}><Volume2 size={19} /></button>
-        <input aria-label="聊天消息" placeholder="说点什么…" maxLength={400} value={text} onChange={event => setText(event.target.value)} />
-        <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
-      </form>
-    </section>
-  );
-}
-
-function VoiceAction({ voice, connected }) {
-  const count = voice.voiceMembers.length;
-  return (
-    <div className="voice-header-actions" aria-label="房间语音">
-      {voice.enabled && (
-        <button
-          type="button"
-          className="button button-outline voice-mute-btn"
-          aria-label={voice.muted ? '开启麦克风' : '静音麦克风'}
-          title={voice.muted ? '开启麦克风' : '静音麦克风'}
-          onClick={voice.toggleMute}
-        >
-          {voice.muted ? <MicOff size={17} /> : <Mic size={17} />}
-        </button>
-      )}
-      <button
-        type="button"
-        className={'button ' + (voice.enabled ? 'button-outline' : 'button-primary')}
-        onClick={voice.toggle}
-        disabled={!connected || voice.busy}
-      >
-        <Volume2 size={17} />
-        <span>
-          {voice.busy ? '连接中…' : voice.enabled ? `退出语音${count ? ` (${count})` : ''}` : `加入语音${count ? ` (${count})` : ''}`}
-        </span>
-      </button>
-    </div>
   );
 }
 
@@ -290,7 +144,7 @@ function PlayStage({ children, fullscreen, inlineFullscreen = false }) {
   );
 }
 
-export function Room({ room, connected, send, notify, leave, confirm, voice }) {
+export function Room({ room, connected, send, notify, leave, confirm, voice, roomHeaderTarget, userPreferences }) {
   const game = gameById.get(room.game);
   const [choose, setChoose] = useState(false);
   const [invitation, setInvitation] = useState(null);
@@ -302,6 +156,15 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [chatViewport, setChatViewport] = useState(null);
   const [unread, setUnread] = useState(0);
+  const shortcutKey = 'luozuo:checkers:shortcut-volume';
+  const [shortcutVolume, setShortcutVolume] = useState(() => {
+    try { const saved = localStorage.getItem(shortcutKey); return normalizeVolume(saved === null ? userPreferences?.shortcutVoiceLevel : Number(saved)); }
+    catch { return normalizeVolume(userPreferences?.shortcutVoiceLevel); }
+  });
+  function changeShortcutVolume(value) {
+    const next = normalizeVolume(value); setShortcutVolume(next);
+    try { localStorage.setItem(shortcutKey, String(next)); } catch { /* optional */ }
+  }
   const previousMessages = useRef(new Set(room.messages.map(message => message.id)));
   const chatVisible = mobile ? mobileChatOpen : sideTab === 'chat';
   const myTurn = Boolean(room.match && !room.match.result && !room.match.paused &&
@@ -366,7 +229,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
 
   return (
     <main className="container room-page room-scope-checkers">
-      <div className="room-title-row">
+      <RoomHeaderContent target={roomHeaderTarget}><div className="room-scope-checkers template-header"><div className="room-title-row">
         <div className="room-title">
           <h1>{game.name}</h1>
           <div className="room-label">房间 <b>{room.code}</b></div>
@@ -378,11 +241,12 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
           </button>}
           {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
             aria-label="棋盘全屏" title="棋盘全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
-          {IS_VOICE_ROOM
-            ? <button className="button button-primary" disabled={!connected || inviting} onClick={invite}><Link2 size={18} /> 邀请好友</button>
-            : !INLINE_FULLSCREEN && <VoiceAction {...{ voice, connected }} />}
+          <button type="button" className="button button-outline template-toolbar" onClick={invite} disabled={!connected || inviting} aria-label="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>
+          <FloatingVoiceControl {...{voice, connected, shortcutVolume}} onShortcutVolumeChange={changeShortcutVolume}/>
+          <button className="icon-button template-chat-entry" type="button" onClick={() => mobile ? setMobileChatOpen(true) : setSideTab('chat')} aria-label="房间聊天"><MessageCircle size={20}/>{unread > 0 && <b className="template-unread">{unread}</b>}</button>
+          <button className="icon-button" type="button" onClick={leave} aria-label="退出房间"><LogOut size={18}/></button>
         </div>
-      </div>
+      </div></div></RoomHeaderContent>
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。房间会暂时保留你的座位。</div>}
       <div className="room-grid">
         <div className="room-main">
@@ -397,15 +261,14 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
             <button type="button" aria-pressed={sideTab === 'chat'} onClick={() => setSideTab('chat')}><MessageCircle size={16} />聊天{unread > 0 && <b>{unread}</b>}</button>
           </div>
           <div hidden={!mobile && sideTab !== 'members'} className="checkers-members-pane">
-            <Players {...{ room, connected, send, inviting }} onInvite={invite} onAddBot={seatId => setBotDialog({ seatId })}
+            <Players {...{ room, connected, send, voice }} onAddBot={seatId => setBotDialog({ seatId })}
               onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />
           </div>
           <div hidden={!chatVisible} className="checkers-chat-shell" style={chatViewport ? {
             '--checkers-keyboard-inset': chatViewport.inset + 'px', '--checkers-visible-height': chatViewport.height + 'px',
           } : undefined}>
-            <RoomChat {...{ room, connected, send }} visible={chatVisible} onClose={mobile ? () => setMobileChatOpen(false) : undefined} />
+            <RoomChat {...{ room, connected, send, shortcutVolume }} visible={chatVisible} onClose={mobile ? () => setMobileChatOpen(false) : undefined} />
           </div>
-          <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>
         </aside>
       </div>
       {choose && <Dialog title="切换游戏" icon={Gamepad2} onClose={() => setChoose(false)}>
@@ -420,7 +283,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice }) {
           </div>)}
         </div>
       </Dialog>}
-      {invitation && <InviteDialog code={room.code} {...invitation} onClose={() => setInvitation(null)} />}
+      {invitation && <InviteDialog code={room.code} {...invitation} roomName={game.name} onClose={() => setInvitation(null)} onRefresh={invite} refreshing={inviting} connected={connected} />}
       {botDialog && (
         <Dialog title="添加机器人" icon={Bot} onClose={() => setBotDialog(null)}>
           <p className="dialog-description">{BOT_NAME}会自动入座{room.seats.find(seat => seat.id === botDialog.seatId)?.label ?? ''}并按选择的难度行动。</p>

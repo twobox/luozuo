@@ -504,7 +504,7 @@
   :where(.room-scope-template) .room-actions .template-toolbar { width: 44px; min-height: 44px; padding: 0; }
   :where(.room-scope-template) .template-toolbar > span { display: none; }
   :where(.room-scope-template) .template-operation-desk .messages { height: clamp(180px, 38dvh, 360px); }
-  :where(.room-scope-template) .voice-popover { right: -60px; }
+  :where(.room-scope-template) .voice-popover { right: -48px; }
   :where(.room-scope-template) .placeholder-panel { min-height: 260px; }
 }
 @media (max-width: 360px) {
@@ -577,3 +577,20 @@
   .room-header-slot :where(.room-scope-template) .room-actions { flex: 0 1 auto; }
   :where(.room-scope-template).template-header .room-actions > :is(.room-fullscreen-btn, .switch-game, .template-toolbar) { width: 44px; min-width: 44px; padding: 0; }
 }
+
+:where(.room-scope-template) .room-invite-heading { display:flex; align-items:center; gap:12px; margin:12px 0; }
+:where(.room-scope-template) .room-invite-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:14px; background:var(--subtle); color:var(--pine-dark); }
+:where(.room-scope-template) .room-invite-heading > div { display:grid; gap:3px; }
+:where(.room-scope-template) .room-invite-heading > div > span { color:var(--muted); font-size:13px; }
+:where(.room-scope-template) .room-invite-qr-area { display:grid; justify-items:center; gap:8px; padding:12px; background:var(--subtle); border-radius:12px; text-align:center; }
+:where(.room-scope-template) .room-invite-qr { display:grid; place-items:center; width:min(220px,100%); aspect-ratio:1; border-radius:9px; background:white; overflow:hidden; }
+:where(.room-scope-template) .room-invite-qr img { width:100%; height:auto; display:block; }
+:where(.room-scope-template) .room-invite-qr-empty { padding:12px; color:#45534b; font-size:13px; }
+:where(.room-scope-template) .room-invite-qr-area p, :where(.room-scope-template) .room-invite-message { color:var(--muted); font-size:13px; margin:0; }
+:where(.room-scope-template) .room-invite-deadline { color:var(--muted); display:inline-flex; gap:5px; align-items:center; font-size:12px; }
+:where(.room-scope-template) .room-invite-link { display:grid; gap:5px; margin:12px 0; font-size:13px; }
+:where(.room-scope-template) .room-invite-link input { width:100%; min-width:0; }
+:where(.room-scope-template) .room-invite-actions { display:flex; flex-wrap:wrap; gap:8px; }
+:where(.room-scope-template) .room-invite-actions .button { flex:1 1 auto; min-height:44px; }
+:where(.room-scope-template) .room-invite-main { width:100%; }
+:where(.room-scope-template) .room-invite-save { display:flex; align-items:center; gap:6px; min-height:44px; }

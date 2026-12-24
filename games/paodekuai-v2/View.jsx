@@ -38,7 +38,7 @@ function RulesDialog({ onClose }) {
   );
 }
 
-export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, mobileChat, floatChatEntry, hasChatDraft, onAvatar }) {
+export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, mobileChat, floatChatEntry, hasChatDraft, onAvatar, shortcutVolume, onShortcutVolumeChange }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -208,7 +208,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, voice,
           <button type="button" className="icon-button pdk-more-trigger" aria-label="更多工具" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}><Ellipsis size={22}/></button>
           <div className="pdk-extra-tools">
         <FloatingSoundControl bgmLevel={bgm.level} soundLevel={sound.level} onBgmChange={bgm.setLevel} onSoundChange={sound.setLevel} />
-        <FloatingVoiceControl voice={voice} connected={connected} />
+        <FloatingVoiceControl voice={voice} connected={connected} {...{shortcutVolume,onShortcutVolumeChange}} />
         <button type="button" className="icon-button pdk-help" aria-label="跑得快 V2 玩法" title="玩法" onClick={() => { setMoreOpen(false); setRulesOpen(true); }}><CircleHelp size={19}/></button>
         {active && ownSeat && <>
           <button type="button" className={'icon-button pdk-manage-tool' + (managed ? ' pdk-managing' : '')}

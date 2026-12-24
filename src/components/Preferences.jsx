@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronRight, Headphones, Monitor, Moon, Music2, Settings2, Sun, UserRound, Volume2 } from 'lucide-react';
 import { avatarById, avatarPresets } from '../../shared/avatars.js';
 import { gameAudioLevel, gameBgmLevel, gameVolumeLevelFromPercent, gameVolumePercent, setGameAudioLevel, setGameBgmLevel } from '../gameAudio.js';
-import { normalizeNickname, readVoiceLevel, saveVoiceLevel } from '../lobbyPreferences.js';
+import { normalizeNickname, readVoiceLevel, saveVoiceLevel, readShortcutVoiceLevel, saveShortcutVoiceLevel } from '../lobbyPreferences.js';
 import { Dialog } from './Common.jsx';
 
 export function ProfileAvatar({ avatar, className = '' }) {
@@ -43,7 +43,7 @@ function ProfileForm({ name, avatar, onSave }) {
       </div>
     </div>
     <div className="profile-submit">
-      <p className="profile-note">昵称下次入房生效，头像也适用于跑得快 V2。</p>
+      <p className="profile-note">昵称下次入房生效；采用公共头像的房间会显示所选头像。</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="button button-primary profile-save" type="submit">保存资料 <ChevronRight size={18} /></button>
     </div>
@@ -61,13 +61,15 @@ function SettingsForm({ theme, onTheme }) {
   const [sound, setSound] = useState(gameAudioLevel);
   const [bgm, setBgm] = useState(gameBgmLevel);
   const [voice, setVoice] = useState(readVoiceLevel);
+  const [shortcutVoice, setShortcutVoice] = useState(readShortcutVoiceLevel);
   return <div className="profile-settings">
     <section aria-label="声音设置" className="preference-section">
       <h3>声音</h3>
       <VolumeSetting label="游戏音效" icon={Volume2} value={sound} onChange={level => { setGameAudioLevel(level); setSound(level); }} />
       <VolumeSetting label="背景音乐" icon={Music2} value={bgm} onChange={level => { setGameBgmLevel(level); setBgm(level); }} />
       <VolumeSetting label="语音音量" icon={Headphones} value={voice} step={25} onChange={level => { saveVoiceLevel(level); setVoice(level); }} />
-      <p className="profile-note">语音音量为通用默认值，游戏内的独立设置仍然优先。</p>
+      <VolumeSetting label="快捷语音音量" icon={Volume2} value={shortcutVoice} onChange={level => { saveShortcutVoiceLevel(level); setShortcutVoice(level); }} />
+      <p className="profile-note">声音设置为通用偏好；房间可以采用，也可以保留独立设置。</p>
     </section>
     <section aria-label="大厅外观" className="preference-section">
       <h3>大厅外观</h3>

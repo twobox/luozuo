@@ -32,10 +32,11 @@ test('游戏专属样式留在各自房间作用域，平台样式不包含各�
   }
 });
 
-test('房间导航区仅由音乐房选择接入，参考模板不进入生产注册表', () => {
+test('房间自主接入导航区与本地偏好，参考模板不进入生产注册表', () => {
   const app = read('src/main.jsx');
   const header = read('src/components/Common.jsx');
   const styles = read('src/styles.css');
+  assert.match(app, /userPreferences=\{roomPreferences\(\)\}/);
   assert.match(app, /roomHeaderRef=\{setRoomHeaderTarget\}/);
   assert.match(app, /<Room key=\{room.code\}[^\n]*roomHeaderTarget/);
   assert.match(header, /className="room-header-slot" ref=\{roomHeaderRef\}/);
@@ -46,8 +47,15 @@ test('房间导航区仅由音乐房选择接入，参考模板不进入生产�
     if (id === 'music-room') {
       assert.match(room, /<RoomHeaderContent target=\{roomHeaderTarget\}>/);
       assert.match(room, /className="room-scope-music-room music-header"/);
-    } else {
+    } else if (id === 'paodekuai-v2') {
+      // Its immersive desk owns its toolbar; it must not be forced into a portal.
       assert.doesNotMatch(room, /RoomHeaderContent|roomHeaderTarget/);
+    } else {
+      assert.match(room, /<RoomHeaderContent target=\{roomHeaderTarget\}>/);
+      assert.ok(room.includes('room-scope-' + id + ' template-header'));
+    }
+    for (const file of readdirSync(new URL('../games/' + id + '/', import.meta.url)).filter(n => /\.(?:jsx|js)$/.test(n))) {
+      assert.doesNotMatch(read('games/' + id + '/' + file), /from ['"][^'"]*room-template/);
     }
   }
   const template = read('src/room-template/Room.jsx');

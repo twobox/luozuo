@@ -1,0 +1,290 @@
+/* Local room experience; copied from reference and maintained independently. */
+:where(.room-scope-minesweeper) .voice-control {
+  position: relative;
+  flex: none;
+}
+:where(.room-scope-minesweeper) .voice-trigger {
+  min-width: 40px;
+  min-height: 40px;
+}
+:where(.room-scope-minesweeper) .voice-control-active .voice-trigger {
+  color: var(--pine-dark);
+  background: var(--subtle);
+}
+:where(.room-scope-minesweeper) .voice-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: min(248px, calc(100vw - 24px));
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 12px 28px rgba(16, 36, 28, 0.22);
+}
+:where(.room-scope-minesweeper) .voice-popover-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+}
+:where(.room-scope-minesweeper) .voice-popover-heading > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+:where(.room-scope-minesweeper) .voice-popover-heading strong {
+  font-size: 14px;
+}
+:where(.room-scope-minesweeper) .voice-popover-heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+:where(.room-scope-minesweeper) .voice-status {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+:where(.room-scope-minesweeper) .voice-status-on {
+  background: #dcefe1;
+  color: #2f7047;
+}
+:where(.room-scope-minesweeper) .voice-volume-level {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+:where(.room-scope-minesweeper) .voice-volume-level > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+:where(.room-scope-minesweeper) .voice-volume-level small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+:where(.room-scope-minesweeper) .voice-volume-level input {
+  width: 100%;
+  accent-color: var(--pine);
+}
+:where(.room-scope-minesweeper) .voice-popover-action,
+:where(.room-scope-minesweeper) .voice-popover-secondary {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+:where(.room-scope-minesweeper) .voice-popover-action {
+  border: 1px solid var(--pine-dark);
+  background: var(--pine-dark);
+  color: #fff;
+}
+:where(.room-scope-minesweeper) .voice-popover-action:hover:not(:disabled) {
+  background: #35634d;
+  border-color: #35634d;
+}
+:where(.room-scope-minesweeper) .voice-popover-leave {
+  border-color: var(--line);
+  background: var(--subtle);
+  color: var(--pine-dark);
+}
+:where(.room-scope-minesweeper) .voice-popover-leave:hover:not(:disabled) {
+  background: #dfe8dc;
+  border-color: #b8c8b9;
+}
+:where(.room-scope-minesweeper) .voice-popover-secondary {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--pine-dark);
+}
+:where(.room-scope-minesweeper) .voice-popover-secondary:hover {
+  background: var(--subtle);
+}
+
+/* Reference operation desk. A game may move or replace these panes without
+   changing its main activity area. Keep all selectors in the room scope. */
+:where(.room-scope-minesweeper) [hidden] { display: none !important; }
+:where(.room-scope-minesweeper) .room-actions { flex-wrap: wrap; align-items: center; max-width: 100%; }
+:where(.room-scope-minesweeper) .room-actions .icon-button,
+:where(.room-scope-minesweeper) .template-toolbar { min-height: 44px; min-width: 44px; }
+:where(.room-scope-minesweeper) .template-chat-entry { position: relative; }
+:where(.room-scope-minesweeper) .template-chat-entry .template-unread { position: absolute; top: 0; right: 0; }
+:where(.room-scope-minesweeper) .template-unread {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; min-height: 18px;
+  padding: 1px 5px; border-radius: 999px; background: #347a57; color: white; font-size: 10px; font-weight: 750;
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+:where(.room-scope-minesweeper) .template-operation-desk { min-width: 0; gap: 8px; }
+:where(.room-scope-minesweeper) .template-side-tabs { display: flex; gap: 4px; padding: 4px; background: var(--subtle); border-radius: 11px; }
+:where(.room-scope-minesweeper) .template-side-tabs button {
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-width: 0; min-height: 44px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700;
+}
+:where(.room-scope-minesweeper) .template-side-tabs button[aria-pressed="true"] { background: var(--white); color: var(--pine-dark); border-color: var(--line); }
+:where(.room-scope-minesweeper) .template-side-tabs button > span:not(.template-unread) { color: var(--muted); font-size: 11px; }
+:where(.room-scope-minesweeper) .template-side-pane { min-width: 0; }
+:where(.room-scope-minesweeper) .template-chat-empty { padding: 28px 10px; text-align: center; color: var(--muted); font-size: 13px; }
+:where(.room-scope-minesweeper) .template-chat-feedback { padding: 4px 12px; color: var(--muted); font-size: 12px; }
+:where(.room-scope-minesweeper) .template-jump { display: flex; gap: 3px; align-items: center; color: var(--pine-dark); font-size: 12px; min-height: 36px; white-space: nowrap; }
+:where(.room-scope-minesweeper) .chat-form { align-items: center; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 44px; gap: 3px; padding: 6px; }
+:where(.room-scope-minesweeper) .chat-form .icon-button { width: 44px; min-height: 44px; padding: 0; }
+:where(.room-scope-minesweeper) .chat-form input { min-height: 44px; font-size: 16px; border-color: var(--line); }
+:where(.room-scope-minesweeper) .template-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-inline: 6px; color: var(--ink); font-size: 12px; }
+:where(.room-scope-minesweeper) .template-emoji-picker { display: grid; gap: 4px; overflow: auto; max-height: min(45dvh, 300px); }
+:where(.room-scope-minesweeper) .template-emoji-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
+:where(.room-scope-minesweeper) .template-emoji-grid button { min-width: 0; min-height: 44px; padding: 0; font-size: 22px; }
+:where(.room-scope-minesweeper) .voice-picker > button { min-height: 44px; }
+:where(.room-scope-minesweeper) .template-avatar {
+  position: relative; width: 32px; height: 32px; border-radius: 50%; font-size: 17px; color: #314438;
+}
+:where(.room-scope-minesweeper) .template-avatar-peach { background: #f1dfd1; }
+:where(.room-scope-minesweeper) .template-avatar-mint { background: #dcead9; }
+:where(.room-scope-minesweeper) .template-avatar-gold { background: #f3e9bf; }
+:where(.room-scope-minesweeper) .template-avatar-rose { background: #efe0e6; }
+:where(.room-scope-minesweeper) .template-avatar-blue { background: #dce8f0; }
+:where(.room-scope-minesweeper) .template-avatar-bot { background: #e0e8ee; color: #45637b; }
+:where(.room-scope-minesweeper) .template-avatar.is-speaking { box-shadow: 0 0 0 3px #4caa74; }
+:where(.room-scope-minesweeper) .template-avatar.is-offline { opacity: .65; }
+:where(.room-scope-minesweeper) .template-avatar-state { display: grid; place-items: center; position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); background: var(--white); color: var(--muted); }
+:where(.room-scope-minesweeper) .observers .template-audience { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 10px 4px; }
+:where(.room-scope-minesweeper) .template-audience-member { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; text-align: center; }
+:where(.room-scope-minesweeper) .template-audience-member .template-avatar { width: 42px; height: 42px; font-size: 22px; }
+:where(.room-scope-minesweeper) .template-audience-member strong { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; font-size: 12px; color: var(--ink); }
+:where(.room-scope-minesweeper) .template-audience-member > span:not(.avatar) { font-size: 11px; color: var(--muted); }
+:where(.room-scope-minesweeper) .template-sound-control { position: relative; display: inline-flex; flex: none; }
+:where(.room-scope-minesweeper) .template-sound-trigger { min-width: 44px; min-height: 44px; }
+:where(.room-scope-minesweeper) .template-sound-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(220px, calc(100vw - 24px)); display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: 0 12px 28px #10241c38; }
+:where(.room-scope-minesweeper) .template-sound-level { display: grid; gap: 5px; font-size: 12px; }
+:where(.room-scope-minesweeper) .template-sound-level > span { display: flex; align-items: center; gap: 4px; }
+:where(.room-scope-minesweeper) .template-sound-level small { margin-left: auto; color: var(--muted); }
+:where(.room-scope-minesweeper) .template-sound-level input { width: 100%; min-height: 32px; accent-color: var(--pine); }
+:where(.room-scope-minesweeper) .template-sound-mute { min-height: 44px; border: 1px solid var(--line); color: var(--ink); background: var(--subtle); border-radius: 8px; }
+:where(.room-scope-minesweeper) .voice-volume-level input { min-height: 32px; }
+@media(min-width: 741px) {
+  :where(.room-scope-minesweeper) .template-operation-desk { position: sticky; top: 12px; }
+  :where(.room-scope-minesweeper) .template-operation-desk .seats { max-height: max(240px, calc(100dvh - 230px)); overflow-y: auto; overscroll-behavior: contain; }
+  :where(.room-scope-minesweeper) .template-operation-desk .messages { height: clamp(210px, calc(100dvh - 300px), 520px); }
+}
+@media(max-width: 740px) {
+  :where(.room-scope-minesweeper) .room-title-row { align-items: flex-start; }
+  :where(.room-scope-minesweeper) .room-actions { justify-content: flex-end; }
+  :where(.room-scope-minesweeper) .room-actions .switch-game,
+  :where(.room-scope-minesweeper) .room-actions .template-toolbar { width: 44px; min-height: 44px; padding: 0; }
+  :where(.room-scope-minesweeper) .template-toolbar > span { display: none; }
+  :where(.room-scope-minesweeper) .template-operation-desk .messages { height: clamp(180px, 38dvh, 360px); }
+  :where(.room-scope-minesweeper) .voice-popover { right: -48px; }
+  :where(.room-scope-minesweeper) .placeholder-panel { min-height: 260px; }
+}
+@media (max-width: 360px) {
+  :where(.room-scope-minesweeper) .room-actions { flex: 1 1 100%; gap: 4px; }
+  :where(.room-scope-minesweeper) .template-emoji-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
+:where(.room-scope-minesweeper) .template-chat-preview-slot { display: none; }
+@media(max-width: 740px) {
+  /* A fixed-height, opt-in strip below the stage. No new track when a message arrives. */
+  :where(.room-scope-minesweeper) .template-chat-preview-slot { display: block; min-height: 34px; min-width: 0; }
+  :where(.room-scope-minesweeper) .template-chat-preview { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--ink); background: var(--white); text-align: left; font-size: 12px; }
+  :where(.room-scope-minesweeper) .template-chat-preview svg { flex: none; color: var(--pine); }
+  :where(.room-scope-minesweeper) .template-chat-preview strong { flex: 0 1 auto; min-width: 0; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.room-scope-minesweeper) .template-chat-preview span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+:where(.room-scope-minesweeper) .template-preview-setting { display: flex; align-items: center; gap: 6px; padding: 6px 10px 10px; color: var(--muted); font-size: 12px; }
+:where(.room-scope-minesweeper) .template-preview-setting input { accent-color: var(--pine); width: 17px; height: 17px; }
+@media(min-width: 741px) {
+  :where(.room-scope-minesweeper) .template-preview-setting { display: none; }
+}
+
+/* Use theme tokens after older static declarations. In dark mode the pale
+   legacy chat bubbles otherwise leave light foreground text unreadable. */
+:where(.room-scope-minesweeper) .message-text {
+  color: var(--ink); background: var(--subtle);
+}
+:where(.room-scope-minesweeper) .chat-message.own .message-text {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--pine) 17%, var(--white));
+}
+:where(.room-scope-minesweeper) .chat-send {
+  color: var(--pine-dark); background: var(--subtle); border-color: var(--line);
+}
+@media (min-width: 741px) and (max-height: 550px) {
+  :where(.room-scope-minesweeper) .placeholder-panel { min-height: clamp(220px, calc(100dvh - 106px), 340px); }
+  :where(.room-scope-minesweeper) .template-operation-desk .messages { height: clamp(110px, calc(100dvh - 252px), 210px); }
+  :where(.room-scope-minesweeper) .template-operation-desk .seats { max-height: max(140px, calc(100dvh - 190px)); }
+}
+
+
+/* Optional navigation slot: keep a scoped root on portaled content so the
+   room's own controls, responsive styling and popovers continue to work. */
+.room-header-slot :where(.room-scope-minesweeper).template-header .room-title-row { margin: 0; gap: 4px 14px; }
+.room-header-slot :where(.room-scope-minesweeper) .room-title { flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 2px; }
+.room-header-slot :where(.room-scope-minesweeper) .room-title h1 { font-size: 17px; line-height: 1.3; }
+.room-header-slot :where(.room-scope-minesweeper) .room-label { font-size: 11px; gap: 3px; }
+.room-header-slot :where(.room-scope-minesweeper) .room-label b { padding: 0 3px; }
+.room-header-slot :where(.room-scope-minesweeper) .room-actions { gap: 4px; }
+/* Secondary navigation utilities, not primary game actions. Style only
+   direct toolbar buttons and the voice trigger, never buttons in popovers. */
+:where(.room-scope-minesweeper).template-header .room-actions > :is(.button, .icon-button),
+:where(.room-scope-minesweeper).template-header .room-actions .voice-trigger {
+  min-width: 44px; min-height: 44px; gap: 5px; padding-inline: 8px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650;
+}
+:where(.room-scope-minesweeper).template-header .room-actions > :is(.icon-button, .room-fullscreen-btn),
+:where(.room-scope-minesweeper).template-header .room-actions .voice-trigger { width: 44px; padding: 0; }
+:where(.room-scope-minesweeper).template-header .room-actions .voice-control-active .voice-trigger { background: var(--subtle); color: var(--pine-dark); }
+@media(hover: hover) {
+  :where(.room-scope-minesweeper).template-header .room-actions > :is(.button, .icon-button):hover:not(:disabled),
+  :where(.room-scope-minesweeper).template-header .room-actions .voice-trigger:hover:not(:disabled) { background: var(--subtle); color: var(--pine-dark); }
+}
+:where(.room-scope-minesweeper).template-header .room-actions > :is(.button, .icon-button):active:not(:disabled),
+:where(.room-scope-minesweeper).template-header .room-actions .voice-trigger:active:not(:disabled) { background: var(--subtle); color: var(--pine-dark); }
+@media(max-width: 850px) {
+  :where(.room-scope-minesweeper).template-header .room-actions > .switch-game { min-width: 44px; width: 44px; padding: 0; }
+}
+@media(max-width: 740px) {
+  .room-header-slot :where(.room-scope-minesweeper).template-header .room-title-row { align-items: center; }
+  .room-header-slot :where(.room-scope-minesweeper) .room-actions { flex: 0 1 auto; }
+  :where(.room-scope-minesweeper).template-header .room-actions > :is(.room-fullscreen-btn, .switch-game, .template-toolbar) { width: 44px; min-width: 44px; padding: 0; }
+}
+
+:where(.room-scope-minesweeper) .room-invite-heading { display:flex; align-items:center; gap:12px; margin:12px 0; }
+:where(.room-scope-minesweeper) .room-invite-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:14px; background:var(--subtle); color:var(--pine-dark); }
+:where(.room-scope-minesweeper) .room-invite-heading > div { display:grid; gap:3px; }
+:where(.room-scope-minesweeper) .room-invite-heading > div > span { color:var(--muted); font-size:13px; }
+:where(.room-scope-minesweeper) .room-invite-qr-area { display:grid; justify-items:center; gap:8px; padding:12px; background:var(--subtle); border-radius:12px; text-align:center; }
+:where(.room-scope-minesweeper) .room-invite-qr { display:grid; place-items:center; width:min(220px,100%); aspect-ratio:1; border-radius:9px; background:white; overflow:hidden; }
+:where(.room-scope-minesweeper) .room-invite-qr img { width:100%; height:auto; display:block; }
+:where(.room-scope-minesweeper) .room-invite-qr-empty { padding:12px; color:#45534b; font-size:13px; }
+:where(.room-scope-minesweeper) .room-invite-qr-area p, :where(.room-scope-minesweeper) .room-invite-message { color:var(--muted); font-size:13px; margin:0; }
+:where(.room-scope-minesweeper) .room-invite-deadline { color:var(--muted); display:inline-flex; gap:5px; align-items:center; font-size:12px; }
+:where(.room-scope-minesweeper) .room-invite-link { display:grid; gap:5px; margin:12px 0; font-size:13px; }
+:where(.room-scope-minesweeper) .room-invite-link input { width:100%; min-width:0; }
+:where(.room-scope-minesweeper) .room-invite-actions { display:flex; flex-wrap:wrap; gap:8px; }
+:where(.room-scope-minesweeper) .room-invite-actions .button { flex:1 1 auto; min-height:44px; }
+:where(.room-scope-minesweeper) .room-invite-main { width:100%; }
+:where(.room-scope-minesweeper) .room-invite-save { display:flex; align-items:center; gap:6px; min-height:44px; }
+
+@media(max-width:740px) {
+  :where(.room-scope-minesweeper).template-header .room-actions > .settings-button { width:44px; min-width:44px; padding:0; }
+  :where(.room-scope-minesweeper).template-header .room-actions > .settings-button span { display:none; }
+  :where(.room-scope-minesweeper).template-header .room-title h1 { font-size:16px; }
+  :where(.room-scope-minesweeper).template-header .room-actions { gap:2px; }
+}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, Coins, Flag, Music, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { useGameSound } from '../../src/useGameSound.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
-import { VolumeControl } from './VolumeControl.jsx';
+import { FloatingSoundControl } from './FloatingSoundControl.jsx';
 import { playGameSfx, playGameVoice } from '../../src/gameAudio.js';
 import { playerLabel } from '../../src/playerLabel.js';
 import { cardFace } from './cards.js';
@@ -268,8 +268,7 @@ export function TexasHoldemView({ room, connected, send, confirm }) {
               <Clock size={14} /> {seconds}s
             </span>
           )}
-          <VolumeControl kind="bgm" level={bgm.level} onChange={bgm.setLevel} />
-          <VolumeControl kind="sound" level={sound.level} onChange={sound.setLevel} />
+          <FloatingSoundControl bgmLevel={bgm.level} soundLevel={sound.level} onBgmChange={bgm.setLevel} onSoundChange={sound.setLevel} />
           {active && selfSeat && (
             <button type="button" className="button button-small button-outline" disabled={!connected} onClick={forfeit}>
               <Flag size={14} /> 认输

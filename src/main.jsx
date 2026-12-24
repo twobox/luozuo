@@ -10,7 +10,7 @@ import { enableGameAudioOnInteraction } from './gameAudio.js';
 import { request, socket } from './socket.js';
 import { recentRoom, roomCodeFromPath, saveRecentRoom } from './roomHistory.js';
 import { Preferences, ProfileAvatar } from './components/Preferences.jsx';
-import { activePlayedGame, favoriteGames, readLobbyTheme, recentGames, recordRecentGame, saveLobbyTheme, saveNickname, saveProfile, savedAvatar, savedNickname, toggleFavorite } from './lobbyPreferences.js';
+import { activePlayedGame, favoriteGames, readLobbyTheme, roomPreferences, recentGames, recordRecentGame, saveLobbyTheme, saveNickname, saveProfile, savedAvatar, savedNickname, toggleFavorite } from './lobbyPreferences.js';
 import './lobbyPreferences.css';
 
 function gameFromPath() {
@@ -68,6 +68,8 @@ export default function App({ accessRoom }) {
   const timer = useRef(null);
 
   useEffect(enableGameAudioOnInteraction, []);
+  // A room may choose to update the browser's avatar preference (e.g. V2).
+  useEffect(() => { if (!code) setAvatar(savedAvatar()); }, [code]);
   useEffect(() => {
     setJoinGame(null);
     if (!code || room || !connected) return;
@@ -242,7 +244,7 @@ export default function App({ accessRoom }) {
     if (joinedSocket.current?.code === code && joinedSocket.current.id === socket.id) return;
     let cancelled = false;
     setRestoring(true);
-    void request('room:join', { code, token }).then(response => {
+    void request('room:join', { code, token, avatarId: savedAvatar() }).then(response => {
       if (!cancelled && route.current === code) {
         accept(response);
         setError('');
@@ -267,7 +269,7 @@ export default function App({ accessRoom }) {
     setPending(true);
     setError('');
     try {
-      const response = await request(mode === 'create' ? 'room:create' : 'room:join', payload);
+      const response = await request(mode === 'create' ? 'room:create' : 'room:join', { ...payload, avatarId: savedAvatar() });
       setName(payload.name);
       saveNickname(payload.name);
       accept(response);
@@ -376,7 +378,7 @@ export default function App({ accessRoom }) {
           setError('');
           setEntry({ mode: 'join', fixedCode, observe, game });
         }} />}
-      {code && room && <Room key={room.code} {...{ room, send, notify, leave, roomHeaderTarget }} connected={connected && (room.game !== 'music-room' || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
+      {code && room && <Room key={room.code} {...{ room, send, notify, leave, roomHeaderTarget }} userPreferences={roomPreferences()} connected={connected && (room.game !== 'music-room' || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
         {restoring ? <p role="status"><LoaderCircle className="spinning" size={22} /> 正在恢复房间…</p>
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}

@@ -21,7 +21,7 @@ export function useUnreadChat(room, visible) {
   return unread;
 }
 
-export function RoomChat({ room, connected, send, visible = true, shortcutVolume = 4, previewEnabled, onPreviewChange }) {
+export function RoomChat({ room, connected, send, visible = true, shortcutVolume = 4, previewEnabled, onPreviewChange, onClose }) {
   const [text, setText] = useState('');
   const [picker, setPicker] = useState(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -135,6 +135,7 @@ export function RoomChat({ room, connected, send, visible = true, shortcutVolume
     <section className="side-panel chat-panel" aria-label="房间聊天">
       <div className="side-heading">
         <h2><MessageCircle size={17} /> 房间聊天</h2>
+        {onClose && <button type="button" className="icon-button" aria-label="关闭聊天" onClick={onClose}><X size={18}/></button>}
         {!atBottom && <button className="text-button template-jump" type="button" onClick={jumpLatest}><ArrowDown size={14} /> 回到最新</button>}
       </div>
       <div className="messages" ref={messages} role="log" aria-label="聊天记录" onScroll={trackScroll}>

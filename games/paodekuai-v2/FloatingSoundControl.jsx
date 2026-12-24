@@ -24,6 +24,7 @@ export function FloatingSoundControl({ bgmLevel, soundLevel, onBgmChange, onSoun
   const [open, setOpen] = useState(false);
   const controlRef = useRef(null);
   const muted = bgmLevel <= 0 && soundLevel <= 0;
+  const restore = useRef({ bgm: 2, sound: 4 });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -43,10 +44,11 @@ export function FloatingSoundControl({ bgmLevel, soundLevel, onBgmChange, onSoun
 
   function toggleMute() {
     if (muted) {
-      onBgmChange(2);
-      onSoundChange(4);
+      onBgmChange(restore.current.bgm);
+      onSoundChange(restore.current.sound);
       return;
     }
+    restore.current = { bgm: bgmLevel, sound: soundLevel };
     onBgmChange(0);
     onSoundChange(0);
   }

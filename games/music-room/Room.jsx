@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronsDown, ChevronsUp, Crown, Headphones, Link2, ListMusic, LogOut, MessageCircle, Mic, MicOff, Search, Send, Settings2, Smile, Users, Volume2, WifiOff } from 'lucide-react';
 import { Dialog, RoomHeaderContent } from '../../src/components/Common.jsx';
 import { request } from '../../src/socket.js';
-import { reactions, chatVoices } from '../../shared/games.js';
+import { RoomChat } from './RoomChat.jsx';
 import { InviteDialog, Avatar } from './RoomUI.jsx';
 import { MiniPlayer, Player, Queue, SearchPanel } from './View.jsx';
 import { useMusic } from './useMusic.js';
@@ -60,42 +60,12 @@ function Members({ room, voice, connected, player, desktop }) {
     </div>
     <div className="music-member-list">{room.members.map(member => {
       const inVoice = voiceIds.has(member.id);
-      const speaking = desktop && voice.enabled && inVoice && speakerIds.has(member.id);
-      return <div key={member.id} className={'music-member'+(speaking?' speaking':'')+(!member.online?' offline':'')}><Avatar name={member.name}/><div><strong title={member.name}>{desktop?<span className="music-member-name">{member.name}</span>:<>{member.name}{member.id===room.selfId && ' · 你'} </>}{member.id===room.hostId && <Crown size={14} aria-label="房主"/>}</strong><span>{!member.online ? '已离线' : speaking ? '正在说话' : inVoice ? '已加入语音' : '在线'}{desktop&&member.id===room.selfId&&' · 你'}</span></div><span className={'music-member-presence' + (member.online?' online':'')}/></div>;
+      const speaking = voice.enabled && inVoice && speakerIds.has(member.id);
+      return <div key={member.id} className={'music-member'+(speaking?' speaking':'')+(!member.online?' offline':'')}><Avatar member={member}/><div><strong title={member.name}>{desktop?<span className="music-member-name">{member.name}</span>:<>{member.name}{member.id===room.selfId && ' · 你'} </>}{member.id===room.hostId && <Crown size={14} aria-label="房主"/>}</strong><span>{!member.online ? '已离线' : speaking ? '正在说话' : inVoice ? '已加入语音' : '在线'}{desktop&&member.id===room.selfId&&' · 你'}</span></div><span className={'music-member-presence' + (member.online?' online':'')}/></div>;
     })}</div>
   </section>;
 }
-function Chat({ room, connected, send, visible }) {
-  const [text,setText] = useState('');
-  const [emoji,setEmoji] = useState(false);
-  const [voices,setVoices] = useState(false);
-  const [pending,setPending] = useState(false);
-  const ref = useRef(null), audio = useRef(null), seen = useRef(null);
-  const last = room.messages.at(-1)?.id;
-  const lastScrolled = useRef(null);
-  useEffect(()=>{
-    if(visible && ref.current && lastScrolled.current!==last){
-      ref.current.scrollTop=ref.current.scrollHeight;
-      lastScrolled.current=last;
-    }
-  },[last,visible]);
-  function play(src) { if(!src)return; audio.current?.pause(); const a=new Audio(src);audio.current=a;void a.play().catch(()=>{}); }
-  useEffect(()=>{
-    if(seen.current===null){seen.current=new Set(room.messages.filter(m=>m.kind==='voice').map(m=>m.id));return;}
-    const fresh=room.messages.filter(m=>m.kind==='voice'&&!seen.current.has(m.id));
-    fresh.forEach(m=>seen.current.add(m.id));if(fresh.length)play(fresh.at(-1).src);
-  },[room.messages]);
-  useEffect(()=>()=>audio.current?.pause(),[]);
-  return <section className="music-panel music-chat" aria-label="房间聊天"><div className="music-panel-header"><h2><MessageCircle size={19}/> 聊天</h2></div>
-    <div ref={ref} role="log" className="music-messages">{room.messages.map(m=>m.kind==='system'?<p className="music-system" key={m.id}>{m.text}</p>:<div className={'music-message'+(m.from===room.selfId?' own':'')} key={m.id}><Avatar name={m.name}/><div><span>{m.name}</span>{m.kind==='voice'?<button type="button" onClick={()=>play(m.src)}><Volume2 size={15}/>{m.text}</button>:<p>{m.text}</p>}</div></div>)}</div>
-    {(emoji||voices)&&<div className="music-reactions">{emoji?reactions.map(r=><button type="button" key={r} onClick={()=>{setEmoji(false);void send('chat:send',{reaction:r});}}>{r}</button>):chatVoices.map(v=><button type="button" key={v.id} onClick={()=>{setVoices(false);void send('chat:send',{voice:v.id});}}>{v.text}</button>)}</div>}
-    <form className="music-chat-form" onSubmit={async e=>{e.preventDefault();if(!text.trim()||pending)return;setPending(true);if(await send('chat:send',{text:text.trim()}))setText('');setPending(false);}}>
-      <button className="icon-button" type="button" aria-label="表情" disabled={!connected} onClick={()=>{setEmoji(!emoji);setVoices(false);}}><Smile size={20}/></button><button className="icon-button" type="button" aria-label="快捷语音" disabled={!connected} onClick={()=>{setVoices(!voices);setEmoji(false);}}><Volume2 size={20}/></button>
-      <input aria-label="聊天消息" placeholder="说点什么…" value={text} maxLength={200} onChange={e=>setText(e.target.value)}/><button className="icon-button" aria-label="发送消息" disabled={!connected||pending||!text.trim()}><Send size={20}/></button>
-    </form>
-  </section>;
-}
-export function Room({ room, connected, send, notify, leave, voice, roomHeaderTarget }) {
+export function Room({ room, connected, send, notify, leave, voice, roomHeaderTarget, userPreferences }) {
   const desktop = useDesktop();
   const [desktopTab,setDesktopTab] = useState('search');
   const [mobileTab,setMobileTab] = useState('queue');
@@ -160,7 +130,7 @@ export function Room({ room, connected, send, notify, leave, voice, roomHeaderTa
         <nav className="music-tabs" aria-label="音乐房功能">{(desktop?desktopTabs:tabs).map(([id,label,Icon])=><button key={id} type="button" className={tab===id?'active':''} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={19}/>{label}{id==='queue'&&(desktop||room.music.queue.length>0)&&<span className="music-tab-count">{room.music.queue.length}</span>}{id==='members'&&<span>{room.members.filter(m=>m.online).length}</span>}{id==='chat'&&unread>0&&tab!=='chat'&&<span className="music-chat-unread" aria-label={unread+' 条未读消息'}>{unread>99?'99+':unread}</span>}</button>)}</nav>
         <div className="music-station-pane" hidden={tab!=='search'}><SearchPanel {...{room,connected,action}}/></div>
         <div className="music-station-pane" hidden={tab!=='queue'}><Queue {...{room,connected,action,setTab}} visible={tab==='queue'}/></div>
-        <div className="music-station-pane" hidden={tab!=='chat'}><Chat {...{room,connected,send}} visible={tab==='chat'}/></div>
+        <div className="music-station-pane" hidden={tab!=='chat'}><RoomChat {...{room,connected,send}} shortcutVolume={userPreferences?.shortcutVoiceLevel ?? 4} visible={tab==='chat'}/></div>
       </aside>
       <div className="music-audience" hidden={!desktop&&tab!=='members'}><Members {...{room,voice,connected,player,desktop}}/></div>
     </div>

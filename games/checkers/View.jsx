@@ -23,7 +23,7 @@ function PlayerCard({ slot, seat, member, room, board, turn, active, connected, 
     style={style} data-seat={seat.id} aria-current={current || undefined}>
     <div className="checkers-player-avatar">
       {member.bot ? <span className="avatar checkers-bot-avatar" aria-label={`机器人 · ${member.botDifficultyName}`}><Bot size={16} /></span>
-        : <Avatar name={member.name} />}
+        : <Avatar member={member} />}
       <i className="checkers-player-camp" aria-hidden="true" />
     </div>
     <div className="checkers-player-copy">

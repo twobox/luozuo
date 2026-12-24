@@ -3,7 +3,7 @@ import { MUSIC_ROOM_ID, VOICE_ROOM_ID, isSocialRoom, chatVoiceById, defaultGame,
 import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, musicLyrics, allowedCover, allowedStream } from './music-room.js';
 import { musicReconnectGrace, musicListeningGrace } from '../shared/music.js';
 import { botByGame, rulesByGame } from './games.js';
-import { validAvatarId } from '../games/paodekuai-v2/avatars.js';
+import { validAvatarId } from '../shared/avatars.js';
 import { isV2Room, offlineHosted, scheduleDisconnectHosting, restoreDisconnectHosting, clearDisconnectTimer } from '../games/paodekuai-v2/roomPolicy.js';
 
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -90,9 +90,10 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     return {
       code: room.code, title: room.title, game: room.game, settings: room.settings, hostId: room.hostId, seats: room.seats,
       scores: Object.fromEntries(room.scores),
-      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName, pdkAvatar }) => ({
+      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName, avatarId }) => ({
         id, name, online: Boolean(socketId) || Boolean(bot), voice, bot: Boolean(bot), botDifficultyName,
-        ...(isV2Room(room) && pdkAvatar && { pdkAvatar }),
+        ...(validAvatarId(avatarId) && !bot && { avatarId }),
+        ...(isV2Room(room) && validAvatarId(avatarId) && !bot && { pdkAvatar: avatarId }),
       })),
       selfId: member.id, messages: room.messages,
       ...(room.music && { music: musicView(room.music), musicAccess: member.musicAccess }),
@@ -424,12 +425,13 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     return { room: view(room, member), token: member.token };
   }
 
-  function addMember(socket, room, name, observe) {
+  function addMember(socket, room, name, observe, avatarId) {
     if (room.members.size >= capacityFor(room)) throw new Error('房间已满');
     const wasEmpty = humanMembers(room).length === 0;
     const member = {
       id: randomUUID(), token: randomUUID(), name: nickname(name),
       socketId: null, disconnectedAt: null, voice: false,
+      ...(validAvatarId(avatarId) && { avatarId }),
     };
     room.members.set(member.id, member);
     if (wasEmpty) {
@@ -628,7 +630,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       };
     });
 
-    listen('room:create', async ({ name, game = defaultGame.id, inviteOnly, creationPassword, ...rest }) => {
+    listen('room:create', async ({ name, game = defaultGame.id, inviteOnly, creationPassword, avatarId, ...rest }) => {
       if (access.room) throw new Error('请验证访问口令后创建房间');
       if (socket.data.membership) throw new Error('请先退出当前房间');
       const voiceRoom = isSocialRoom(game);
@@ -660,10 +662,10 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
         settings, ...(game === MUSIC_ROOM_ID && { music: createMusicRoom() }), match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
       };
       rooms.set(code, room);
-      return addMember(socket, room, validName, false);
+      return addMember(socket, room, validName, false, avatarId);
     });
 
-    listen('room:join', ({ code, name, observe, token }) => {
+    listen('room:join', ({ code, name, observe, token, avatarId }) => {
       if (access.room && normalizeCode(code) !== access.room) throw new Error('该邀请仅适用于原房间');
       const room = roomFrom(code);
       if (access.room && access.roomId !== room.id) throw new Error('邀请链接已失效');
@@ -671,18 +673,32 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       if (current && current.code !== room.code) throw new Error('请先退出当前房间');
       const existing = room.members.get(current?.id) ||
         (typeof token === 'string' && [...room.members.values()].find(member => member.token === token));
-      if (existing) return associate(socket, room, existing);
+      if (existing) {
+        // An omitted field preserves the profile for older/reconnecting clients.
+        if (avatarId === null) delete existing.avatarId;
+        else if (validAvatarId(avatarId)) existing.avatarId = avatarId;
+        return associate(socket, room, existing);
+      }
       if (token) throw new Error('座位保留时间已结束，请重新加入');
       if (room.inviteOnly && !access.room && access.subject !== room.creator && !roomGrant(socket.request, room.code)) {
         throw new Error('这是仅邀请房间，请使用好友发送的邀请链接');
       }
-      return addMember(socket, room, name, observe === true);
+      return addMember(socket, room, name, observe === true, avatarId);
     });
 
-    // V2 preset avatar IDs are scoped to the member and room, never other games.
+    // Only a validated preset for the current member is public; local sound/theme never travel.
+    inRoom('room:profile', (room, member, { avatarId }) => {
+      if (avatarId !== null && !validAvatarId(avatarId)) throw new Error('请选择内置头像或恢复默认');
+      if (member.avatarId !== avatarId) {
+        if (avatarId === null) delete member.avatarId;
+        else member.avatarId = avatarId;
+        publish(room);
+      }
+    });
+    // Legacy V2 clients remain supported. The canonical field survives game switches.
     inRoom('pdk-v2:avatar', (room, member, { avatar }) => {
       if (!isV2Room(room) || !validAvatarId(avatar)) throw new Error('请选择跑得快 V2 内置头像');
-      if (member.pdkAvatar !== avatar) { member.pdkAvatar = avatar; publish(room); }
+      if (member.avatarId !== avatar) { member.avatarId = avatar; publish(room); }
     });
 
     inRoom('room:invite', room => {

@@ -197,7 +197,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
   return (
     <div className={'pdk-seat' + (isTurn ? ' pdk-acting' : '') + (!name ? ' pdk-vacant' : '')} aria-current={isTurn || undefined}>
       <div className="pdk-seat-head">
-        {name ? <Avatar name={name} /> : <span className="pdk-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
+        {name ? <Avatar member={member} /> : <span className="pdk-empty-avatar" aria-hidden="true"><Spade size={15} /></span>}
         <div className="pdk-seat-meta">
           <strong title={nameTitle}>
             {isBanker && <Crown size={13} className="pdk-crown" aria-label="庄家" />}
@@ -222,7 +222,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn, clock, clockRunning, tu
   );
 }
 
-export function PaodekuaiView({ room, connected, send, confirm, invite, fullscreen, voice }) {
+export function PaodekuaiView({ room, connected, send, confirm, invite, fullscreen, voice, shortcutVolume, onShortcutVolumeChange }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -410,7 +410,7 @@ export function PaodekuaiView({ room, connected, send, confirm, invite, fullscre
             onBgmChange={bgm.setLevel}
             onSoundChange={sound.setLevel}
           />
-          <FloatingVoiceControl voice={voice} connected={connected} />
+          <FloatingVoiceControl voice={voice} connected={connected} {...{shortcutVolume,onShortcutVolumeChange}} />
           <button type="button" className="icon-button" aria-label="跑得快玩法" title="跑得快玩法" onClick={() => setRulesOpen(true)}>
             <CircleHelp size={19} />
           </button>

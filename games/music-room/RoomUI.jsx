@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Clock3, Copy, Download, Headphones, RefreshCw, Share2 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { avatarById, defaultAvatarId } from '../../shared/avatars.js';
 import { Dialog } from '../../src/components/Common.jsx';
 
 export function InviteDialog({ code, url, expiresAt, onClose, onRefresh, refreshing, connected }) {
@@ -89,8 +90,7 @@ export function InviteDialog({ code, url, expiresAt, onClose, onRefresh, refresh
   </Dialog>;
 }
 
-export function Avatar({ name }) {
-  let sum = 0;
-  for (const character of name) sum += character.codePointAt(0);
-  return <span className={'avatar avatar-' + sum % 5} aria-hidden="true">{[...name][0]}</span>;
+export function Avatar({ name, member }) {
+  const preset = avatarById.get(member?.avatarId) ?? avatarById.get(defaultAvatarId(member?.id ?? name));
+  return <span className={'avatar music-avatar-' + preset.color} role="img" aria-label={preset.label}>{preset.glyph}</span>;
 }

@@ -41,7 +41,7 @@ export function useVoice({ members, connected, notify, game }) {
   const intentionalDisconnect = useRef(false);
   const operation = useRef(0);
   const [enabled, setEnabled] = useState(false);
-  // Active speaker state is only consumed by music rooms. Other games keep their existing voice behavior.
+  // Room UIs may choose to display actual active speakers; the audio connection is unchanged.
   const [activeSpeakerIds, setActiveSpeakerIds] = useState([]);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,7 +108,7 @@ export function useVoice({ members, connected, notify, game }) {
   const createRoom = useCallback(() => {
     const room = new Room({ adaptiveStream: false, dynacast: false, webAudioMix: true });
     room.on(RoomEvent.TrackSubscribed, attachTrack);
-    if (game === 'music-room') room.on(RoomEvent.ActiveSpeakersChanged, speakers => {
+    room.on(RoomEvent.ActiveSpeakersChanged, speakers => {
       const ids = speakers.map(speaker => speaker.identity);
       setActiveSpeakerIds(previous => previous.length === ids.length && ids.every(id => previous.includes(id)) ? previous : ids);
     });
