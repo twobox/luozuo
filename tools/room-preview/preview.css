@@ -1,0 +1,20 @@
+/* Development controls only. Never override the template or platform layout. */
+.preview-controls { background: var(--white); border-bottom: 1px solid var(--line); color: var(--ink); }
+.preview-controls > summary, .preview-examples > summary { cursor: pointer; padding: 12px 18px; font-weight: 700; font-size: 14px; min-height: 44px; }
+.preview-controls > summary span { font-size: 12px; color: var(--muted); font-weight: 500; margin-inline-start: 8px; }
+.preview-controls-body { padding: 0 18px 12px; display: grid; gap: 8px; }
+.preview-fields, .preview-buttons, .preview-example-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.preview-fields label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }
+.preview-controls select, .preview-buttons button { font: inherit; font-size: 13px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); color: var(--ink); padding: 6px 10px; }
+.preview-buttons button[aria-pressed="true"] { border-color: var(--pine); color: var(--pine-dark); font-weight: 700; }
+.preview-buttons button:disabled { opacity: .5; }
+.preview-check input, .preview-example-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--pine); }
+.preview-hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.preview-examples { border: 1px solid var(--line); border-radius: 12px; background: var(--white); margin-bottom: 24px; }
+.preview-examples-body { display: grid; gap: 12px; padding: 0 14px 14px; }
+.preview-example-row label { display: flex; align-items: center; gap: 6px; }
+.preview-example-row > strong, .preview-example-row > label { font-size: 13px; }
+.preview-example-row > .template-sound-control, .preview-example-row > .vol-control { margin-inline-start: auto; }
+.preview-exited, .preview-notice { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-block: 14px; }
+.preview-notice { color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) { .preview-controls > summary { padding-inline: 12px; } .preview-controls-body { padding-inline: 12px; } .preview-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
