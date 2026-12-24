@@ -106,7 +106,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   color: #263c31; border: 0; background: transparent; font-weight: 850; font-size: 23px; letter-spacing: -.045em;
 }
 .logo-wordmark { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; line-height: 1.1; }
-.logo-dot { color: #9f6c40; }
+.logo-dot { color: inherit; }
 .logo-version {
   color: var(--logo-version); font-family: Inter, sans-serif; font-size: 1.12em;
   font-weight: 650; letter-spacing: -.055em; font-variant-numeric: lining-nums tabular-nums; line-height: 1;

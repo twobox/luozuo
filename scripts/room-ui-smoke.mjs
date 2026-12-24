@@ -62,6 +62,16 @@ async function verifyLobbyNavigation(browser, origin, cookie) {
     await page.goto(origin);
     await expectVisible(version,'lobby version');
     assert.equal(await version.textContent(),appVersion,'logo must show package version');
+    async function verifyWordmarkColors() {
+      const colors=await logo.evaluate(el=>({
+        wordmark:getComputedStyle(el.querySelector('.logo-dot').parentElement).color,
+        dot:getComputedStyle(el.querySelector('.logo-dot')).color,
+        version:getComputedStyle(el.querySelector('.logo-version')).color
+      }));
+      assert.equal(colors.dot,colors.wordmark,'brand dot must match wordmark');
+      assert.notEqual(colors.version,colors.wordmark,'version must retain its accent color');
+    }
+    await verifyWordmarkColors();
     for(const size of [{width:1280,height:800},{width:741,height:900},...phoneSizes]){
       await page.setViewportSize(size);
       await page.evaluate(()=>document.fonts.ready);
@@ -93,6 +103,7 @@ async function verifyLobbyNavigation(browser, origin, cookie) {
     await page.setViewportSize({width:390,height:844});
     await expectVisible(version,'dark version');
     await page.waitForTimeout(100);
+    await verifyWordmarkColors();
     if(process.env.SMOKE_SCREENSHOTS){
       await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'brand-lobby-dark-390.jpg'),type:'jpeg',quality:85,clip:{x:0,y:0,width:390,height:500}});
     }
