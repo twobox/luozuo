@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Flag, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { CheckCircle2, Clock, Flag, Music, Sparkles, Volume2, VolumeX, Minimize2 } from 'lucide-react';
 import { useGameSound } from '../../src/useGameSound.js';
 import { useGameBgm } from '../../src/useGameBgm.js';
 import { FloatingSoundControl } from './FloatingSoundControl.jsx';
@@ -94,7 +94,7 @@ function useCountdown(clock, paused) {
   return Math.max(0, Math.ceil((baseRef.current.remaining - elapsed) / 1000));
 }
 
-export function FengxinMahjongView({ room, connected, send, confirm }) {
+export function FengxinMahjongView({ room, connected, send, confirm, fullscreen }) {
   const match = room.match;
   const state = match?.state;
   const result = match?.result;
@@ -269,6 +269,10 @@ export function FengxinMahjongView({ room, connected, send, confirm }) {
             <button type="button" className="button button-small button-outline" disabled={!connected} onClick={forfeit}>
               <Flag size={14} /> 认输
             </button>
+          )}
+          {fullscreen?.isFullscreen && (
+            <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+              onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
           )}
         </div>
       </div>

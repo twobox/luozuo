@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowDownUp, BookOpen, Clock3, Flag, Handshake, Minus, Play, RotateCcw, ScrollText,
-  Trophy, Undo2, Users, Volume2, VolumeX,
+  Trophy, Undo2, Users, Volume2, VolumeX, Minimize2,
 } from 'lucide-react';
 import { BoardOfferActions } from './BoardOfferActions.jsx';
 import { MatchPlayers } from './MatchPlayers.jsx';
@@ -57,7 +57,7 @@ function matchStatus({ match, canStart, host, myTurn, side, selfId }) {
   return [Clock3, title, latest];
 }
 
-export function XiangqiView({ room, connected, send, confirm, invite }) {
+export function XiangqiView({ room, connected, send, confirm, invite, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const side = room.seats.find(seat => seat.playerId === room.selfId)?.id;
@@ -114,6 +114,10 @@ export function XiangqiView({ room, connected, send, confirm, invite }) {
           : <button className="button button-outline" disabled={!connected} onClick={() => confirm({
             title: '确定认输？', text: '这局将结束，对方获胜。', label: '认输', action: () => send('match:forfeit'),
           })}><Flag size={16} />认输</button>)}
+        {fullscreen?.isFullscreen && (
+          <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+            onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
+        )}
       </div>
       <MatchPlayers {...{ seats: room.seats, members: room.members, selfId: room.selfId, turn }} />
       <div className="xiangqi-stage">

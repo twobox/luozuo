@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Undo2, Users, Volume2, VolumeX } from 'lucide-react';
+import { Clock3, Flag, Minus, Play, RotateCcw, Trophy, Undo2, Users, Volume2, VolumeX, Minimize2 } from 'lucide-react';
 import { describeResult } from './result.js';
 import { canUndo, size } from './rules.js';
 import { useGameSound } from '../../src/useGameSound.js';
@@ -52,7 +52,7 @@ function Board({ state, enabled, side, onPlay }) {
   );
 }
 
-export function GomokuView({ room, connected, send, confirm, invite }) {
+export function GomokuView({ room, connected, send, confirm, invite, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
@@ -114,6 +114,10 @@ export function GomokuView({ room, connected, send, confirm, invite }) {
           : <button className="button button-outline resign-button" disabled={!connected} onClick={() => confirm({
           title: '确定认输？', text: '这局将结束，对方获胜。', label: '认输', action: () => send('match:forfeit'),
         })}><Flag size={16} />认输</button>)}
+        {fullscreen?.isFullscreen && (
+          <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+            onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
+        )}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={turn} />
       <div className="gomoku-board-stage">

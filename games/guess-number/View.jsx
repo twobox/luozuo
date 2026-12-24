@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock3, Flag, Hash, Play, RotateCcw, Trophy, Users } from 'lucide-react';
+import { Clock3, Flag, Hash, Play, RotateCcw, Trophy, Users, Minimize2 } from 'lucide-react';
 import { MatchPlayers } from './MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
 import { roomPlayerLabel, roomSeatLabel } from '../../src/playerLabel.js';
@@ -16,7 +16,7 @@ function hintLabel(hint) {
   return '猜中了';
 }
 
-export function GuessNumberView({ room, connected, send, confirm }) {
+export function GuessNumberView({ room, connected, send, confirm, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
@@ -62,6 +62,10 @@ export function GuessNumberView({ room, connected, send, confirm }) {
         <div role="status"><strong>{status}</strong><span>{detail}</span></div>
         {active && ownSeat && <button className="button button-outline" disabled={!connected}
           onClick={() => confirm({ title: '确定认输？', text: '这局将结束，对手获胜。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16} />认输</button>}
+        {fullscreen?.isFullscreen && (
+          <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+            onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
+        )}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={active ? state.turn : null} />
       <div className="number-content">

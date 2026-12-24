@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  CircleHelp, Clock3, Coins, Crown, Eye, Play, RotateCcw, Spade, Trophy, Volume2, VolumeX,
+  CircleHelp, Clock3, Coins, Crown, Eye, Play, RotateCcw, Spade, Trophy, Volume2, VolumeX, Minimize2,
 } from 'lucide-react';
 import { Avatar } from './RoomUI.jsx';
 import { Dialog } from '../../src/components/Common.jsx';
@@ -156,7 +156,7 @@ function OpponentSeat({ seat, state, totalScore, isTurn }) {
   );
 }
 
-export function NiuniuView({ room, connected, send, invite }) {
+export function NiuniuView({ room, connected, send, invite, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const result = match?.result;
@@ -246,6 +246,10 @@ export function NiuniuView({ room, connected, send, invite }) {
           <button type="button" className="icon-button" aria-label="玩法规则" title="玩法规则" onClick={() => setShowRules(true)}>
             <CircleHelp size={19} />
           </button>
+          {fullscreen?.isFullscreen && (
+            <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+              onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
+          )}
         </div>
       </div>
 

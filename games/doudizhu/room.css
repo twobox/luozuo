@@ -250,28 +250,6 @@
   position: relative;
   min-width: 0;
 }
-:where(.room-scope-doudizhu) .stage-fullscreen-btn {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 9;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 32, 26, 0.62);
-  color: #f3f7f4;
-  backdrop-filter: blur(4px);
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-:where(.room-scope-doudizhu) .stage-fullscreen-btn:hover {
-  background: rgba(15, 32, 26, 0.85);
-  transform: scale(1.06);
-}
 :where(.room-scope-doudizhu) .play-stage.is-fullscreen,
 :where(.room-scope-doudizhu) .play-stage:fullscreen {
   position: fixed;
@@ -285,20 +263,20 @@
   padding: 0;
   overflow: auto;
 }
-:where(.room-scope-doudizhu) .play-stage.is-fullscreen > .play-panel.dd-panel > :is(.dd-toolbar),
-:where(.room-scope-doudizhu) .play-stage:fullscreen > .play-panel.dd-panel > :is(.dd-toolbar) {
-  padding-right: 68px;
-}
 :where(.room-scope-doudizhu) .play-stage.is-fullscreen > .play-panel,
 :where(.room-scope-doudizhu) .play-stage:fullscreen > .play-panel {
-  flex: 1;
+  flex: 1 0 auto;
   width: 100%;
   height: auto;
-  min-height: 0;
+  min-height: 100%;
   border-radius: 0;
   border: none;
   display: flex;
   flex-direction: column;
+}
+/* Preserve the toolbar and let the stage scroll any game content taller than the viewport. */
+:where(.room-scope-doudizhu) .play-stage.is-fullscreen .dd-toolbar {
+  flex: none;
 }
 :where(.room-scope-doudizhu) .play-stage.is-fullscreen :is(.dd-table),
 :where(.room-scope-doudizhu) .play-stage:fullscreen :is(.dd-table) {
@@ -389,3 +367,5 @@
 :where(.room-scope-doudizhu) .play-panel :is(.dd-table) {
   border-radius: 0 0 var(--radius) var(--radius);
 }
+
+:where(.room-scope-doudizhu) .icon-button.fullscreen-exit { flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; }

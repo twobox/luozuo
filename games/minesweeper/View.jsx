@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bomb, Clock3, Flag, Play, RotateCcw, Trophy, Users } from 'lucide-react';
+import { Bomb, Clock3, Flag, Play, RotateCcw, Trophy, Users, Minimize2 } from 'lucide-react';
 import { MatchPlayers } from './MatchPlayers.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
 import './number-games.css';
@@ -8,7 +8,7 @@ const width = 8;
 
 const resultDetails = { score: '安全格已经全部揭开', draw: '双方得分相同', forfeit: '对手认输' };
 
-export function MinesweeperView({ room, connected, send, confirm, invite }) {
+export function MinesweeperView({ room, connected, send, confirm, invite, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const ownSeat = room.seats.find(seat => seat.playerId === room.selfId);
@@ -47,6 +47,10 @@ export function MinesweeperView({ room, connected, send, confirm, invite }) {
         <div role="status"><strong>{status}</strong><span>{detail}</span></div>
         {active && ownSeat && <button className="button button-outline" disabled={!connected}
           onClick={() => confirm({ title: '确定认输？', text: '这局将结束，对手获胜。', label: '认输', action: () => send('match:forfeit') })}><Flag size={16} />认输</button>}
+        {fullscreen?.isFullscreen && (
+          <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+            onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
+        )}
       </div>
       <MatchPlayers seats={room.seats} members={room.members} selfId={room.selfId} turn={active ? state.turn : null} />
       <div className="mine-content">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, CircleHelp, Clock3, Crown, Flag, Lightbulb, Music, RotateCcw, Spade, Trophy, Undo2, Volume2, VolumeX, X, Minimize2 } from 'lucide-react';
 import { Avatar } from './RoomUI.jsx';
 import { Dialog } from '../../src/components/Common.jsx';
 import { FloatingSoundControl } from './FloatingSoundControl.jsx';
@@ -273,7 +273,7 @@ function UndoActions({ offer, seat, disabled, act }) {
   </>;
 }
 
-export function DoudizhuView({ room, connected, send, confirm, invite }) {
+export function DoudizhuView({ room, connected, send, confirm, invite, fullscreen }) {
   const { match } = room;
   const state = match?.state;
   const memberFor = id => room.members.find(member => member.id === id);
@@ -433,6 +433,10 @@ export function DoudizhuView({ room, connected, send, confirm, invite }) {
               label: needsTeammateAgree ? '发起投降' : '认输',
               action: () => send('match:forfeit'),
             })}><Flag size={17} /></button>}
+          {fullscreen?.isFullscreen && (
+            <button type="button" className="icon-button fullscreen-exit" aria-label="退出全屏" title="退出全屏"
+              onClick={() => void fullscreen.toggleFullscreen()}><Minimize2 size={19} aria-hidden="true" /></button>
+          )}
         </div>
       </div>
 

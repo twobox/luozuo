@@ -2,7 +2,7 @@ import './room.css';
 import './room-experience.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle, Minimize2,
+  Bot, ChevronDown, Crown, Eye, Gamepad2, Link2, LogOut, Maximize2, MessageCircle,
   UserRoundPlus, Users, WifiOff,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
@@ -18,7 +18,6 @@ import { FloatingVoiceControl } from './FloatingVoiceControl.jsx';
 import { memberStatus, normalizeVolume } from './roomPresentation.js';
 
 const IS_VOICE_ROOM = false;
-const INLINE_FULLSCREEN = false;
 
 function Players({ room, connected, send, onAddBot, onRemoveBot, voice }) {
   const active = Boolean(room.match && !room.match.result);
@@ -122,25 +121,10 @@ function usePlayFullscreen() {
   return { stageRef, isFullscreen, toggleFullscreen };
 }
 
-function PlayStage({ children, fullscreen, inlineFullscreen = false }) {
-  const { stageRef, isFullscreen, toggleFullscreen } = fullscreen;
-
-  return (
-    <div ref={stageRef} className={'play-stage' + (isFullscreen ? ' is-fullscreen' : '')}>
-      {children}
-      {isFullscreen && !inlineFullscreen && (
-        <button
-          type="button"
-          className="stage-fullscreen-btn"
-          aria-label="退出全屏"
-          title="退出全屏"
-          onClick={() => void toggleFullscreen()}
-        >
-          <Minimize2 size={19} />
-        </button>
-      )}
-    </div>
-  );
+function PlayStage({ children, fullscreen }) {
+  return <div ref={fullscreen.stageRef} className={'play-stage' + (fullscreen.isFullscreen ? ' is-fullscreen' : '')}>
+    {children}
+  </div>;
 }
 
 export function Room({ room, ...props }) {
@@ -215,10 +199,10 @@ function RoomContent({ room, connected, send, notify, leave, confirm, voice, roo
                 title={active ? '这局结束后才能切换游戏' : '切换游戏'} onClick={() => setChoose(true)}>
                 <Gamepad2 size={17} /><span>切换游戏</span><ChevronDown size={15} className="switch-chevron" />
               </button>}
-              {!fullscreen.isFullscreen && !INLINE_FULLSCREEN && <button type="button" className="button button-outline room-fullscreen-btn"
+              {!fullscreen.isFullscreen && <button type="button" className="button button-outline room-fullscreen-btn"
                 aria-label="游戏全屏" title="游戏全屏" onClick={() => void fullscreen.toggleFullscreen()}><Maximize2 size={19} /></button>}
               <button type="button" className="button button-outline template-toolbar" disabled={!connected || inviting} onClick={invite} aria-label="邀请好友" title="邀请好友"><Link2 size={18}/><span>邀请好友</span></button>
-              {!INLINE_FULLSCREEN && <FloatingVoiceControl {...{ voice, connected, shortcutVolume }} onShortcutVolumeChange={changeShortcutVolume} />}
+              <FloatingVoiceControl {...{ voice, connected, shortcutVolume }} onShortcutVolumeChange={changeShortcutVolume} />
               <button type="button" className="icon-button template-chat-entry" onClick={openChat} aria-label={unread ? `房间聊天，${unread} 条未读消息` : '房间聊天'} title="房间聊天">
                 <MessageCircle size={20}/>{unread > 0 && <span className="template-unread">{unread > 99 ? '99+' : unread}</span>}
               </button>
@@ -230,7 +214,7 @@ function RoomContent({ room, connected, send, notify, leave, confirm, voice, roo
       {!connected && <div className="reconnect" role="status"><WifiOff size={18} /> 连接中断，正在尝试重连。{room.seats.length > 0 ? "房间会暂时保留你的座位。" : "恢复后将同步房间。"}</div>}
       <div className="room-grid">
         <div className="room-main">
-          <PlayStage fullscreen={fullscreen} inlineFullscreen={INLINE_FULLSCREEN}>
+          <PlayStage fullscreen={fullscreen}>
             <GameView key={room.game} {...{ room, connected, send, confirm, invite, voice, fullscreen }} />
           </PlayStage>
           <ChatPreview {...{ room }} enabled={previewEnabled} chatVisible={sideTab === 'chat'} onOpen={openChat}/>

@@ -9,6 +9,7 @@ import { createApp } from '../server/index.js';
 import { hashPassword, writeAuthFile } from '../server/auth-store.js';
 import { startNavidromeFixture, fixtureUser, fixturePassword } from '../server/test-support/navidrome-fixture.js';
 import { games } from '../shared/games.js';
+import { botSupported } from '../shared/bots.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -33,6 +34,79 @@ async function overflow(page) {
     }).slice(0,7).map(e=>({tag:e.tagName,cls:String(e.className).slice(0,100),right:Math.round(e.getBoundingClientRect().right)}));
     return {width,actual,excess};
   });
+}
+const resizedRooms = new Set(['go','gomoku','xiangqi','minesweeper','guess-number','doudizhu','niuniu','zhajinhua','texas-holdem','fengxin-mahjong']);
+const cardRooms = new Set(['doudizhu','niuniu','zhajinhua','texas-holdem','fengxin-mahjong']);
+const phoneSizes = [{width:390,height:844},{width:320,height:700},{width:844,height:390}];
+async function assertHit(locator, label) {
+  const hit=await locator.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return {ok:el.contains(target),rect:{x:r.x,y:r.y,width:r.width,height:r.height},target:target?.outerHTML.slice(0,140)};
+  });
+  assert.ok(hit.ok,label+' is covered or offscreen '+JSON.stringify(hit));
+}
+async function verifySound(page) {
+  const trigger=page.locator('.template-sound-trigger').first();
+  await trigger.tap();
+  const panel=page.getByRole('dialog',{name:'声音设置',exact:true});
+  await expectVisible(panel,'sound dialog');
+  const box=await panel.boundingBox(), size=page.viewportSize();
+  assert.ok(box.x>=-1&&box.y>=-1&&box.x+box.width<=size.width+1&&box.y+box.height<=size.height+1,'sound dialog outside viewport '+JSON.stringify({box,size}));
+  const bgm=panel.getByRole('slider',{name:'背景音乐'}), effects=panel.getByRole('slider',{name:'操作音效'});
+  await bgm.fill('0');await effects.fill('50');
+  const mute=panel.getByRole('button',{name:'全部静音',exact:true});
+  await mute.scrollIntoViewIfNeeded();await assertHit(mute,'mute');await mute.tap();
+  assert.equal(await bgm.inputValue(),'0');assert.equal(await effects.inputValue(),'0');
+  const restore=panel.getByRole('button',{name:'打开声音',exact:true});
+  await restore.tap();assert.equal(await effects.inputValue(),'50');assert.equal(await bgm.inputValue(),'0');
+  await trigger.tap();
+  await panel.waitFor({state:'hidden'});
+}
+async function verifyFullscreen(page,size,{fallback=false,sound=false,screenshot}={}) {
+  await page.setViewportSize(size);
+  if(fallback) await page.evaluate(()=>{ window.__smokeFullscreen=Element.prototype.requestFullscreen; Element.prototype.requestFullscreen=undefined; });
+  const enter=page.getByRole('button',{name:'游戏全屏',exact:true});
+  await enter.tap();
+  const stage=page.locator('.play-stage.is-fullscreen'), exit=stage.getByRole('button',{name:'退出全屏',exact:true});
+  await expectVisible(exit,'fullscreen exit '+size.width);
+  assert.equal(await exit.count(),1);
+  assert.equal(await stage.locator('.stage-fullscreen-btn').count(),0,'legacy overlay still rendered');
+  const box=await exit.boundingBox();
+  assert.ok(box.width>=44&&box.height>=44,'undersized fullscreen exit '+JSON.stringify(box));
+  assert.ok(box.x>=-1&&box.y>=-1&&box.x+box.width<=size.width+1&&box.y+box.height<=size.height+1,'fullscreen exit clipped '+JSON.stringify(box));
+  await assertHit(exit,'fullscreen exit');
+  if(fallback) assert.equal(await page.evaluate(()=>document.fullscreenElement===null),true,'CSS fallback not used');
+  else assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,'native fullscreen not entered');
+  // Verify neighboring status/toolbar controls retain their own hit targets.
+  const neighbors=exit.locator('..').locator('button:visible');
+  for(const control of await neighbors.all()) {
+    const b=await control.boundingBox();
+    assert.ok(b&&b.x>=-1&&b.y>=-1&&b.x+b.width<=size.width+1&&b.y+b.height<=size.height+1,'fullscreen toolbar control clipped '+JSON.stringify(b));
+    await assertHit(control,'neighboring control');
+  }
+  if(screenshot&&process.env.SMOKE_SCREENSHOTS) {
+    await mkdir(process.env.SMOKE_SCREENSHOTS,{recursive:true});
+    await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,screenshot+'.jpg'),quality:75,type:'jpeg'});
+  }
+  if(sound) await verifySound(page);
+  // Short viewports may need scrolling, but no part of the game can be trapped
+  // in an overflow:hidden flex child. The fullscreen stage must reach its bottom.
+  const scroll=await stage.evaluate(el=>{
+    const game=el.querySelector(':scope > .play-panel');
+    const gameHeight=game.scrollHeight;
+    const stageHeight=el.scrollHeight;
+    el.scrollTop=stageHeight;
+    const reached=game.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+2;
+    const position=el.scrollTop;
+    el.scrollTop=0;
+    return {gameHeight,stageHeight,reached,position,hidden:game.scrollHeight>game.clientHeight+2&&getComputedStyle(game).overflowY==='hidden'};
+  });
+  assert.ok(!scroll.hidden&&scroll.reached&&scroll.stageHeight>=scroll.gameHeight-2,'fullscreen bottom inaccessible '+JSON.stringify(scroll));
+  await exit.tap();
+  await stage.waitFor({state:'detached'});
+  await expectVisible(enter,'fullscreen entry restored');
+  if(fallback) await page.evaluate(()=>{ Element.prototype.requestFullscreen=window.__smokeFullscreen; delete window.__smokeFullscreen; });
 }
 try {
   await writeAuthFile(file,{access:await hashPassword('sample-access'),admin:await hashPassword('sample-admin')},{initialize:true});
@@ -59,12 +133,17 @@ try {
       const made=await ack(host,'room:create',{game:id,name:'测试房主',avatarId:'fox',inviteOnly:false});assert.ok(made.ok,made.error);
       const {code}=made.room;
       const joined=await ack(guest,'room:join',{code,name:'测试好友',avatarId:'owl',observe:true});assert.ok(joined.ok,joined.error);
-      if(['gomoku','paodekuai-v2'].includes(id)){
-        for(const seat of made.room.seats.filter(seat=>!seat.playerId)){
-          const bot=await ack(host,'room:bot',{seatId:seat.id,difficulty:'easy'});assert.ok(bot.ok,bot.error);
+      if(resizedRooms.has(id)||id==='paodekuai-v2'){
+        if(!botSupported(id)){
+          const seat=made.room.seats.find(seat=>!seat.playerId);
+          const seated=await ack(guest,'room:seat',{seatId:seat.id});assert.ok(seated.ok,seated.error);
+        } else {
+          for(const seat of made.room.seats.filter(seat=>!seat.playerId)){
+            const bot=await ack(host,'room:bot',{seatId:seat.id,difficulty:'easy'});assert.ok(bot.ok,bot.error);
+          }
         }
       }
-      context=await browser.newContext({viewport:{width:1280,height:800}});
+      context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true});
       const [name,...value]=hCookie.split('=');
       await context.addCookies([{name,value:value.join('='),url:origin}]);
       await context.addInitScript(({code,token})=>{
@@ -99,7 +178,7 @@ try {
         await emoji.click();
       }
       const deskError=await overflow(page);if(deskError)throw new Error('desktop overflow '+JSON.stringify(deskError));
-      for(const size of [{width:390,height:844},{width:320,height:700},{width:844,height:390}]){
+      for(const size of phoneSizes){
         await page.setViewportSize(size);await page.waitForTimeout(200);
         const err=await overflow(page);if(err)throw new Error(size.width+'px overflow '+JSON.stringify(err));
       }
@@ -145,11 +224,24 @@ try {
       await page.getByRole('button',{name:'发送消息',exact:true}).click();
       await expectVisible(page.getByText('手机聊天',{exact:true}).last(),'mobile sent message');
       await page.setViewportSize({width:390,height:844});
-      if(id==='gomoku'){
-        await page.getByRole('button',{name:'开始游戏',exact:true}).click();
-        const point=page.getByRole('button',{name:'H8 空位',exact:true});
-        await point.click();
-        await expectVisible(page.getByRole('button',{name:/^H8 (黑棋|白棋)$/}),'mobile board move');
+      if(resizedRooms.has(id)){
+        for(const size of phoneSizes) await verifyFullscreen(page,size,{sound:cardRooms.has(id)&&size.width===844});
+        if(cardRooms.has(id)) await verifySound(page);
+        await page.setViewportSize({width:390,height:844});
+        const startName=['doudizhu','texas-holdem','fengxin-mahjong'].includes(id)?'准备':['niuniu','zhajinhua'].includes(id)?'开始对局':'开始游戏';
+        const start=page.getByRole('button',{name:startName,exact:true}).first();
+        await start.tap();
+        await start.waitFor({state:'hidden'});
+        if(!['niuniu','zhajinhua'].includes(id)) await expectVisible(page.getByRole('button',{name:'认输',exact:true}).first(),'active match controls');
+        if(id==='go'||id==='gomoku'){
+          const point=page.getByRole('button',{name:'H8 空位',exact:true});
+          if(id==='go') assert.equal(await page.getByRole('button',{name:'悔棋',exact:true}).isDisabled(),true,'undo enabled on empty board');
+          await point.tap();
+          await expectVisible(page.getByRole('button',{name:/^H8 (黑棋|白棋)$/}),'mobile board move');
+          if(id==='go') assert.equal(await page.getByRole('button',{name:'悔棋',exact:true}).isEnabled(),true,'undo not enabled after move');
+        }
+        for(const size of phoneSizes) await verifyFullscreen(page,size,{sound:cardRooms.has(id)&&size.width===844,screenshot: id+'-active-fullscreen-'+size.width});
+        await verifyFullscreen(page,phoneSizes[1],{fallback:true});
       }
       if(id==='paodekuai-v2'){
         await page.getByRole('button',{name:'开始游戏',exact:true}).click();
