@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { version as appVersion } from '../../package.json';
 import { ArrowLeft, ArrowRight, CircleHelp, DoorOpen, X } from 'lucide-react';
 
 export function Logo({ onClick }) {
   return (
-    <button className="logo" onClick={onClick} aria-label="落座 · 返回大厅">
+    <button type="button" className="logo" onClick={onClick} aria-label="落座 · 返回大厅" title={`版本 ${appVersion}`} aria-description={`当前版本 ${appVersion}`}>
       <span className="logo-icon" aria-hidden="true"><i /><i /></span>
-      <span>落座<span className="logo-dot">.</span></span>
+      <span className="logo-wordmark">
+        <span>落座<span className="logo-dot">.</span></span>
+        <span className="logo-version">{appVersion}</span>
+      </span>
     </button>
   );
 }
@@ -28,7 +32,7 @@ export function Header({ home, showGuide, showJoin, inRoom, profileAction, roomH
               <div className="room-header-slot" ref={roomHeaderRef} />
             </>
           : <div className="header-personal-actions">
-              <button className="button button-outline header-action" onClick={showJoin}><DoorOpen size={17} /> <span>加入房间</span></button>
+              <button className="button button-outline header-action" onClick={showJoin} aria-label="加入房间"><DoorOpen size={17} /> <span>加入<span className="header-join-room">房间</span></span></button>
               {profileAction}
             </div>}
       </div>

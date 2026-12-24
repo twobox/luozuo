@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm, mkdir } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -13,6 +13,7 @@ import { botSupported } from '../shared/bots.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const appVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 const dir = await mkdtemp(join(tmpdir(), 'luozuo-room-ui-'));
 const file = join(dir, 'auth.json');
 const sockets = [];
@@ -45,6 +46,58 @@ async function assertHit(locator, label) {
     return {ok:el.contains(target),rect:{x:r.x,y:r.y,width:r.width,height:r.height},target:target?.outerHTML.slice(0,140)};
   });
   assert.ok(hit.ok,label+' is covered or offscreen '+JSON.stringify(hit));
+}
+async function verifyLobbyNavigation(browser, origin, cookie) {
+  const context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true,colorScheme:'light'});
+  try {
+    const [name,...value]=cookie.split('=');
+    await context.addCookies([{name,value:value.join('='),url:origin}]);
+    await context.addInitScript(()=>{
+      localStorage.setItem('luozuo.name','测试好友');
+      localStorage.setItem('luozuo.lobby-theme','system');
+    });
+    const page=await context.newPage();
+    const header=page.locator('.lobby-header'), logo=header.locator('.logo'), version=logo.locator('.logo-version');
+    const joinRoom=header.getByRole('button',{name:'加入房间',exact:true}), profile=header.locator('.profile-trigger');
+    await page.goto(origin);
+    await expectVisible(version,'lobby version');
+    assert.equal(await version.textContent(),appVersion,'logo must show package version');
+    for(const size of [{width:1280,height:800},{width:741,height:900},...phoneSizes]){
+      await page.setViewportSize(size);
+      await page.evaluate(()=>document.fonts.ready);
+      await page.waitForTimeout(100);
+      const err=await overflow(page);assert.equal(err,null,'lobby overflow at '+size.width+' '+JSON.stringify(err));
+      const controls=[logo,...await header.locator('nav button:visible').all(),joinRoom,profile];
+      let right=0;
+      for(const control of controls){
+        await expectVisible(control,'header control at '+size.width);
+        const box=await control.boundingBox();
+        assert.ok(box.x>=right-1&&box.x+box.width<=size.width+1,'header control overlaps or clips at '+size.width+' '+JSON.stringify(box));
+        assert.ok(box.height>=38,'header control too short at '+size.width);
+        right=box.x+box.width;
+        await assertHit(control,'header control at '+size.width);
+      }
+      if(process.env.SMOKE_SCREENSHOTS){
+        await mkdir(process.env.SMOKE_SCREENSHOTS,{recursive:true});
+        await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'brand-lobby-'+size.width+'.jpg'),type:'jpeg',quality:85,clip:{x:0,y:0,width:size.width,height:Math.min(size.height,size.width>740?360:500)}});
+      }
+    }
+    await page.setViewportSize({width:320,height:700});
+    await joinRoom.tap();
+    await expectVisible(page.locator('dialog[open]'),'join dialog');
+    await page.locator('dialog[open]').getByRole('button',{name:'关闭',exact:true}).tap();
+    await profile.tap();
+    await expectVisible(page.getByRole('dialog',{name:'个人资料与设置',exact:true}),'profile dialog');
+    await page.locator('dialog[open]').getByRole('button',{name:'关闭',exact:true}).tap();
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.setViewportSize({width:390,height:844});
+    await expectVisible(version,'dark version');
+    await page.waitForTimeout(100);
+    if(process.env.SMOKE_SCREENSHOTS){
+      await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'brand-lobby-dark-390.jpg'),type:'jpeg',quality:85,clip:{x:0,y:0,width:390,height:500}});
+    }
+    console.log('PASS lobby navigation — package version, desktop/tablet/phone/landscape, join/profile, dark theme');
+  } finally { await context.close(); }
 }
 async function verifySound(page) {
   const trigger=page.locator('.template-sound-trigger').first();
@@ -125,6 +178,7 @@ try {
     const s=connect(origin,{transports:['websocket'],reconnection:false,extraHeaders:{Cookie:cookie}});sockets.push(s);await once(s,'connect');return s;
   }
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE&&{executablePath:process.env.CHROMIUM_EXECUTABLE}),args:['--no-sandbox']});
+  await verifyLobbyNavigation(browser,origin,await login('auth','sample-access'));
   for(const id of ids) {
     let context,host,guest;const errors=[];
     try {
@@ -155,6 +209,12 @@ try {
       const page=await context.newPage();page.setDefaultTimeout(7000);page.on('pageerror',e=>errors.push(e.message));
       await page.goto(origin+'/room/'+code);
       await expectVisible(page.locator('main.room-scope-'+id),'room '+id);await page.waitForTimeout(250);
+      const roomVersion=page.locator('.room-header .logo-version');
+      await expectVisible(roomVersion,'desktop room version');
+      assert.equal(await roomVersion.textContent(),appVersion);
+      if(process.env.SMOKE_SCREENSHOTS&&id==='paodekuai-v2'){
+        await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'brand-room-desktop.jpg'),type:'jpeg',quality:85,clip:{x:0,y:0,width:1280,height:320}});
+      }
       const invite=page.getByRole('button',{name:'邀请好友',exact:true}).first();await expectVisible(invite,'invite');await invite.click();
       const dialog=page.locator('dialog[open]'),qr=dialog.locator('img[alt*="扫码加入"]');
       await expectVisible(qr,'QR invite');assert.match(await qr.getAttribute('src'),/^data:image\/png/);
