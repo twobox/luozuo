@@ -1053,3 +1053,31 @@ test('象棋和围棋一位真人从空房添加机器人，自动应手并支�
     }
   }finally{await env.cleanup();}
 });
+
+test('飞行棋默认四人，房主调整人数，局后人数变化清除旧棋盘并保护真人座位', async () => {
+  const env=await startRuntime({botDelay:25});
+  const ack=(client,event,payload={})=>client.timeout(2500).emitWithAck(event,payload);
+  const wait=async predicate=>{for(let i=0;i<150;i++){if(predicate())return;await delay(10);}assert.fail('未收到飞行棋房间更新');};
+  try{
+    const host=await env.connectClient(await env.loginCookie()),guest=await env.connectClient(await env.loginCookie());
+    let room;host.on('room:update',v=>{room=v;});
+    const made=await ack(host,'room:create',{game:'ludo',name:'房主'});
+    assert.ok(made.ok);assert.equal(made.room.seats.length,4);
+    assert.ok((await ack(host,'room:settings',{players:2})).ok);await wait(()=>room.settings.players===2);
+    const joined=await ack(guest,'room:join',{code:made.room.code,name:'好友'});
+    assert.ok(joined.ok);assert.ok(!(await ack(guest,'room:settings',{players:3})).ok);
+    assert.ok((await ack(host,'match:start')).ok);await wait(()=>room.match?.state.players.length===2);
+    assert.ok(!(await ack(host,'room:settings',{players:4})).ok);
+    assert.ok((await ack(host,'match:forfeit')).ok);await wait(()=>room.match?.result);
+    assert.ok((await ack(host,'room:settings',{players:4})).ok);await wait(()=>room.settings.players===4&&!room.match);
+    assert.equal(room.seats.filter(s=>s.playerId).length,2);
+    assert.ok((await ack(guest,'room:seat',{seatId:'blue'})).ok);await wait(()=>room.seats.find(s=>s.id==='blue').playerId);
+    assert.ok(!(await ack(host,'room:settings',{players:2})).ok);
+    assert.equal(room.settings.players,4);
+    assert.ok((await ack(guest,'room:seat',{seatId:'green'})).ok);
+    await wait(()=>room.seats.find(s=>s.id==='green').playerId);
+    for(const seat of room.seats.filter(s=>!s.playerId))assert.ok((await ack(host,'room:bot',{seatId:seat.id,difficulty:'standard'})).ok);
+    assert.ok((await ack(host,'match:start')).ok);await wait(()=>room.match?.state.players.length===4);
+    assert.equal(Object.values(room.match.state.planes).flat().length,16);
+  }finally{await env.cleanup();}
+});

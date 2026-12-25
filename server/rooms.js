@@ -804,6 +804,10 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       const occupied = room.seats.slice(settings.players).filter(seat => seat.playerId);
       if (occupied.length) throw new Error('请先移除超出人数的玩家或机器人');
       const previous = new Map(room.seats.map(seat => [seat.id, seat.playerId]));
+      if (room.match?.result && rules?.resetFinishedMatchOnSettings?.(room.settings, settings)) {
+        stopBot(room);
+        room.match = null;
+      }
       room.settings = settings;
       room.seats = makeSeats(room.game, settings);
       for (const seat of room.seats) seat.playerId = previous.get(seat.id) ?? null;

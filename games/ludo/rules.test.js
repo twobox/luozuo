@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {colors,createSeats,createState,setup,view,track,trackIndex,trackColor,homeLanes,homeStart,lastTrack,flightRoutes,flightStart,flightEnd,startOffsets,hangars,planePosition,destination,finishLine,play,resolveRoll,legalPlanes,normalizeSettings,rollDice,capturedPlanes,forfeit} from './rules.js';
+import {colors,defaultSettings,resetFinishedMatchOnSettings,createSeats,createState,setup,view,track,trackIndex,trackColor,homeLanes,homeStart,lastTrack,flightRoutes,flightStart,flightEnd,startOffsets,hangars,planePosition,destination,finishLine,play,resolveRoll,legalPlanes,normalizeSettings,rollDice,capturedPlanes,forfeit} from './rules.js';
 const match=(seats=['red','green'])=>setup(createState(),seats);
 const action=(state,type,more={})=>({id:state.id,version:state.version,type,...more});
 const move=(state,dice,index=0)=>{const rolled=resolveRoll(state,dice).state;return play(rolled,state.turn,action(rolled,'move',{index}));};
 const anyProgress=(seat,square)=>(square-startOffsets[seat]+52)%52;
 test('传统飞行棋：异形52格航线，四个斜角转弯，机场、直飞与私人航道对应',()=>{
+ assert.equal(defaultSettings().players,4);assert.equal(createSeats().length,4);assert.equal(resetFinishedMatchOnSettings({players:2},{players:4}),true);assert.equal(resetFinishedMatchOnSettings({players:4},{players:4}),false);
  assert.deepEqual(createSeats(2).map(s=>s.id),['red','green']);assert.equal(createSeats(4).length,4);
  assert.equal(normalizeSettings({players:99}).players,4);
  assert.equal(track.length,52);assert.equal(new Set(track.map(p=>p.join(','))).size,52);
@@ -24,6 +25,7 @@ test('传统飞行棋：异形52格航线，四个斜角转弯，机场、直飞
   assert.deepEqual(crossing.cell,a.map((v,i)=>(v+b[i])/2));
   for(const p of homeLanes[seat]){assert.ok(!publicCells.has(p.join(',')));assert.ok(!laneCells.has(p.join(',')));laneCells.add(p.join(','));}
   assert.equal(new Set(hangars[seat].map(p=>p.join(','))).size,4);
+  const airport=hangars[seat];assert.ok(Math.abs(airport[0][0]+airport[3][0]-(airport[0][0]-.55)*2-3)<1e-9);assert.ok(Math.abs(airport[0][1]+airport[3][1]-(airport[0][1]-.55)*2-3)<1e-9);
   assert.deepEqual(planePosition(seat,finishLine,0),homeLanes[seat].at(-1));
  }
  assert.equal(laneCells.size,24);

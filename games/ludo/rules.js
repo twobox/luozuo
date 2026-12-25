@@ -28,7 +28,7 @@ export const homeLanes={
 export const airportCorners={yellow:[0,0],green:[0,11],blue:[11,11],red:[11,0]};
 export const hangars=Object.fromEntries(colors.map(color=>{
  const [row,col]=airportCorners[color];
- return [color,[.78,2.65].flatMap(r=>[.78,2.65].map(c=>[row+r,col+c]))];
+ return [color,[.55,2.45].flatMap(r=>[.55,2.45].map(c=>[row+r,col+c]))];
 }));
 export const startTrack=new Set(Object.values(startOffsets));
 export const trackColor=index=>colors[(index+3)%4];
@@ -52,12 +52,14 @@ export const flightRoutes=Object.fromEntries(colors.map(seat=>{
 export const flightOrigins=new Set(Object.values(flightRoutes).map(route=>route.from));
 export const flightLandings=new Set(Object.values(flightRoutes).map(route=>route.to));
 
-export function defaultSettings(){return {players:2};}
+export function defaultSettings(){return {players:4};}
 export function normalizeSettings(settings={},previous=defaultSettings()){
  const requested=Number(settings.players??previous.players);
- return {players:Number.isInteger(requested)?Math.min(4,Math.max(2,requested)):2};
+ return {players:Number.isInteger(requested)?Math.min(4,Math.max(2,requested)):4};
 }
-export function createSeats(players=2){return seats.slice(0,normalizeSettings({players}).players);}
+export function createSeats(players=4){return seats.slice(0,normalizeSettings({players}).players);}
+// A room configuration change after a completed round starts a fresh lobby.
+export function resetFinishedMatchOnSettings(previous,next){return previous.players!==next.players;}
 export function createState(){
  return {id:globalThis.crypto.randomUUID(),version:0,players:[],planes:{},turn:null,phase:'roll',dice:null,last:null,moves:0,rolls:0};
 }
@@ -151,7 +153,8 @@ export function play(state,seat,action={}){
  if(action.type==='move'&&state.phase==='move')return movePlane(state,seat,action.index);
  throw new Error('当前不能执行这个操作');
 }
-export function botDelay(state){return state.phase==='move'?800:600;}
+// Allow the short die/movement feedback to play, without making three bots slow.
+export function botDelay(state){return state.phase==='move'?340:state.last?.type==='move'?580:330;}
 export function forfeit(state,seat){
  const score=p=>state.planes[p].reduce((sum,n)=>sum+Math.max(0,n)+(n===finishLine?100:0),0);
  const others=state.players.filter(s=>s!==seat).sort((a,b)=>score(b)-score(a));

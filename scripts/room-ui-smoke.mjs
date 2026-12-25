@@ -86,21 +86,31 @@ async function verifyXiangqiPieces(page) {
   assert.ok(proof.fontLoaded, 'bundled font loaded');
   assert.deepEqual(proof.issues, [], 'C material and glyph layout: ' + JSON.stringify(proof.issues));
 }
-async function verifyLudoBoard(page,players=2,opening=false){
+async function verifyLudoBoard(page,players=2,opening=false,occupied=players){
   const board=page.locator('.ludo-board[data-layout="classic"]');
   await expectVisible(board,'traditional flight board');
   for(const [selector,count] of Object.entries({'.ludo-track':52,'.ludo-runway':24,'.ludo-base':4,'.ludo-parking':16,'.ludo-bend':4,'.ludo-flight-line':4,'.ludo-track.start':4,'.ludo-track.flight':4,'.ludo-track.landing':4,'.ludo-base:not(.is-inactive)':players})){
     assert.equal(await board.locator(selector).count(),count,selector);
   }
-  if(opening) assert.equal(await board.locator('.ludo-token.parked').count(),4*players);
+  if(opening) assert.equal(await board.locator('.ludo-token.parked').count(),4*occupied);
   const geometry=await board.evaluate(el=>{
     const coords=n=>[Number(n.style.gridRow)-1,Number(n.style.gridColumn)-1];
     const rect=el.getBoundingClientRect();
-    return {track:[...el.querySelectorAll('[data-track]')].map(n=>[...coords(n),n.dataset.color]),home:[...el.querySelectorAll('[data-home]')].map(n=>[n.dataset.home,...coords(n)]),lines:[...el.querySelectorAll('[data-flight-line]')].map(n=>[n.dataset.flightLine,parseFloat(n.style.top),parseFloat(n.style.left),parseFloat(n.style.width)]),square:Math.abs(rect.width-rect.height)<1,tokensFit:[...el.querySelectorAll('.ludo-token')].every(n=>{const r=n.getBoundingClientRect();return r.left>=rect.left-1&&r.top>=rect.top-1&&r.right<=rect.right+1&&r.bottom<=rect.bottom+1;})};
+    const padsCentered=[...el.querySelectorAll('.ludo-base')].every(base=>{
+      const color=['red','yellow','green','blue'].find(c=>base.classList.contains(c)), b=base.getBoundingClientRect();
+      const pads=[...el.querySelectorAll('.ludo-parking.'+color)].map(n=>n.getBoundingClientRect());
+      const l=Math.min(...pads.map(r=>r.left)),r=Math.max(...pads.map(r=>r.right)),t=Math.min(...pads.map(r=>r.top)),bot=Math.max(...pads.map(r=>r.bottom));
+      const label=base.querySelector('span').getBoundingClientRect();
+      const inside=rr=>rr.left>=b.left&&rr.top>=b.top&&rr.right<=b.right&&rr.bottom<=b.bottom;
+      return Math.abs((l+r)/2-(b.left+b.right)/2)<1&&Math.abs((t+bot)/2-(b.top+b.bottom)/2)<1
+        &&pads.every(inside)&&[...el.querySelectorAll('.ludo-token.parked.'+color)].every(n=>inside(n.getBoundingClientRect())&&inside(n.querySelector('small').getBoundingClientRect()))
+        &&Math.abs((label.left+label.right)/2-(b.left+b.right)/2)<1;
+    });
+    return {padsCentered,track:[...el.querySelectorAll('[data-track]')].map(n=>[...coords(n),n.dataset.color]),home:[...el.querySelectorAll('[data-home]')].map(n=>[n.dataset.home,...coords(n)]),lines:[...el.querySelectorAll('[data-flight-line]')].map(n=>[n.dataset.flightLine,parseFloat(n.style.top),parseFloat(n.style.left),parseFloat(n.style.width)]),square:Math.abs(rect.width-rect.height)<1,tokensFit:[...el.querySelectorAll('.ludo-token')].every(n=>{const r=n.getBoundingClientRect();return r.left>=rect.left-1&&r.top>=rect.top-1&&r.right<=rect.right+1&&r.bottom<=rect.bottom+1;})};
   });
   assert.deepEqual(geometry.track,ludoTrack.map((cell,i)=>[...cell,ludoColor(i)]));
   assert.deepEqual(geometry.home,Object.entries(ludoLanes).flatMap(([color,lane])=>lane.map((cell,i)=>[color+'-'+i,...cell])));
-  assert.ok(geometry.square&&geometry.tokensFit,'board square and aircraft inside');
+  assert.ok(geometry.square&&geometry.tokensFit&&geometry.padsCentered,'board square, airplane and pads centered and inside airport');
   for(const [color,top,left,width] of geometry.lines){
     const [r,c]=ludoTrack[ludoFlights[color].from];
     assert.ok(Math.abs(top-(r+.5)/15*100)<.001&&Math.abs(left-(c+.5)/15*100)<.001&&Math.abs(width-40)<.001,'shortcut alignment '+color);
@@ -109,6 +119,10 @@ async function verifyLudoBoard(page,players=2,opening=false){
 async function verifyLudoMove(page,players=2){
   await verifyLudoBoard(page,players,true);
   const board=page.locator('.ludo-board'), roll=page.locator('.ludo-roll');
+  await board.evaluate(el=>{
+    window.__ludoMotionTypes=[];
+    new MutationObserver(()=>{if(el.dataset.animating)window.__ludoMotionTypes.push(el.dataset.animating);}).observe(el,{attributes:true,attributeFilter:['data-animating']});
+  });
   const waitMyAction=()=>page.waitForFunction(()=>!document.querySelector('.ludo-roll')?.disabled||!!document.querySelector('.ludo-plane:not([disabled])'),null,{timeout:45000});
   const rollOnce=async()=>{
     const version=Number(await board.getAttribute('data-version'));
@@ -135,6 +149,8 @@ async function verifyLudoMove(page,players=2){
   await token.tap();
   await expectVisible(page.locator('.ludo-token[data-seat="red"]:not([data-progress="-1"]):not([data-progress="0"])'),'red aircraft actually advanced');
   await verifyLudoBoard(page,players);
+  const motions=await page.evaluate(()=>window.__ludoMotionTypes);
+  assert.ok(motions.includes('roll')&&motions.includes('move'),'real dice and aircraft motion '+JSON.stringify(motions));
   console.log('PASS ludo — classic coordinates, six launch, actual mobile aircraft movement and large controls');
 }
 async function verifyNewGameMove(id,page){
@@ -252,9 +268,9 @@ async function verifyLobbyNavigation(browser, origin, cookie) {
       await expectVisible(form,'new game creation dialog');
       if(['ludo','twenty-four','draw-guess'].includes(id)){
         const players=form.getByLabel('参与人数');
-        assert.equal(await players.inputValue(),id==='draw-guess'?'3':'2');
-        await players.selectOption(id==='ludo'?'4':'8');
-        assert.equal(await players.inputValue(),id==='ludo'?'4':'8');
+        assert.equal(await players.inputValue(),id==='ludo'?'4':id==='draw-guess'?'3':'2');
+        await players.selectOption(id==='ludo'?'2':'8');
+        assert.equal(await players.inputValue(),id==='ludo'?'2':'8');
       }
       const err=await overflow(page);assert.equal(err,null,'creation dialog overflow '+game.name);
       await form.getByRole('button',{name:'关闭',exact:true}).tap();
@@ -381,7 +397,35 @@ try {
       await dialog.getByRole('button',{name:'关闭',exact:true}).click();
       await page.setViewportSize({width:320,height:700});
       await assertUniqueInvite();
-      if(newGameRooms.has(id)){
+      if(id==='ludo'){
+        const people=Number(process.env.SMOKE_LUDO_PLAYERS||2);
+        const settings=page.getByRole('region',{name:'房间设置'});
+        await expectVisible(settings,'mobile room settings');
+        for(const configured of [2,3,4,people]){
+          await settings.getByRole('button',{name:configured+' 人',exact:true}).tap();
+          await page.waitForFunction(n=>document.querySelectorAll('.match-player').length===n,configured);
+          await verifyLudoBoard(page,configured,true,1);
+          assert.equal(await settings.getByRole('button',{name:configured+' 人',exact:true}).getAttribute('aria-pressed'),'true');
+        }
+        await settings.getByRole('button',{name:/一键补齐机器人/}).tap();
+        await expectVisible(page.getByRole('button',{name:'开始游戏',exact:true}),'quick fill start');
+        await page.waitForFunction(n=>document.querySelectorAll('.ludo-base:not(.is-inactive):not(.is-empty)').length===n,people);
+        await verifyLudoBoard(page,people,true);
+        if(people===4){
+          await settings.getByRole('button',{name:'2 人',exact:true}).tap();
+          const confirmation=page.getByRole('dialog',{name:'调整对局人数？'});
+          await expectVisible(confirmation,'confirm removal of extra bots');
+          await confirmation.getByRole('button',{name:'确认调整',exact:true}).tap();
+          await page.waitForFunction(()=>document.querySelectorAll('.match-player').length===2);
+          await verifyLudoBoard(page,2,true);
+          await settings.getByRole('button',{name:'4 人',exact:true}).tap();
+          await page.waitForFunction(()=>document.querySelectorAll('.match-player').length===4);
+          await verifyLudoBoard(page,4,true,2);
+          await settings.getByRole('button',{name:/一键补齐机器人/}).tap();
+          await page.waitForFunction(()=>document.querySelectorAll('.ludo-base:not(.is-inactive):not(.is-empty)').length===4);
+        }
+        console.log('PASS ludo — visible mobile room settings, 2/3/4 and only occupied airports, quick fill');
+      } else if(newGameRooms.has(id)){
         await page.setViewportSize({width:1280,height:800});
         for(const seat of made.room.seats.filter(seat=>!seat.playerId)){
           const quick=page.getByRole('button',{name:'添加机器人',exact:true});
@@ -536,6 +580,20 @@ try {
         }
         for(const size of phoneSizes) await verifyFullscreen(page,size,{sound:cardRooms.has(id)&&size.width===844,screenshot: id+'-active-fullscreen-'+size.width});
         await verifyFullscreen(page,phoneSizes[1],{fallback:true});
+        if(id==='ludo'){
+          await page.setViewportSize({width:390,height:844});
+          await page.getByRole('button',{name:'认输',exact:true}).tap();
+          const confirmation=page.getByRole('dialog',{name:'确定认输？'});
+          await confirmation.getByRole('button',{name:'认输',exact:true}).tap();
+          await expectVisible(page.getByRole('button',{name:'再来一局',exact:true}),'ludo ended');
+          const people=Number(process.env.SMOKE_LUDO_PLAYERS||2),next=people===4?3:4;
+          await page.getByRole('region',{name:'房间设置'}).getByRole('button',{name:next+' 人',exact:true}).tap();
+          if(next<people)await page.getByRole('dialog',{name:'调整对局人数？'}).getByRole('button',{name:'确认调整',exact:true}).tap();
+          await page.waitForFunction(n=>document.querySelectorAll('.match-player').length===n && document.querySelector('.ludo-board').dataset.version==='0',next);
+          await verifyLudoBoard(page,next,true,Math.min(people,next));
+          assert.equal(await page.getByRole('button',{name:'再来一局',exact:true}).count(),0,'old result must be cleared');
+          console.log('PASS ludo — count changed after result, board immediately reset');
+        }
       }
       if(id==='paodekuai-v2'){
         await page.getByRole('button',{name:'开始游戏',exact:true}).click();

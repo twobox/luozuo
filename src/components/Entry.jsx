@@ -11,7 +11,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [observe, setObserve] = useState(initialObserve ?? false);
   const [inviteOnly, setInviteOnly] = useState(game?.id === 'music-room');
   const [creationPassword, setCreationPassword] = useState('');
-  const [players, setPlayers] = useState(() => (['paodekuai', 'paodekuai-v2', 'draw-guess'].includes(game?.id) ? 3 : 2));
+  const [players, setPlayers] = useState(() => (game?.id === 'ludo' ? 4 : ['paodekuai', 'paodekuai-v2', 'draw-guess'].includes(game?.id) ? 3 : 2));
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(100);
   const [ante, setAnte] = useState(1);
