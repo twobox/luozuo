@@ -3,56 +3,76 @@ import { BookOpen,Bot,Flag,Minimize2,Plane,Play,RotateCcw,Trophy } from 'lucide-
 import { Dialog } from '../../src/components/Common.jsx';
 import { describeMatchResult } from '../../src/matchResult.js';
 import { MatchPlayers } from './MatchPlayers.jsx';
-import { colors,finishLine,homeLanes,legalPlanes,planePosition,safeTrack,startOffsets,track } from './rules.js';
+import { airportCorners,colors,finishLine,flightLandings,flightOrigins,flightRoutes,hangars,homeLanes,homeStart,lastTrack,legalPlanes,planePosition,startTrack,track,trackColor } from './rules.js';
 import './ludo.css';
 
 const labels={red:'红方',blue:'蓝方',yellow:'黄方',green:'绿方'};
-const zoneArea={red:'1 / 1 / 7 / 7',yellow:'1 / 10 / 7 / 16',blue:'10 / 10 / 16 / 16',green:'10 / 1 / 16 / 7'};
 const pos=([r,c])=>({gridRow:r+1,gridColumn:c+1});
+const absolute=([r,c])=>({left:(c+.5)/15*100+'%',top:(r+.5)/15*100+'%'});
 const dotMap={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const trackKey=([r,c])=>r+':'+c;
-const flightEntries=new Set(colors.map(s=>(startOffsets[s]+20)%52));
+const bends=track.flatMap((cell,index)=>{
+ const next=track[(index+1)%track.length];
+ const [dr,dc]=[next[0]-cell[0],next[1]-cell[1]];
+ return Math.abs(dr)+Math.abs(dc)>1?[{cell:[cell[0]+dr/2,cell[1]+dc/2],angle:Math.atan2(dr,dc)*180/Math.PI}]:[];
+});
+const flightLines=colors.map(color=>{
+ const route=flightRoutes[color],from=track[route.from],to=track[route.to];
+ const [dr,dc]=[to[0]-from[0],to[1]-from[1]];
+ return {color,style:{...absolute(from),width:Math.hypot(dr,dc)/15*100+'%',transform:'rotate('+Math.atan2(dr,dc)*180/Math.PI+'deg)'}};
+});
+const bonusLabels={launch:'起飞',hop:'同色跳格',flight:'直飞', 'hop-flight':'跳格后直飞',bounce:'超点折返'};
 function DiceFace({value}){
  return <span className="ludo-dice" aria-label={value?'骰子 '+value+' 点':'未掷骰'}>{Array.from({length:9},(_,i)=><i key={i} className={dotMap[value]?.includes(i)?'on':''}/>)}</span>;
 }
-function LudoBoard({players,planes,side,targets,onMove,enabled,last}){
+function LudoBoard({players,planes,side,targets,onMove,enabled,last,version}){
  const grouped={};
  for(const seat of players){
   planes[seat].forEach((progress,index)=>{
+   if(progress===finishLine)return; // Delivered aircraft leave the board; the scoreboard counts them.
    const cell=planePosition(seat,progress,index);
    if(!cell)return;
    const key=trackKey(cell);
    (grouped[key]??={cell,entries:[]}).entries.push({seat,index,progress});
   });
  }
- return <div className="ludo-board" role="group" aria-label="飞行棋棋盘">
-  {colors.map(color=><div key={color} className={'ludo-base '+color+(players.includes(color)?'':' is-inactive')} style={{gridArea:zoneArea[color]}}><span>{labels[color]} · 机库</span></div>)}
-  {track.map((cell,i)=>{
-   const color=colors[(i+3)%4];
-   const start=safeTrack.has(i),flight=flightEntries.has(i);
-   return <div key={i} className={'ludo-track '+color+(start?' start':'')+(flight?' flight':'')} style={pos(cell)} aria-hidden="true">{start?'起':flight?'✦':''}</div>;
+ return <div className="ludo-board" role="group" aria-label="传统飞行棋棋盘" data-layout="classic" data-version={version??0}>
+  {bends.map(({cell,angle})=><span key={trackKey(cell)} className="ludo-bend" style={{...absolute(cell),transform:'translate(-50%,-50%) rotate('+angle+'deg)'}} aria-hidden="true"/>)}
+  {flightLines.map(({color,style})=><span key={color} className={'ludo-flight-line '+color} data-flight-line={color} style={style} aria-hidden="true"><i/></span>)}
+  {colors.map(color=>{
+   const [r,c]=airportCorners[color],present=players.includes(color);
+   return <div key={color} className={'ludo-base '+color+(present?'':' is-inactive')} style={{gridArea:[r+1,c+1,r+5,c+5].join(' / ')}} aria-label={labels[color]+(present?'机场':'未入座')}><i className="ludo-base-inset"/><span>{present?labels[color]:'未入座'}</span></div>;
   })}
-  {colors.flatMap(color=>homeLanes[color].map((cell,i)=><div key={color+i} className={'ludo-runway '+color+(i===5?' finish':'')} style={pos(cell)} aria-hidden="true">{i===5?'✓':''}</div>))}
-  <div className="ludo-center" aria-hidden="true" style={pos([7,7])}><Plane size="70%"/></div>
+  {colors.flatMap(color=>hangars[color].map((cell,i)=><span key={color+i} className={'ludo-parking '+color+(players.includes(color)?'':' is-inactive')} style={absolute(cell)} aria-hidden="true">{i+1}</span>))}
+  {track.map((cell,i)=>{
+   const color=trackColor(i),start=startTrack.has(i),flight=flightOrigins.has(i),landing=flightLandings.has(i);
+   return <div key={i} data-track={i} data-color={color} className={'ludo-track '+color+(start?' start':'')+(flight?' flight':'')+(landing?' landing':'')} style={pos(cell)} aria-hidden="true">{start?<b>起</b>:flight?<b>✦</b>:landing?<b>✧</b>:<i/>}</div>;
+  })}
+  {colors.flatMap(color=>homeLanes[color].map((cell,i)=><div key={color+i} data-home={color+'-'+i} className={'ludo-runway '+color+(i===5?' finish':'')} style={pos(cell)} aria-hidden="true"><i/></div>))}
+  <div className="ludo-center" aria-hidden="true" style={{gridArea:'7 / 7 / 10 / 10'}}>
+   {colors.map(color=><i key={color} className={'ludo-goal-triangle '+color}/>)}
+   <div className="ludo-goal-center"><span className="ludo-airplane"/><b>终点</b></div>
+  </div>
   {Object.values(grouped).map(({cell,entries})=>{
    const own=entries.find(p=>p.seat===side&&targets.some(t=>t.index===p.index));
    const shown=own??entries[0],move=Boolean(enabled&&own);
-   const aria=entries.map(p=>labels[p.seat]+' '+(p.index+1)+'号机'+(p.progress===finishLine?' 已到达':'')).join('，');
+   const aria=entries.map(p=>labels[p.seat]+' '+(p.index+1)+'号机').join('，');
    const lastMove=entries.some(p=>last?.type==='move'&&last.seat===p.seat&&last.index===p.index);
-   const cls='ludo-token '+shown.seat+(move?' can-move':'')+(lastMove?' last-move':'');
-   const body=<><Plane size="65%" strokeWidth={2.7}/><small>{entries.length>1?'×'+entries.length:shown.index+1}</small></>;
-   return move?<button key={trackKey(cell)} type="button" className={cls} style={pos(cell)} onClick={()=>onMove(own.index)} aria-label={aria+' 可移动'}>{body}</button>
-    :<span key={trackKey(cell)} className={cls} style={pos(cell)} aria-label={aria}>{body}</span>;
+   const cls='ludo-token '+shown.seat+(shown.progress===-1?' parked':'')+(move?' can-move':'')+(lastMove?' last-move':'');
+   const body=<><span className="ludo-airplane"/><small>{entries.length>1?'×'+entries.length:shown.index+1}</small></>;
+   const props={className:cls,style:absolute(cell),'data-seat':shown.seat,'data-progress':shown.progress,'aria-label':aria+(move?' 可移动':'')};
+   return move?<button key={trackKey(cell)} type="button" {...props} onClick={()=>onMove(own.index)}>{body}</button>
+    :<span key={trackKey(cell)} {...props}>{body}</span>;
   })}
  </div>;
 }
 function planeStatus(p){
  if(p===-1)return '机库待飞';
  if(p===finishLine)return '已抵达';
- if(p>=51)return '终点 '+(finishLine-p)+' 格';
- return '航程 '+p+'/56';
+ if(p>=homeStart)return '终点 '+(finishLine-p)+' 格';
+ return '航程 '+(p+1)+'/'+(lastTrack+1);
 }
-const moveLabel=m=>m?.to===finishLine?'抵达':m?.bonus==='launch'?'起飞':m?.bonus==='flight'?'飞行加速':m?.bonus==='hop'?'同色跳格':m?'前进':'';
+const moveLabel=m=>m?.to===finishLine?'抵达':bonusLabels[m?.bonus]??(m?'前进':'');
 export function LudoView({room,connected,send,confirm,fullscreen,onAddBot}){
  const match=room.match,state=match?.state;
  const own=room.seats.find(s=>s.playerId===room.selfId)?.id;
@@ -112,7 +132,7 @@ export function LudoView({room,connected,send,confirm,fullscreen,onAddBot}){
    </select>
   </div>}
   <div className="ludo-stage">
-   <LudoBoard {...{players,planes}} side={own} targets={targets} onMove={choose} enabled={enabled} last={last}/>
+   <LudoBoard {...{players,planes}} side={own} targets={targets} onMove={choose} enabled={enabled} last={last} version={state?.version}/>
   </div>
   <div className="ludo-scoreboard" aria-label="各方抵达飞机数量">
    {players.map(color=><span key={color} className={'ludo-score '+color+(active&&state.turn===color?' current':'')}>
@@ -123,30 +143,30 @@ export function LudoView({room,connected,send,confirm,fullscreen,onAddBot}){
    <div className="ludo-roll-area">
     <DiceFace key={(state?.rolls??0)+'-'+(last?.dice??0)} value={dice}/>
     <span className="ludo-roll-text"><strong>{dice?dice+' 点':'尚未掷骰'}</strong><small>{active?(state.phase==='move'?'选择飞机':'等待掷骰'):'掷出 6 点起飞'}</small></span>
-    <button className="button button-primary ludo-roll" disabled={!enabled||state.phase!=='roll'} onClick={()=>act('roll')}>掷骰子</button>
+    <button className="button button-primary ludo-roll" disabled={!enabled||state.phase!=='roll'} onClick={()=>act('roll')}>{active&&state.phase==='move'?'选择飞机':'掷骰子'}</button>
    </div>
    <div className="ludo-planes" aria-label={labels[shownSeat]+'飞机'}>
     {(planes[shownSeat]??[]).map((progress,index)=>{
      const target=targets.find(t=>t.index===index);
      return <button type="button" className={'ludo-plane '+shownSeat+(target?' can-move':'')} key={index} data-plane={index} disabled={!enabled||!target}
       onClick={()=>choose(index)} aria-label={(index+1)+'号飞机 '+(target?moveLabel(target):planeStatus(progress))}>
-      <span className="ludo-plane-heading"><Plane size={15}/><b>{index+1}号</b></span>
+      <span className="ludo-plane-heading"><i className="ludo-airplane"/><b>{index+1}号</b></span>
       <small>{target?moveLabel(target):planeStatus(progress)}</small>
      </button>;
     })}
    </div>
   </div>
   <footer className="ludo-footer">
-   <span>{last?.type==='move'?labels[last.seat]+' '+(last.index+1)+'号机 '+(last.captured.length?'击落 '+last.captured.length+' 架':last.bonus==='flight'?'飞行加速':last.bonus==='hop'?'同色跳格':last.to===finishLine?'已抵达':'已移动'):'　'}</span>
+   <span>{last?.type==='move'?labels[last.seat]+' '+(last.index+1)+'号机 '+((bonusLabels[last.bonus]??(last.to===finishLine?'已抵达':'已移动'))+(last.captured.length?' · 击落 '+last.captured.length+' 架':'')):'　'}</span>
    <button className="icon-button" onClick={()=>setRules(true)}><BookOpen size={17}/>规则</button>
   </footer>
   {rules&&<Dialog title="飞行棋玩法" icon={BookOpen} onClose={()=>setRules(false)}>
    <p>2–4 人，四架飞机先全部抵达终点的一方获胜。</p>
    <ul className="ludo-rules-list">
-    <li>每回合由服务端掷骰，6 点可以起飞；成功移动后若掷出 6 点可再行动一次。没有合法飞机时自动跳过。</li>
-    <li>停在自己颜色的公共航线格时，向前跳 4 格；直接落到标有星形飞行点时向前飞 12 格。每次移动只触发一次奖励。</li>
-    <li>同色飞机允许叠放，抵达敌方飞机所在的公共格时将它击回机库；标有「起」的起点安全格不能击落。途中经过不击落。</li>
-    <li>进入私人跑道后不再触发跳格，必须恰好掷到终点，不足时继续前进，超过时不能移动。</li>
+    <li>红方先手，依次顺时针行动。2 人占对角位置；掷出 6 点可以从机场起飞，也可以移动已起飞的飞机，并获得一次续掷机会。连续 6 点不另设处罚。</li>
+    <li>飞机按点数前进。落到同色普通航线格向前跳 4 格；落到或跳到实心星标（✦）直飞点，沿对应虚线飞 12 格，在空心星标（✧）处停下。</li>
+    <li>停在公共航线敌机所在格（包括起飞点及跳飞的各次落点）时，撞回该格所有敌机。飞越虚线时，撞回交叉跑道上的敌机。同色可叠放、分别行动，普通经过其他棋子不撞机。</li>
+    <li>绕行至同色跑道后进入中央终点，点数超过终点时按剩余步数折返，恰好抵达即完成；先送回四架飞机获胜。</li>
     <li>本模式不限时；断线暂时暂停。任何玩家认输，当前领先的其他玩家获胜；并列按固定颜色顺序处理。</li>
    </ul>
   </Dialog>}

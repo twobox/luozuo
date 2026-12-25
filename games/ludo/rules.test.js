@@ -1,41 +1,86 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import { colors,createSeats,createState,setup,view,track,planePosition,destination,finishLine,play,resolveRoll,legalPlanes,normalizeSettings,rollDice,capturedPlanes,forfeit } from './rules.js';
-const match=()=>setup(createState(),['red','blue']);
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {colors,createSeats,createState,setup,view,track,trackIndex,trackColor,homeLanes,homeStart,lastTrack,flightRoutes,flightStart,flightEnd,startOffsets,hangars,planePosition,destination,finishLine,play,resolveRoll,legalPlanes,normalizeSettings,rollDice,capturedPlanes,forfeit} from './rules.js';
+const match=(seats=['red','green'])=>setup(createState(),seats);
 const action=(state,type,more={})=>({id:state.id,version:state.version,type,...more});
-test('飞行棋：2–4 动态座位，四条独立跑道与完整52格航线',()=>{
- assert.equal(createSeats().length,2);assert.deepEqual(createSeats(2).map(s=>s.id),['red','blue']);
- assert.equal(createSeats(4).length,4);assert.equal(normalizeSettings({players:99}).players,4);
+const move=(state,dice,index=0)=>{const rolled=resolveRoll(state,dice).state;return play(rolled,state.turn,action(rolled,'move',{index}));};
+const anyProgress=(seat,square)=>(square-startOffsets[seat]+52)%52;
+test('传统飞行棋：异形52格航线，四个斜角转弯，机场、直飞与私人航道对应',()=>{
+ assert.deepEqual(createSeats(2).map(s=>s.id),['red','green']);assert.equal(createSeats(4).length,4);
+ assert.equal(normalizeSettings({players:99}).players,4);
  assert.equal(track.length,52);assert.equal(new Set(track.map(p=>p.join(','))).size,52);
- for(const seat of colors){assert.ok(planePosition(seat,-1,0));assert.ok(planePosition(seat,56,0));}
+ const gaps=track.map((p,i)=>{const q=track[(i+1)%52];return Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]);});
+ assert.equal(gaps.filter(d=>d===2).length,4);assert.ok(gaps.every(d=>d===1||d===2));
+ const publicCells=new Set(track.map(p=>p.join(',')));const laneCells=new Set();
+ for(const seat of colors){
+  assert.equal(trackColor(startOffsets[seat]),seat);
+  const entry=track[trackIndex(seat,lastTrack)],home=homeLanes[seat][0];
+  assert.equal(Math.abs(entry[0]-home[0])+Math.abs(entry[1]-home[1]),1);
+  assert.equal(trackColor(flightRoutes[seat].from),seat);assert.equal(trackColor(flightRoutes[seat].to),seat);
+  const a=track[flightRoutes[seat].from],b=track[flightRoutes[seat].to];
+  assert.ok(a[0]===b[0]||a[1]===b[1]);assert.equal(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]),6);
+  const crossing=flightRoutes[seat].crossing;
+  assert.notEqual(crossing.seat,seat);assert.equal(crossing.progress,homeStart+2);
+  assert.deepEqual(crossing.cell,a.map((v,i)=>(v+b[i])/2));
+  for(const p of homeLanes[seat]){assert.ok(!publicCells.has(p.join(',')));assert.ok(!laneCells.has(p.join(',')));laneCells.add(p.join(','));}
+  assert.equal(new Set(hangars[seat].map(p=>p.join(','))).size,4);
+  assert.deepEqual(planePosition(seat,finishLine,0),homeLanes[seat].at(-1));
+ }
+ assert.equal(laneCells.size,24);
+ assert.equal(match(['yellow','green','blue','red']).turn,'red');
+ assert.deepEqual(match(['yellow','green','blue','red']).players,['red','yellow','green','blue']);
 });
-test('飞行棋：起飞、跳飞与精准终点',()=>{
- assert.equal(destination(-1,5),null);assert.deepEqual(destination(-1,6),{to:0,bonus:'launch'});
- assert.deepEqual(destination(1,3),{to:8,bonus:'hop'});assert.deepEqual(destination(15,5),{to:32,bonus:'flight'});
- assert.equal(destination(54,3),null);assert.equal(destination(54,2).to,finishLine);
- const s=match(),pass=resolveRoll(s,1).state;
- assert.equal(pass.turn,'blue');assert.equal(pass.last.passed,true);
- const ready=resolveRoll(s,6).state;assert.equal(ready.phase,'move');assert.equal(legalPlanes(ready).length,4);
- const moved=play(ready,'red',action(ready,'move',{index:0})).state;
- assert.equal(moved.planes.red[0],0);assert.equal(moved.turn,'red');
+test('传统飞行棋：六点起飞、连续续掷、普通跳格、直飞和跳飞相接',()=>{
+ assert.equal(destination(-1,5),null);assert.deepEqual(destination(-1,6),{to:0,bonus:'launch',landings:[0]});
+ const pass=resolveRoll(match(),1).state;assert.equal(pass.turn,'green');assert.equal(pass.last.passed,true);
+ let state=move(match(),6).state;assert.equal(state.turn,'red');assert.equal(state.planes.red[0],0);
+ state=move(state,6,1).state;state=move(state,6,2).state;assert.equal(state.turn,'red');
+ assert.deepEqual(destination(1,3),{to:8,bonus:'hop',landings:[4,8]});
+ assert.deepEqual(destination(flightStart-1,1),{to:flightEnd,bonus:'flight',landings:[flightStart,flightEnd]});
+ assert.deepEqual(destination(flightStart-5,1),{to:flightEnd,bonus:'hop-flight',landings:[flightStart-4,flightStart,flightEnd]});
+ assert.deepEqual(destination(flightEnd-1,1),{to:flightEnd+4,bonus:'hop',landings:[flightEnd,flightEnd+4]});
+ assert.equal(destination(lastTrack-1,1).to,lastTrack);
 });
-test('飞行棋：击落返航、安全起点、最终胜利',()=>{
- const s=match();s.planes.red=[2,-1,-1,-1];s.planes.blue=[28,-1,-1,-1]; // red global 3, blue global 3
- // Red's next destination for dice 1 is progress 3 (global 4).
- s.planes.blue[0]=29;
- const ready=resolveRoll(s,1).state;
- assert.deepEqual(capturedPlanes(ready,'red',3),[{seat:'blue',index:0}]);
- assert.equal(play(ready,'red',action(ready,'move',{index:0})).state.planes.blue[0],-1);
- s.planes.blue[0]=26; // blue at red start: protected tile
- assert.deepEqual(capturedPlanes(s,'red',0),[]);
- s.planes.red=[56,56,56,54];const win=resolveRoll(s,2).state;
- assert.equal(play(win,'red',action(win,'move',{index:3})).result.winner,'red');
+test('传统飞行棋：起点也可撞机，同格叠机独立行动，普通飞过不撞机',()=>{
+ const s=match();const at=anyProgress('green',startOffsets.red);
+ assert.ok(at<=lastTrack);
+ s.planes.green=[at,at,-1,-1];
+ const launch=move(s,6);assert.deepEqual(launch.state.planes.green,[-1,-1,-1,-1]);assert.equal(launch.state.last.captured.length,2);
+ s.planes.red=[2,2,-1,-1];
+ const passed=trackIndex('red',3),landing=trackIndex('red',5);
+ s.planes.green=[anyProgress('green',passed),anyProgress('green',landing),-1,-1];
+ const moved=move(s,3);assert.equal(moved.state.planes.green[0],s.planes.green[0]);assert.equal(moved.state.planes.green[1],-1);
+ assert.deepEqual(moved.state.planes.red,[5,2,-1,-1]);
+});
+test('传统飞行棋：跳飞各次落点与直飞穿越的敌方跑道均撞机',()=>{
+ const s=match(['red','green','yellow','blue']);
+ s.planes.red=[11,-1,-1,-1];
+ const route=flightRoutes.red;
+ s.planes.blue=[anyProgress('blue',trackIndex('red',12)),anyProgress('blue',trackIndex('red',12)),-1,-1];
+ s.planes.yellow=[anyProgress('yellow',route.from),anyProgress('yellow',route.to),-1,-1];
+ s.planes.green=[route.crossing.progress,route.crossing.progress+1,-1,-1];
+ const rolled=resolveRoll(s,1).state;const choice=legalPlanes(rolled)[0];
+ assert.equal(choice.bonus,'hop-flight');assert.equal(capturedPlanes(rolled,'red',choice).length,5);
+ const moved=play(rolled,'red',action(rolled,'move',{index:0})).state;
+ assert.equal(moved.planes.red[0],flightEnd);
+ assert.deepEqual(moved.planes.blue,[-1,-1,-1,-1]);assert.deepEqual(moved.planes.yellow,[-1,-1,-1,-1]);
+ assert.equal(moved.planes.green[0],-1);assert.equal(moved.planes.green[1],route.crossing.progress+1);
+});
+test('传统飞行棋：进入私人跑道、超点折返、恰好抵达后四机获胜',()=>{
+ assert.equal(destination(lastTrack,1).to,homeStart);
+ assert.deepEqual(destination(finishLine-1,3),{to:finishLine-2,bonus:'bounce',landings:[finishLine-2]});
+ assert.equal(destination(finishLine-2,2).to,finishLine);
+ assert.equal(destination(finishLine,1),null);
+ const s=match();s.planes.red=[finishLine,finishLine,finishLine,finishLine-2];
+ const bounce=move(s,3,3);assert.equal(bounce.state.planes.red[3],finishLine-1);assert.equal(bounce.result,null);
+ assert.equal(move(s,2,3).result.winner,'red');
 });
 test('飞行棋：服务端骰子、回合校验、认输与再来一局',()=>{
  const s=match();
  assert.throws(()=>play(s,'red',action(s,'roll',{dice:6})),/服务端/);
- assert.throws(()=>play(s,'blue',action(s,'roll')),/还没/);
+ assert.throws(()=>play(s,'green',action(s,'roll')),/还没/);
  assert.throws(()=>play(s,'red',{...action(s,'roll'),version:4}),/已更新/);
  assert.throws(()=>play(s,'red',action(s,'move',{index:0})),/当前不能/);
- for(let i=0;i<100;i++)assert.ok(rollDice()>=1&&rollDice()<=6);
- assert.equal(view(s).phase,'roll');assert.equal(forfeit(s,'red').winner,'blue');assert.notEqual(match().id,s.id);
+ for(let i=0;i<100;i++){const value=rollDice();assert.ok(value>=1&&value<=6);}
+ assert.equal(view(s).phase,'roll');assert.equal(forfeit(s,'red').winner,'green');assert.notEqual(match().id,s.id);
 });

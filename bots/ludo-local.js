@@ -1,5 +1,5 @@
 import { normalizeBotDifficulty } from '../shared/bots.js';
-import { capturedPlanes, finishLine, legalPlanes, safeTrack, trackIndex } from '../games/ludo/rules.js';
+import { capturedPlanes, finishLine, legalPlanes, trackIndex } from '../games/ludo/rules.js';
 export function chooseLudoBotAction({seat,difficulty,view}){
  if(view.turn!==seat)return null;
  const base={id:view.id,version:view.version};
@@ -12,15 +12,14 @@ export function chooseLudoBotAction({seat,difficulty,view}){
   let value=move.to-Math.max(-1,move.from);
   if(move.to===finishLine)value+=80;
   if(move.bonus==='launch')value+=level==='hard'?20:12;
-  value+=capturedPlanes(view,seat,move.to).length*(level==='hard'?42:24);
+  value+=capturedPlanes(view,seat,move).length*(level==='hard'?42:24);
   const square=trackIndex(seat,move.to);
-  if(square!==null&&safeTrack.has(square))value+=6;
-  if(level==='hard'&&square!==null&&!safeTrack.has(square)){
-   // Penalize the six nearby cells from which an opponent can reach us.
+  if(square===null&&move.to>=0)value+=6;
+  if(level==='hard'&&square!==null){
    for(const opponent of view.players.filter(s=>s!==seat)){
     for(const progress of view.planes[opponent]){
      const other=trackIndex(opponent,progress);
-     if(other!==null){const gap=(square-other+52)%52;if(gap>=1&&gap<=6)value-=8-(gap/2);}
+     if(other!==null){const gap=(square-other+52)%52;if(gap>=1&&gap<=6)value-=8-gap/2;}
     }
    }
   }

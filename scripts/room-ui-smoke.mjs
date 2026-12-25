@@ -11,6 +11,7 @@ import { startNavidromeFixture, fixtureUser, fixturePassword } from '../server/t
 import { games } from '../shared/games.js';
 import { botSupported } from '../shared/bots.js';
 import { solve24 } from '../games/twenty-four/rules.js';
+import { track as ludoTrack, trackColor as ludoColor, flightRoutes as ludoFlights, homeLanes as ludoLanes } from '../games/ludo/rules.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -85,6 +86,57 @@ async function verifyXiangqiPieces(page) {
   assert.ok(proof.fontLoaded, 'bundled font loaded');
   assert.deepEqual(proof.issues, [], 'C material and glyph layout: ' + JSON.stringify(proof.issues));
 }
+async function verifyLudoBoard(page,players=2,opening=false){
+  const board=page.locator('.ludo-board[data-layout="classic"]');
+  await expectVisible(board,'traditional flight board');
+  for(const [selector,count] of Object.entries({'.ludo-track':52,'.ludo-runway':24,'.ludo-base':4,'.ludo-parking':16,'.ludo-bend':4,'.ludo-flight-line':4,'.ludo-track.start':4,'.ludo-track.flight':4,'.ludo-track.landing':4,'.ludo-base:not(.is-inactive)':players})){
+    assert.equal(await board.locator(selector).count(),count,selector);
+  }
+  if(opening) assert.equal(await board.locator('.ludo-token.parked').count(),4*players);
+  const geometry=await board.evaluate(el=>{
+    const coords=n=>[Number(n.style.gridRow)-1,Number(n.style.gridColumn)-1];
+    const rect=el.getBoundingClientRect();
+    return {track:[...el.querySelectorAll('[data-track]')].map(n=>[...coords(n),n.dataset.color]),home:[...el.querySelectorAll('[data-home]')].map(n=>[n.dataset.home,...coords(n)]),lines:[...el.querySelectorAll('[data-flight-line]')].map(n=>[n.dataset.flightLine,parseFloat(n.style.top),parseFloat(n.style.left),parseFloat(n.style.width)]),square:Math.abs(rect.width-rect.height)<1,tokensFit:[...el.querySelectorAll('.ludo-token')].every(n=>{const r=n.getBoundingClientRect();return r.left>=rect.left-1&&r.top>=rect.top-1&&r.right<=rect.right+1&&r.bottom<=rect.bottom+1;})};
+  });
+  assert.deepEqual(geometry.track,ludoTrack.map((cell,i)=>[...cell,ludoColor(i)]));
+  assert.deepEqual(geometry.home,Object.entries(ludoLanes).flatMap(([color,lane])=>lane.map((cell,i)=>[color+'-'+i,...cell])));
+  assert.ok(geometry.square&&geometry.tokensFit,'board square and aircraft inside');
+  for(const [color,top,left,width] of geometry.lines){
+    const [r,c]=ludoTrack[ludoFlights[color].from];
+    assert.ok(Math.abs(top-(r+.5)/15*100)<.001&&Math.abs(left-(c+.5)/15*100)<.001&&Math.abs(width-40)<.001,'shortcut alignment '+color);
+  }
+}
+async function verifyLudoMove(page,players=2){
+  await verifyLudoBoard(page,players,true);
+  const board=page.locator('.ludo-board'), roll=page.locator('.ludo-roll');
+  const waitMyAction=()=>page.waitForFunction(()=>!document.querySelector('.ludo-roll')?.disabled||!!document.querySelector('.ludo-plane:not([disabled])'),null,{timeout:45000});
+  const rollOnce=async()=>{
+    const version=Number(await board.getAttribute('data-version'));
+    await roll.tap();
+    await page.waitForFunction(v=>Number(document.querySelector('.ludo-board')?.dataset.version)>v,version,{timeout:10000});
+  };
+  let launched=false;
+  for(let i=0;i<36;i++){
+    await waitMyAction();
+    if(await roll.isEnabled()) await rollOnce();
+    const plane=page.locator('.ludo-plane:not([disabled])').first();
+    if(await plane.isVisible()){
+      const box=await plane.boundingBox();assert.ok(box.height>=44,'mobile aircraft action target too small');
+      await plane.tap();
+      await expectVisible(page.locator('.ludo-token[data-seat="red"][data-progress="0"]'),'red launched onto classic ring');
+      launched=true;break;
+    }
+  }
+  assert.ok(launched,'no six within 36 turns');
+  await waitMyAction();
+  await rollOnce();
+  const token=page.locator('.ludo-token[data-seat="red"][data-progress="0"].can-move');
+  await expectVisible(token,'launched aircraft selectable on board');
+  await token.tap();
+  await expectVisible(page.locator('.ludo-token[data-seat="red"]:not([data-progress="-1"]):not([data-progress="0"])'),'red aircraft actually advanced');
+  await verifyLudoBoard(page,players);
+  console.log('PASS ludo — classic coordinates, six launch, actual mobile aircraft movement and large controls');
+}
 async function verifyNewGameMove(id,page){
   if(id==='reversi'){
     await page.locator('.reversi-cell[data-index="19"]').tap();
@@ -101,15 +153,7 @@ async function verifyNewGameMove(id,page){
     await expectVisible(page.locator('.jungle-cell[data-square="35"] .jungle-piece.red'),'jungle move');
     await page.waitForFunction(()=>document.querySelector('.jungle-status strong')?.textContent==='轮到你走棋');
   }else if(id==='ludo'){
-    await page.locator('.ludo-roll').tap();
-    await page.waitForFunction(()=>/^[1-6] 点$/.test(document.querySelector('.ludo-roll-text strong')?.textContent));
-    const plane=page.locator('.ludo-plane:not([disabled])').first();
-    if(await plane.isVisible()){
-      const index=await plane.getAttribute('data-plane');
-      await plane.tap();
-      await page.waitForFunction(index=>!document.querySelector('.ludo-plane[data-plane="'+index+'"] small')?.textContent.includes('机库待飞'),index);
-    }
-    await page.waitForFunction(()=>!document.querySelector('.ludo-roll')?.disabled||document.querySelector('.ludo-plane:not([disabled])'));
+    await verifyLudoMove(page,Number(process.env.SMOKE_LUDO_PLAYERS||2));
   }else if(id==='twenty-four'){
     const cards=await page.locator('.tf-card').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.card)));
     const expression=solve24(cards);assert.ok(expression,'generated 24 puzzle must be solvable');
@@ -304,7 +348,7 @@ try {
     try {
       const hCookie=await login('auth','sample-access'),gCookie=await login('auth','sample-access');
       host=await client(hCookie);guest=await client(gCookie);
-      const made=await ack(host,'room:create',{game:id,name:'测试房主',avatarId:'fox',inviteOnly:false});assert.ok(made.ok,made.error);
+      const made=await ack(host,'room:create',{game:id,name:'测试房主',avatarId:'fox',inviteOnly:false,...(id==='ludo'?{players:Number(process.env.SMOKE_LUDO_PLAYERS||2)}:{})});assert.ok(made.ok,made.error);
       const {code}=made.room;
       const joined=await ack(guest,'room:join',{code,name:'测试好友',avatarId:'owl',observe:true});assert.ok(joined.ok,joined.error);
       context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true});
@@ -371,6 +415,7 @@ try {
       await page.setViewportSize({width:1280,height:800});
       await assertUniqueInvite();
       if(id==='xiangqi') await verifyXiangqiPieces(page);
+      if(id==='ludo') await verifyLudoBoard(page,Number(process.env.SMOKE_LUDO_PLAYERS||2),true);
       if(process.env.SMOKE_SCREENSHOTS&&newGameRooms.has(id)) await page.locator('.play-panel').screenshot({path:join(process.env.SMOKE_SCREENSHOTS,id+'-desktop.jpg'),type:'jpeg',quality:82});
       if(process.env.SMOKE_SCREENSHOTS&&id==='xiangqi') await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'xiangqi-desktop.jpg'),type:'jpeg',quality:88});
       if(id!=='music-room'){
@@ -396,6 +441,7 @@ try {
         await page.setViewportSize(size);await page.waitForTimeout(200);
         const err=await overflow(page);if(err)throw new Error(size.width+'px overflow '+JSON.stringify(err));
         if(id==='xiangqi') await verifyXiangqiPieces(page);
+        if(id==='ludo') await verifyLudoBoard(page,Number(process.env.SMOKE_LUDO_PLAYERS||2),true);
       }
       if(id==='xiangqi'){
         await page.emulateMedia({colorScheme:'dark'});
