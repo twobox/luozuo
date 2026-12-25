@@ -15,6 +15,12 @@ export const gameRooms = new Map([
   ['checkers', lazy(() => import('../games/checkers/Room.jsx').then(module => ({ default: module.Room })))],
   ['fengxin-mahjong', lazy(() => import('../games/fengxin-mahjong/Room.jsx').then(module => ({ default: module.Room })))],
   ['texas-holdem', lazy(() => import('../games/texas-holdem/Room.jsx').then(module => ({ default: module.Room })))],
+  ['reversi', lazy(() => import('../games/reversi/Room.jsx').then(module => ({ default: module.Room })))],
+  ['connect-four', lazy(() => import('../games/connect-four/Room.jsx').then(module => ({ default: module.Room })))],
+  ['jungle', lazy(() => import('../games/jungle/Room.jsx').then(module => ({ default: module.Room })))],
+  ['ludo', lazy(() => import('../games/ludo/Room.jsx').then(module => ({ default: module.Room })))],
+  ['twenty-four', lazy(() => import('../games/twenty-four/Room.jsx').then(module => ({ default: module.Room })))],
+  ['draw-guess', lazy(() => import('../games/draw-guess/Room.jsx').then(module => ({ default: module.Room })))],
   ['music-room', lazy(() => import('../games/music-room/Room.jsx').then(module => ({ default: module.Room })))],
   ['voice-room', lazy(() => import('../games/voice-room/Room.jsx').then(module => ({ default: module.Room })))],
 ]);

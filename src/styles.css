@@ -249,6 +249,30 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .chinese-chess span:nth-child(2) { color: #a23329; transform: rotate(12deg) translateY(-12px); }
 .chinese-chess span:nth-child(3) { transform: rotate(-9deg) translateY(11px); }
+/* Lobby-only, original miniature game illustrations. Game room boards have their own styles. */
+.art-reversi { background: radial-gradient(ellipse at 45% 40%, #8aa998, #345b49 85%); }
+.art-connect-four { background: radial-gradient(ellipse at 45% 30%, #e3b97e, #b98255 90%); }
+.mini-disc-board { position: absolute; top: 50%; left: 50%; display: grid; padding: 8px; gap: 3px; border-radius: 8px; transform: translate(-50%, -50%) rotate(-11deg); box-shadow: 2px 8px 15px #172b2755; }
+.mini-disc-board span { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; }
+.mini-reversi { width: min(48%, 132px); grid-template-columns: repeat(4, minmax(0, 1fr)); background: #285143; border: 3px solid #c3a171; }
+.mini-reversi span { background: #5d8d68; border: 1px solid #325840; }
+.mini-reversi span[data-disc]:not([data-disc=""])::after, .mini-connect span[data-disc]:not([data-disc=""])::after { content: ""; width: 80%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 2px 2px #141e2660; }
+.mini-reversi span[data-disc="black"]::after { background: radial-gradient(circle at 30% 22%, #59605b, #202924 70%); }
+.mini-reversi span[data-disc="white"]::after { background: radial-gradient(circle at 30% 22%, #fff8e9, #d5d4c2 90%); }
+.mini-connect { width: min(57%, 154px); grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 9px; gap: 4px; background: linear-gradient(155deg, #759bba, #365c79); border: 3px solid #b2c8d9; border-bottom-width: 7px; transform: translate(-50%, -50%) rotate(7deg); }
+.mini-connect span { border-radius: 50%; background: #29475c; box-shadow: inset 0 1px 4px #182d3f; }
+.mini-connect span[data-disc="red"]::after { background: radial-gradient(circle at 30% 22%, #e68c7c, #b44338 85%); width: 90%; }
+.mini-connect span[data-disc="gold"]::after { background: radial-gradient(circle at 30% 22%, #ffe6a2, #d6a343 85%); width: 90%; }
+.art-jungle { background: repeating-linear-gradient(0deg, #fff1cf14 0 1px, transparent 1px 33px), repeating-linear-gradient(90deg, #fff1cf1f 0 1px, transparent 1px 33px), radial-gradient(#b6a078, #857451); }
+.mini-jungle, .mini-numbers { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.mini-jungle span { display: grid; place-items: center; background: radial-gradient(ellipse at 35% 20%, #f1d39b, #bea16a); color: #5b3027; border: 3px double #906b41; width: clamp(32px, 5vw, 62px); aspect-ratio: 1; border-radius: 14%; font: 750 clamp(17px, 2.5vw, 31px) serif; box-shadow: 0 4px #6f5435, 1px 7px 12px #30291a50; transform: rotate(-9deg) translateY(6px); }
+.mini-jungle span:nth-child(2) { transform: rotate(7deg) translateY(-9px); color: #284b40; }
+.mini-jungle span:nth-child(3) { transform: rotate(-5deg) translateY(8px); }
+.art-arithmetic { background: radial-gradient(ellipse at 60% 35%, #86b3af, #416e72 88%); }
+.mini-numbers span { display: grid; place-items: center; width: clamp(28px, 4vw, 49px); aspect-ratio: 4/5; border-radius: 7px; background: #fffae9; color: #254d4b; box-shadow: 0 3px 0 #bec5ac, 1px 6px 12px #1b302b55; font: 800 clamp(20px, 3vw, 32px) Inter, sans-serif; transform: rotate(-12deg) translateY(8px); }
+.mini-numbers span:nth-child(2) { transform: rotate(-4deg) translateY(-8px); }
+.mini-numbers span:nth-child(3) { transform: rotate(6deg) translateY(-8px); color: #9a4a3a; }
+.mini-numbers span:nth-child(4) { transform: rotate(13deg) translateY(8px); }
 .art-mahjong { background: radial-gradient(#436e65, #2e4f4d); }
 .mahjong-art span {
   display: grid; place-items: center; background: linear-gradient(120deg, #fffae4, #e4d9b9); width: 46px; height: 66px;

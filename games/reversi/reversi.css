@@ -1,0 +1,57 @@
+:where(.room-scope-reversi) .reversi-score {
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 10px; row-gap: 7px; padding: 11px 14px;
+  border-top: 1px solid var(--line); background: var(--white);
+}
+:where(.room-scope-reversi) .reversi-score > div { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 12px; }
+:where(.room-scope-reversi) .reversi-score > div:nth-child(2) { justify-content: flex-end; }
+:where(.room-scope-reversi) .reversi-score strong { color: var(--ink); font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1; }
+:where(.room-scope-reversi) .reversi-mini { display: block; width: 18px; height: 18px; flex: none; border-radius: 50%; }
+:where(.room-scope-reversi) .reversi-mini.black { background: #242c28; border: 1px solid #637064; }
+:where(.room-scope-reversi) .reversi-mini.white { background: #fffbea; border: 1px solid #9b998a; }
+:where(.room-scope-reversi) .reversi-meter { display: block; overflow: hidden; grid-column: 1 / -1; height: 7px; border-radius: 8px; background: #f7f2df; border: 1px solid #9b998a; }
+:where(.room-scope-reversi) .reversi-meter i { display: block; height: 100%; background: #283a31; transition: width .2s ease; }
+:where(.room-scope-reversi) .reversi-stage { background: radial-gradient(ellipse at top, #315f4b, #172d25 80%); display: grid; place-items: center; padding: 14px; }
+:where(.room-scope-reversi) .reversi-frame {
+  width: min(100%, max(350px, min(550px, calc(100svh - 295px))));
+  background: #183e31; border: 1px solid #507c63; border-radius: 12px;
+  padding: 9px 12px 12px 6px; box-shadow: 0 5px 0 #10271f, 0 10px 25px #0005, inset 0 1px #7d9a7844;
+}
+:where(.room-scope-reversi) .reversi-file-labels { margin-left: 20px; display: grid; grid-template-columns: repeat(8, 1fr); padding-bottom: 5px; }
+:where(.room-scope-reversi) .reversi-file-labels span, :where(.room-scope-reversi) .reversi-rank-labels span { display: grid; place-items: center; font-size: 10px; line-height: 1.1; font-weight: 650; color: #a5c2b0; }
+:where(.room-scope-reversi) .reversi-board-row { display: grid; grid-template-columns: 20px 1fr; }
+:where(.room-scope-reversi) .reversi-rank-labels { display: grid; grid-template-rows: repeat(8, 1fr); }
+:where(.room-scope-reversi) .reversi-board {
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); aspect-ratio: 1;
+  overflow: hidden; border: 1px solid #0e2d22; border-radius: 3px; background: #297956; min-width: 0;
+}
+:where(.room-scope-reversi) .reversi-cell {
+  position: relative; display: grid; place-items: center; padding: 0; min-width: 0; margin: 0; line-height: 1;
+  border: 0; border-right: 1px solid #153e2f; border-bottom: 1px solid #153e2f; background: #31825e; border-radius: 0;
+  cursor: default; touch-action: manipulation; color: #f6eac9;
+}
+:where(.room-scope-reversi) .reversi-cell:nth-child(8n) { border-right: 0; }
+:where(.room-scope-reversi) .reversi-cell:nth-last-child(-n+8) { border-bottom: 0; }
+:where(.room-scope-reversi) .reversi-cell.legal { cursor: pointer; background: #368e68; }
+:where(.room-scope-reversi) .reversi-cell.legal:hover { background: #429b75; }
+:where(.room-scope-reversi) .reversi-cell:focus-visible { outline: 3px solid #f5d881; outline-offset: -3px; z-index: 2; }
+:where(.room-scope-reversi) .reversi-disc { width: 78%; aspect-ratio: 1; position: absolute; border-radius: 50%; box-shadow: 0 2px 0 #0b251c88, 0 3px 5px #092a1d75; pointer-events: none; }
+:where(.room-scope-reversi) .reversi-disc.black { background: radial-gradient(ellipse at 34% 24%, #495651, #192822 76%, #0e1c16); border: 1px solid #12281e; }
+:where(.room-scope-reversi) .reversi-disc.white { background: radial-gradient(ellipse at 34% 24%, #fffef6, #e6e1cd 79%, #c0baa3); border: 1px solid #d1d0bc; }
+:where(.room-scope-reversi) .reversi-disc.last::after { position: absolute; content: ""; inset: 35%; border: 2px solid #e5b654; border-radius: 50%; }
+:where(.room-scope-reversi) .reversi-disc.white.last::after { border-color: #4e7753; }
+:where(.room-scope-reversi) .reversi-target { width: 24%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #e3f3c9; background: #c9f0b5a6; box-shadow: 0 1px 4px #143a2c; pointer-events: none; }
+:where(.room-scope-reversi) .reversi-toolbar { display: flex; gap: 4px; padding: 5px 12px; align-items: center; min-height: 45px; }
+:where(.room-scope-reversi) .reversi-toolbar > span { margin-right: auto; color: var(--muted); font-size: 12px; }
+:where(.room-scope-reversi) .reversi-toolbar button { white-space: nowrap; min-height: 44px; padding-inline: 8px; }
+:where(.room-scope-reversi) .reversi-help { color: var(--muted); font-size: 14px; line-height: 1.7; padding-left: 20px; }
+:where(.room-scope-reversi) .reversi-help li + li { margin-top: 9px; }
+@media (max-width: 740px) {
+  :where(.room-scope-reversi) .reversi-stage { padding: 7px 5px 11px; }
+  :where(.room-scope-reversi) .reversi-frame { padding: 5px 7px 8px 4px; border-radius: 7px; }
+  :where(.room-scope-reversi) .reversi-file-labels { margin-left: 16px; }
+  :where(.room-scope-reversi) .reversi-board-row { grid-template-columns: 16px 1fr; }
+  :where(.room-scope-reversi) .reversi-score { padding: 6px 10px; row-gap: 4px; }
+  :where(.room-scope-reversi) .reversi-score strong { font-size: 17px; }
+  :where(.room-scope-reversi) .reversi-toolbar { padding: 0 5px; }
+}
+@media (prefers-reduced-motion: reduce) { :where(.room-scope-reversi) .reversi-meter i { transition: none; } }

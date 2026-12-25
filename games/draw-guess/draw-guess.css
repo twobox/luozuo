@@ -1,0 +1,51 @@
+:where(.room-scope-draw-guess) .dg-content { padding:20px clamp(12px,3vw,24px); display:grid; gap:13px; min-width:0; }
+:where(.room-scope-draw-guess) .dg-round { display:flex; align-items:center; flex-wrap:wrap; gap:9px; color:var(--muted); font-size:13px; }
+:where(.room-scope-draw-guess) .dg-round strong { color:var(--ink); font-size:16px; }
+:where(.room-scope-draw-guess) .dg-round > span:nth-child(2) { margin-left:auto; background:var(--subtle); border:1px solid var(--line); border-radius:7px; padding:5px 10px; color:var(--pine-dark); }
+:where(.room-scope-draw-guess) .dg-clock { display:inline-flex; gap:4px; align-items:center; font-weight:800; color:var(--pine-dark); }
+:where(.room-scope-draw-guess) .dg-clock.soon { color:#b35231; }
+:where(.room-scope-draw-guess) .dg-scoreboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:6px; }
+:where(.room-scope-draw-guess) .dg-scoreboard > div { background:var(--subtle); border:1px solid var(--line); border-radius:8px; display:flex; justify-content:space-between; align-items:center; min-width:0; padding:7px 9px; gap:5px; }
+:where(.room-scope-draw-guess) .dg-scoreboard span { font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:where(.room-scope-draw-guess) .dg-scoreboard strong { font-size:17px; font-variant-numeric:tabular-nums; }
+:where(.room-scope-draw-guess) .dg-clue { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; min-width:0; background:var(--subtle); border-radius:10px; color:var(--muted); font-size:12px; }
+:where(.room-scope-draw-guess) .dg-clue strong { color:var(--pine-dark); font-size:17px; overflow-wrap:anywhere; }
+:where(.room-scope-draw-guess) .dg-clue.private { color:#5d492c; background:#f4e4c6; border:1px solid #d8b988; }
+:where(.room-scope-draw-guess) .dg-clue.private strong { color:#693f25; }
+:where(.room-scope-draw-guess) .dg-board { position:relative; min-width:0; width:100%; background:#fffcf3; border:1px solid #c9bd9e; border-radius:12px; box-shadow:inset 0 0 0 4px #f0e6d3; overflow:hidden; aspect-ratio:1000/650; }
+:where(.room-scope-draw-guess) .dg-canvas { display:block; width:100%; height:100%; background:transparent; box-sizing:border-box; }
+:where(.room-scope-draw-guess) .dg-canvas.drawing { touch-action:none; cursor:crosshair; }
+:where(.room-scope-draw-guess) .dg-empty { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; color:#94856b; font-size:13px; pointer-events:none; }
+:where(.room-scope-draw-guess) .dg-tools { display:flex; justify-content:space-between; gap:9px; align-items:center; flex-wrap:wrap; }
+:where(.room-scope-draw-guess) .dg-colors,:where(.room-scope-draw-guess) .dg-widths { display:flex; gap:5px; align-items:center; }
+:where(.room-scope-draw-guess) .dg-tools button { width:39px; height:42px; display:grid; place-items:center; background:var(--white); border:1px solid var(--line); color:var(--ink); border-radius:8px; cursor:pointer; touch-action:manipulation; }
+:where(.room-scope-draw-guess) .dg-colors button i { width:22px; height:22px; border-radius:50%; background:var(--pen); display:block; }
+:where(.room-scope-draw-guess) .dg-tools button[aria-pressed=true] { border-color:var(--pine); outline:2px solid var(--pine); outline-offset:-2px; }
+:where(.room-scope-draw-guess) .dg-widths button i { width:var(--size); height:var(--size); border-radius:50%; background:var(--ink); }
+:where(.room-scope-draw-guess) .dg-draw-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr); gap:6px; }
+:where(.room-scope-draw-guess) .dg-draw-actions .button { padding:5px 3px; font-size:13px; min-height:44px; min-width:0; justify-content:center; white-space:nowrap; }
+:where(.room-scope-draw-guess) .dg-guess { display:grid; gap:8px; }
+:where(.room-scope-draw-guess) .dg-guess label { font-size:13px; color:var(--ink); font-weight:650; }
+:where(.room-scope-draw-guess) .dg-guess > div { display:flex; gap:6px; min-width:0; }
+:where(.room-scope-draw-guess) .dg-guess input { min-width:0; flex:1; border:1px solid var(--line); border-radius:9px; color:var(--ink); background:var(--white); font:inherit; font-size:16px; min-height:44px; padding:7px 10px; }
+:where(.room-scope-draw-guess) .dg-guess button { white-space:nowrap; min-height:44px; }
+:where(.room-scope-draw-guess) .dg-guess > button { justify-self:end; }
+:where(.room-scope-draw-guess) .dg-feedback { color:var(--muted); margin:0; font-size:12px; text-align:center; line-height:1.5; }
+:where(.room-scope-draw-guess) .dg-guesses,:where(.room-scope-draw-guess) .dg-history { display:grid; gap:6px; }
+:where(.room-scope-draw-guess) .dg-guesses h3,:where(.room-scope-draw-guess) .dg-history h3 { color:var(--ink); font-size:13px; }
+:where(.room-scope-draw-guess) .dg-history > div,:where(.room-scope-draw-guess) .dg-guesses > div { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,auto); gap:7px; padding:8px 9px; border-radius:8px; background:var(--subtle); font-size:12px; color:var(--muted); }
+:where(.room-scope-draw-guess) .dg-history > div > *,:where(.room-scope-draw-guess) .dg-guesses > div > * { overflow-wrap:anywhere; }
+:where(.room-scope-draw-guess) .dg-history strong,:where(.room-scope-draw-guess) .dg-guesses b { color:var(--pine-dark); }
+:where(.room-scope-draw-guess) .dg-start { justify-self:center; min-width:min(100%,210px); }
+:where(.room-scope-draw-guess) .dg-help { justify-self:start; min-height:40px; }
+@media(max-width:740px) {
+  :where(.room-scope-draw-guess) .dg-content { gap:10px; padding:10px; }
+  :where(.room-scope-draw-guess) .dg-tools button { width:40px; height:42px; }
+  :where(.room-scope-draw-guess) .dg-draw-actions .button svg { display:none; }
+  :where(.room-scope-draw-guess) .dg-round { gap:6px; }
+}
+@media(prefers-color-scheme:dark) {
+  :where(.room-scope-draw-guess) .dg-clue.private { background:#463a2b; color:#e9d5b5; border-color:#826b49; }
+  :where(.room-scope-draw-guess) .dg-clue.private strong { color:#ffe2b4; }
+  :where(.room-scope-draw-guess) .dg-clock.soon { color:#ffae88; }
+}

@@ -12,8 +12,20 @@ import { chooseTexasHoldemBotAction } from '../bots/texas-holdem-local.js';
 import { chooseXiangqiBotAction } from '../bots/xiangqi-local.js';
 import { chooseGoBotAction } from '../bots/go-local.js';
 import { chooseCheckersBotAction } from '../bots/checkers-local.js';
+import { chooseReversiBotAction } from '../bots/reversi-local.js';
+import { chooseConnectFourBotAction } from '../bots/connect-four-local.js';
+import { chooseJungleBotAction } from '../bots/jungle-local.js';
+import { chooseLudoBotAction } from '../bots/ludo-local.js';
+import { chooseTwentyFourBotAction } from '../bots/twenty-four-local.js';
+import { chooseDrawGuessBotAction } from '../bots/draw-guess-local.js';
 
 export function chooseBotAction({ game, seat, difficulty, view }) {
+  if (game === 'reversi') return chooseReversiBotAction({ seat, difficulty, view });
+  if (game === 'connect-four') return chooseConnectFourBotAction({ seat, difficulty, view });
+  if (game === 'jungle') return chooseJungleBotAction({ seat, difficulty, view });
+  if (game === 'ludo') return chooseLudoBotAction({ seat, difficulty, view });
+  if (game === 'twenty-four') return chooseTwentyFourBotAction({ seat, difficulty, view });
+  if (game === 'draw-guess') return chooseDrawGuessBotAction({ seat, difficulty, view });
   if (game === 'gomoku') return botAction(view, seat, difficulty);
   if (game === 'xiangqi') return chooseXiangqiBotAction({ seat, difficulty, view });
   if (game === 'go') return chooseGoBotAction({ seat, difficulty, view });

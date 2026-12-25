@@ -12,6 +12,7 @@ test('机器人统一使用小落，游戏与难度作为独立选项提供', ()
   assert.equal(botSupported('xiangqi'), true);
   assert.equal(botSupported('go'), true);
   assert.ok(BOT_GAMES.includes('guess-number'));
+  for (const game of ['reversi', 'connect-four', 'jungle', 'ludo', 'twenty-four', 'draw-guess']) assert.equal(botSupported(game), true);
   assert.equal(normalizeBotDifficulty('unknown'), 'standard');
   assert.equal(botDifficultyLabel('hard'), '挑战');
   assert.deepEqual(botDifficultyOptions('paodekuai').map(({ id, label }) => [id, label]), [

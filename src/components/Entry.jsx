@@ -11,7 +11,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [observe, setObserve] = useState(initialObserve ?? false);
   const [inviteOnly, setInviteOnly] = useState(game?.id === 'music-room');
   const [creationPassword, setCreationPassword] = useState('');
-  const [players, setPlayers] = useState(() => (['paodekuai', 'paodekuai-v2'].includes(game?.id) ? 3 : 2));
+  const [players, setPlayers] = useState(() => (['paodekuai', 'paodekuai-v2', 'draw-guess'].includes(game?.id) ? 3 : 2));
   const [min, setMin] = useState(1);
   const [max, setMax] = useState(100);
   const [ante, setAnte] = useState(1);
@@ -66,6 +66,13 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
         {create && (policy?.passwordRequired || error?.includes('创建口令')) && <label className="field">创建口令
           <input type="password" autoComplete="off" value={creationPassword} onChange={event => setCreationPassword(event.target.value)} required maxLength={256} placeholder="输入管理员设置的开房口令" />
         </label>}
+        {create && ['ludo', 'twenty-four', 'draw-guess'].includes(game?.id) && <div className="game-settings">
+          <label className="field">参与人数
+            <select value={players} onChange={event => setPlayers(Number(event.target.value))}>
+              {(game.id === 'ludo' ? [2, 3, 4] : game.id === 'draw-guess' ? [3, 4, 5, 6, 7, 8] : [2, 3, 4, 5, 6, 7, 8]).map(value => <option key={value} value={value}>{value} 人</option>)}
+            </select>
+          </label>
+        </div>}
         {create && game?.id === 'guess-number' && <div className="game-settings">
           <label className="field">参与人数
             <select value={players} onChange={event => setPlayers(Number(event.target.value))}>{[2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{value} 人</option>)}</select>

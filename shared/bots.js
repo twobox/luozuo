@@ -3,6 +3,7 @@ export const BOT_NAME = '小落';
 export const BOT_GAMES = [
   'gomoku', 'doudizhu', 'guess-number', 'minesweeper', 'zhajinhua', 'niuniu', 'paodekuai', 'paodekuai-v2',
   'fengxin-mahjong', 'texas-holdem', 'checkers', 'xiangqi', 'go',
+  'reversi', 'connect-four', 'jungle', 'ludo', 'twenty-four', 'draw-guess',
 ];
 
 export const BOT_DIFFICULTIES = [
@@ -78,6 +79,36 @@ const difficultyDescriptions = {
     easy: '随机揭开方格，适合熟悉玩法。',
     standard: '随机揭开方格，节奏轻松。',
     hard: '优先揭开已揭开区域附近的方格。',
+  },
+  reversi: {
+    easy: '基础翻子策略，轻松熟悉夹击规则。',
+    standard: '兼顾翻子、角落和可行动位置。',
+    hard: '重视棋盘位置与后续攻防。',
+  },
+  'connect-four': {
+    easy: '基础落子和连线练习。',
+    standard: '寻找成线机会并阻挡对方。',
+    hard: '观察进攻威胁与防守路线。',
+  },
+  jungle: {
+    easy: '基础走棋与吃子，熟悉动物和地形规则。',
+    standard: '兼顾进攻、防守和兽穴位置。',
+    hard: '寻找更有效的推进与攻防路线。',
+  },
+  ludo: {
+    easy: '轻松掷骰，选择合法飞机行动。',
+    standard: '兼顾推进、起飞与吃子机会。',
+    hard: '更重视终点进度和对手的威胁。',
+  },
+  'twenty-four': {
+    easy: '休闲解题，给玩家更多练习机会。',
+    standard: '尝试有效的四则运算组合。',
+    hard: '更积极地寻找正确解法。',
+  },
+  'draw-guess': {
+    easy: '画出简单图形，根据画面尝试猜词。',
+    standard: '根据公开画面寻找相似图形。',
+    hard: '更积极判断画面中的词语线索。',
   },
   default: {
     easy: '优先落子和防守，适合熟悉玩法。',

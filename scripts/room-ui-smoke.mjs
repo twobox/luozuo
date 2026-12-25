@@ -10,6 +10,7 @@ import { hashPassword, writeAuthFile } from '../server/auth-store.js';
 import { startNavidromeFixture, fixtureUser, fixturePassword } from '../server/test-support/navidrome-fixture.js';
 import { games } from '../shared/games.js';
 import { botSupported } from '../shared/bots.js';
+import { solve24 } from '../games/twenty-four/rules.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -36,7 +37,8 @@ async function overflow(page) {
     return {width,actual,excess};
   });
 }
-const resizedRooms = new Set(['go','gomoku','xiangqi','minesweeper','guess-number','doudizhu','niuniu','zhajinhua','texas-holdem','fengxin-mahjong']);
+const newGameRooms = new Set(['reversi','connect-four','jungle','ludo','twenty-four','draw-guess']);
+const resizedRooms = new Set([...newGameRooms,'go','gomoku','xiangqi','minesweeper','guess-number','doudizhu','niuniu','zhajinhua','texas-holdem','fengxin-mahjong']);
 const cardRooms = new Set(['doudizhu','niuniu','zhajinhua','texas-holdem','fengxin-mahjong']);
 const phoneSizes = [{width:390,height:844},{width:320,height:700},{width:844,height:390}];
 async function assertHit(locator, label) {
@@ -82,6 +84,58 @@ async function verifyXiangqiPieces(page) {
   assert.equal(proof.transforms, 14, 'each inscription has its own optical correction');
   assert.ok(proof.fontLoaded, 'bundled font loaded');
   assert.deepEqual(proof.issues, [], 'C material and glyph layout: ' + JSON.stringify(proof.issues));
+}
+async function verifyNewGameMove(id,page){
+  if(id==='reversi'){
+    await page.locator('.reversi-cell[data-index="19"]').tap();
+    await expectVisible(page.locator('.reversi-cell[data-index="19"] .reversi-disc.black'),'Reversi placed disc');
+    await page.waitForFunction(()=>document.querySelectorAll('.reversi-disc').length>=6);
+  }else if(id==='connect-four'){
+    await page.locator('.connect-four-column[data-column="3"]').tap();
+    await expectVisible(page.locator('.connect-four-cell[data-index="38"][data-side="red"]'),'four in a row drop');
+    await expectVisible(page.locator('.connect-four-cell[data-side="yellow"]').first(),'four in a row bot response');
+  }else if(id==='jungle'){
+    await page.locator('.jungle-cell[data-square="42"]').tap();
+    await expectVisible(page.locator('.jungle-cell[data-square="35"].is-target'),'jungle legal target');
+    await page.locator('.jungle-cell[data-square="35"]').tap();
+    await expectVisible(page.locator('.jungle-cell[data-square="35"] .jungle-piece.red'),'jungle move');
+    await page.waitForFunction(()=>document.querySelector('.jungle-status strong')?.textContent==='轮到你走棋');
+  }else if(id==='ludo'){
+    await page.locator('.ludo-roll').tap();
+    await page.waitForFunction(()=>/^[1-6] 点$/.test(document.querySelector('.ludo-roll-text strong')?.textContent));
+    const plane=page.locator('.ludo-plane:not([disabled])').first();
+    if(await plane.isVisible()){
+      const index=await plane.getAttribute('data-plane');
+      await plane.tap();
+      await page.waitForFunction(index=>!document.querySelector('.ludo-plane[data-plane="'+index+'"] small')?.textContent.includes('机库待飞'),index);
+    }
+    await page.waitForFunction(()=>!document.querySelector('.ludo-roll')?.disabled||document.querySelector('.ludo-plane:not([disabled])'));
+  }else if(id==='twenty-four'){
+    const cards=await page.locator('.tf-card').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.card)));
+    const expression=solve24(cards);assert.ok(expression,'generated 24 puzzle must be solvable');
+    for(const token of expression.match(/\d+|[()+*/-]/g)){
+      if(/^\d+$/.test(token)) await page.locator('.tf-card[data-card="'+token+'"]:not([disabled])').first().tap();
+      else await page.locator('.tf-operators button[data-op="'+token+'"]').tap();
+    }
+    await page.getByRole('button',{name:'提交答案',exact:true}).tap();
+    await expectVisible(page.locator('.tf-history'),'24 point solved');
+    await page.waitForFunction(()=>document.querySelector('.tf-round strong')?.textContent.includes('2'));
+  }else if(id==='draw-guess'){
+    await expectVisible(page.locator('.dg-clue.private strong[data-word]'),'drawer private word');
+    const canvas=page.locator('.dg-canvas.drawing');
+    await canvas.scrollIntoViewIfNeeded();
+    const rect=await canvas.boundingBox();assert.ok(rect);
+    const cdp=await page.context().newCDPSession(page);
+    const points=[{x:rect.x+rect.width*.25,y:rect.y+rect.height*.28},{x:rect.x+rect.width*.47,y:rect.y+rect.height*.66},{x:rect.x+rect.width*.70,y:rect.y+rect.height*.30}];
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[points[0]]});
+    for(const point of points.slice(1))await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+    await page.waitForFunction(()=>document.querySelector('.dg-feedback')?.textContent.includes('1 / 60'));
+    await page.getByRole('button',{name:'完成绘画',exact:true}).tap();
+    await page.waitForFunction(()=>!document.querySelector('.dg-clue.private'));
+    await expectVisible(page.locator('.dg-history'),'draw round completed by bots');
+  }
+  console.log('PASS '+id+' — touch gameplay');
 }
 async function verifyLobbyNavigation(browser, origin, cookie) {
   const context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true,colorScheme:'light'});
@@ -143,7 +197,26 @@ async function verifyLobbyNavigation(browser, origin, cookie) {
     if(process.env.SMOKE_SCREENSHOTS){
       await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'brand-lobby-dark-390.jpg'),type:'jpeg',quality:85,clip:{x:0,y:0,width:390,height:500}});
     }
-    console.log('PASS lobby navigation — package version, desktop/tablet/phone/landscape, join/profile, dark theme');
+    await page.emulateMedia({colorScheme:'light'});
+    await page.setViewportSize({width:390,height:844});
+    for(const id of newGameRooms){
+      const game=games.find(item=>item.id===id);
+      const card=page.locator('.game-card-main').filter({has:page.getByRole('heading',{name:game.name,exact:true})});
+      await card.tap();
+      await page.locator('.room-directory-heading').getByRole('button',{name:'创建房间',exact:true}).tap();
+      const form=page.locator('dialog[open]');
+      await expectVisible(form,'new game creation dialog');
+      if(['ludo','twenty-four','draw-guess'].includes(id)){
+        const players=form.getByLabel('参与人数');
+        assert.equal(await players.inputValue(),id==='draw-guess'?'3':'2');
+        await players.selectOption(id==='ludo'?'4':'8');
+        assert.equal(await players.inputValue(),id==='ludo'?'4':'8');
+      }
+      const err=await overflow(page);assert.equal(err,null,'creation dialog overflow '+game.name);
+      await form.getByRole('button',{name:'关闭',exact:true}).tap();
+      await page.locator('.room-directory-back').tap();
+    }
+    console.log('PASS lobby navigation — package version, desktop/tablet/phone/landscape, join/profile, dark theme, six new game creation forms');
   } finally { await context.close(); }
 }
 async function verifySound(page) {
@@ -264,7 +337,18 @@ try {
       await dialog.getByRole('button',{name:'关闭',exact:true}).click();
       await page.setViewportSize({width:320,height:700});
       await assertUniqueInvite();
-      if(id==='xiangqi'||id==='go'){
+      if(newGameRooms.has(id)){
+        await page.setViewportSize({width:1280,height:800});
+        for(const seat of made.room.seats.filter(seat=>!seat.playerId)){
+          const quick=page.getByRole('button',{name:'添加机器人',exact:true});
+          const add=await quick.isVisible()?quick:page.getByRole('button',{name:'机器人',exact:true}).first();
+          await add.click();
+          await expectVisible(page.getByRole('dialog',{name:'添加机器人'}),'new game bot picker');
+          await page.getByRole('button',{name:'添加标准难度机器人',exact:true}).click();
+          await page.getByRole('dialog',{name:'添加机器人'}).waitFor({state:'hidden'});
+        }
+        await expectVisible(page.getByRole('button',{name:'开始游戏',exact:true}),'new game start');
+      } else if(id==='xiangqi'||id==='go'){
         await page.getByRole('button',{name:'添加机器人',exact:true}).tap();
         await expectVisible(page.getByRole('dialog',{name:'添加机器人'}),'bot difficulty picker');
         await page.getByRole('button',{name:'添加标准难度机器人',exact:true}).tap();
@@ -287,6 +371,7 @@ try {
       await page.setViewportSize({width:1280,height:800});
       await assertUniqueInvite();
       if(id==='xiangqi') await verifyXiangqiPieces(page);
+      if(process.env.SMOKE_SCREENSHOTS&&newGameRooms.has(id)) await page.locator('.play-panel').screenshot({path:join(process.env.SMOKE_SCREENSHOTS,id+'-desktop.jpg'),type:'jpeg',quality:82});
       if(process.env.SMOKE_SCREENSHOTS&&id==='xiangqi') await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'xiangqi-desktop.jpg'),type:'jpeg',quality:88});
       if(id!=='music-room'){
         const avatar=page.locator('main.room-scope-'+id+' .avatar').filter({hasText:'🦉'});
@@ -390,6 +475,18 @@ try {
           assert.ok(await page.locator('.xiangqi-record tbody tr').count()>=1);
           await page.locator('dialog[open]').getByRole('button',{name:'关闭',exact:true}).tap();
           if(process.env.SMOKE_SCREENSHOTS) await page.screenshot({path:join(process.env.SMOKE_SCREENSHOTS,'xiangqi-mobile.jpg'),type:'jpeg',quality:88});
+        }
+        if(newGameRooms.has(id)){
+          await verifyNewGameMove(id,page);
+          for(const size of phoneSizes){
+            await page.setViewportSize(size);
+            assert.equal(await overflow(page),null,id+' active board overflows at '+size.width);
+          }
+          await page.setViewportSize({width:390,height:844});
+          if(process.env.SMOKE_SCREENSHOTS) await page.locator('.play-panel').screenshot({path:join(process.env.SMOKE_SCREENSHOTS,id+'-mobile.jpg'),type:'jpeg',quality:82});
+          await page.emulateMedia({colorScheme:'dark'});
+          assert.equal(await overflow(page),null,id+' active dark theme overflow');
+          await page.emulateMedia({colorScheme:'light'});
         }
         for(const size of phoneSizes) await verifyFullscreen(page,size,{sound:cardRooms.has(id)&&size.width===844,screenshot: id+'-active-fullscreen-'+size.width});
         await verifyFullscreen(page,phoneSizes[1],{fallback:true});

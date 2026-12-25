@@ -40,6 +40,10 @@ export function GameArt({ game }) {
       {game.art === 'gomoku' && <WoodBoard />}
       {game.art === 'cards' && <div className="card-fan"><i>A♠</i><i>K♦</i><i>Q♣</i></div>}
       {game.art === 'xiangqi' && <div className="chinese-chess"><span>車</span><span>將</span><span>馬</span></div>}
+      {game.art === 'reversi' && <div className="mini-disc-board mini-reversi">{['', 'black', '', '', '', 'white', 'black', '', '', 'black', 'white', 'black', '', '', 'white', ''].map((disc, i) => <span key={i} data-disc={disc}/>)}</div>}
+      {game.art === 'connect-four' && <div className="mini-disc-board mini-connect">{['', '', '', '', '', '', 'gold', '', 'red', '', 'red', 'red', 'gold', 'red', '', 'gold', 'gold', 'red', 'gold', 'red'].map((disc, i) => <span key={i} data-disc={disc}/>)}</div>}
+      {game.art === 'jungle' && <div className="mini-jungle"><span>象</span><span>獅</span><span>鼠</span></div>}
+      {game.art === 'arithmetic' && <div className="mini-numbers">{[6, 4, 3, 2].map(number => <span key={number}>{number}</span>)}</div>}
       {game.art === 'mahjong' && <div className="mahjong-art"><span>發</span><span>五<i>萬</i></span><span>中</span></div>}
       {game.art === 'draw' && <div className="draw-art"><div /><Brush size={74} /></div>}
       {game.art === 'party' && <div className="party-art"><Users size={78} strokeWidth={1.35} /><Circle size={14} /></div>}
