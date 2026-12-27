@@ -40,6 +40,8 @@ function RulesDialog({ onClose }) {
 
 export function PaodekuaiV2View({ room, connected, send, confirm, invite, inviting, voice, onRoom, onRoomInfo, onLeave, onReturnToRoom, immersive, chatOpen, unreadChat, mobileChat, floatChatEntry, hasChatDraft, onAvatar, shortcutVolume, onShortcutVolumeChange }) {
   const { match } = room;
+  const ownScore = room.scores?.[room.selfId] ?? 0;
+  const ownScoreText = '累计 ' + (ownScore > 0 ? '+' : '') + ownScore;
   const state = match?.state;
   const result = match?.result;
   const active = Boolean(match && !result);
@@ -230,7 +232,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, inviti
           style={{ '--seat-columns': Math.max(1, Math.min(otherSeats.length, 3)) }}>
           <div className="pdk-opponents" aria-label="其他玩家">
             {otherSeats.map((seat, index) => <OpponentSeat key={seat.id} seat={seat} state={state} action={actions[seat.id]}
-              completed={Boolean(completed)} totalScore={seat.member ? room.scores?.[seat.member.id] : undefined}
+              completed={Boolean(completed)} totalScore={room.scores?.[seat.playerId ?? seat.member?.id]}
               isTurn={active && turn === seat.id} clock={match?.clock} clockRunning={available} drawing={drawing}
               active={showBoard} managed={active && match?.managedSeats?.[seat.id]} disconnected={Boolean(match?.disconnectManagedSeats?.[seat.id])} position={opponentPosition(otherSeats.length, index)} />)}
           </div>
@@ -277,7 +279,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, inviti
           </div>
         </div>
         {ownSeat && drawing && <div className="pdk-draw-self">
-          <div className="pdk-draw-identity"><button type="button" className="pdk-self-avatar-tool" aria-label="选择头像" disabled={!connected} onClick={onAvatar}><Avatar member={ownSeat.member} managed={managed}/></button><div className="pdk-self-meta"><strong>你 · {ownSeat.label}</strong><small>{ownSeat.member?.name}</small></div></div>
+          <div className="pdk-draw-identity"><button type="button" className="pdk-self-avatar-tool" aria-label="选择头像" disabled={!connected} onClick={onAvatar}><Avatar member={ownSeat.member} managed={managed}/></button><div className="pdk-self-meta"><strong title={ownSeat.member?.name}><span className="pdk-seat-name">{ownSeat.member?.name ?? '你'}</span> <small>你 · {ownSeat.label}</small></strong><small title={ownScoreText}>{ownScoreText}</small></div></div>
           <LastAction drawing drawCard={state.draws?.[ownSeat.id]} label="你的抽牌"/>
           <div className={'pdk-turn-row pdk-self-turn' + (myTurn ? ' pdk-my-turn' : '')}>
             <strong role="status">{pending && myTurn ? '抽牌中…' : turnText}</strong>
@@ -290,7 +292,7 @@ export function PaodekuaiV2View({ room, connected, send, confirm, invite, inviti
               <button type="button" className="pdk-self-avatar-tool" aria-label="选择头像" disabled={!connected} onClick={onAvatar}><Avatar member={ownSeat.member} managed={managed}/></button>
               <div className="pdk-self-meta">
                 <strong>{state.banker === ownSeat.id && <Crown size={13} className="pdk-crown" aria-label="庄家"/>}{ownSeat.member?.name ?? '你'} <small>你 · {ownSeat.label}</small></strong>
-                <small>手牌 {hand.length} 张 · 累计 {room.scores?.[room.selfId] ?? 0}</small>
+                <small title={ownScoreText}>手牌 {hand.length} 张 · {ownScoreText}</small>
               </div>
               <div className="pdk-self-action">{actions[ownSeat.id] && <small>{completed ? '上轮' : '本轮'}</small>}<LastAction action={actions[ownSeat.id]} completed={Boolean(completed)} label="我的最近操作"/></div>
             </div>

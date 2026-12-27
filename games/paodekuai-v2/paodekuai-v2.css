@@ -80,7 +80,10 @@
 }
 .room-scope-paodekuai-v2 .pdk-seat-meta { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .room-scope-paodekuai-v2 .pdk-seat-meta strong { display: flex; align-items: center; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-.room-scope-paodekuai-v2 .pdk-seat-meta small { font-size: 11px; color: var(--pdk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-scope-paodekuai-v2 .pdk-seat-meta small { font-size: 11px; color: var(--pdk-muted); white-space: nowrap; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.room-scope-paodekuai-v2 .pdk-score-value { font-variant-numeric: tabular-nums; font-weight: 560; }
+.room-scope-paodekuai-v2 .pdk-score-value[data-sign="positive"] { color: #b7ebd3; }
+.room-scope-paodekuai-v2 .pdk-score-value[data-sign="negative"] { color: #ffb5a9; }
 .room-scope-paodekuai-v2 .pdk-crown { color: var(--pdk-gold); flex: none; }
 .room-scope-paodekuai-v2 .pdk-seat-count { flex: none; text-align: right; display: grid; justify-items: end; line-height: 1.08; }
 .room-scope-paodekuai-v2 .pdk-count { font-size: 22px; color: var(--pdk-gold); font-variant-numeric: tabular-nums; }
@@ -314,7 +317,8 @@
   .room-scope-paodekuai-v2 .pdk-seat-head .avatar, .room-scope-paodekuai-v2 .pdk-empty-avatar { width: 25px; height: 25px; font-size: 13px; justify-self: center; }
   .room-scope-paodekuai-v2 .pdk-seat-meta { grid-column: 1 / -1; grid-row: 2; justify-items: center; width: 100%; }
   .room-scope-paodekuai-v2 .pdk-seat-meta strong { max-width: 100%; font-size: 11px; line-height: 1.2; gap: 2px; }
-  .room-scope-paodekuai-v2 .pdk-seat-meta small { display: none; }
+  .room-scope-paodekuai-v2 .pdk-seat-meta .pdk-seat-score { display: block; font-size: 11px; line-height: 1.15; letter-spacing: -.015em; }
+  .room-scope-paodekuai-v2 .pdk-seat-offline { display: none; }
   .room-scope-paodekuai-v2 .pdk-seat-meta .pdk-crown { width: 10px; }
   .room-scope-paodekuai-v2 .pdk-seat-count { grid-row: 1; grid-column: 2; justify-self: end; align-self: center; }
   .room-scope-paodekuai-v2 .pdk-count { font-size: 18px; }
@@ -386,10 +390,12 @@
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-table { padding: 4px 8px max(4px, env(safe-area-inset-bottom)); gap: 3px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-board { max-height: none; gap: 2px 5px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat { grid-template-rows: auto 13px auto; gap: 1px; padding: 0 2px; }
-  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-head { display: flex; height: 22px; min-height: 22px; gap: 3px; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-head { display: flex; height: 28px; min-height: 28px; gap: 3px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-head .avatar { width: 20px; height: 20px; font-size: 11px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-meta strong { font-size: 11px; }
-  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-meta small { display: none; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-meta { gap: 0; justify-items: start; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-meta .pdk-seat-score { display: block; font-size: 10px; line-height: 1.15; }
+  .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-offline { display: none; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-count { font-size: 15px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-last-one { font-size: 8px; }
   .room-scope-paodekuai-v2 .pdk-panel-immersive .pdk-seat-status { height: 13px; }
@@ -448,7 +454,7 @@
 .room-scope-paodekuai-v2 .pdk-draw-pool { grid-template-columns: repeat(4,minmax(0,1fr)); width: min(100%, 320px); }
 .room-scope-paodekuai-v2 .pdk-draw-slot .pdk-card { width: min(100%, 63px); }
 @container (max-width: 650px) {
-  .room-scope-paodekuai-v2 .pdk-seat-head { width: min(100%, 94px); grid-template-columns: 1fr auto; }
+  .room-scope-paodekuai-v2 .pdk-seat-head { width: min(100%, 112px); grid-template-columns: 1fr auto; }
   .room-scope-paodekuai-v2 .pdk-seat-head .avatar { justify-self: end; }
   .room-scope-paodekuai-v2 .pdk-seat-count { justify-self: start; }
   .room-scope-paodekuai-v2 .pdk-drawing .pdk-seat-head { grid-template-columns: 1fr; }

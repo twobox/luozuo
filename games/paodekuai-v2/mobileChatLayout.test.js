@@ -56,3 +56,32 @@ test('dense landscape and small portrait tables keep the toolbar entry throughou
   assert.equal(phoneChatLayout({...phone,width:844,height:390,footerTop:260,seatCount:6}).entry,null);
   assert.equal(phoneChatLayout({...phone,width:360,height:640,footerTop:465,seatCount:5}).entry,null);
 });
+test('roomy portrait uses two rows and preserves its safe composer across turns', () => {
+  const first = phoneChatLayout(phone);
+  assert.equal(first.compact,false);
+  assert.equal(first.composer.height,88);
+  const next = phoneChatLayout({...phone,previous:first,obstacles:[box(100,100,180,200)]});
+  assert.deepEqual(next.composer,first.composer);
+  assert.equal(next.compact,false);
+});
+test('short landscape and blocked boards retain all controls in a compact composer', () => {
+  const landscape = phoneChatLayout({...phone,width:844,height:390,footerTop:252});
+  assert.equal(landscape.compact,true);
+  assert.equal(landscape.composer.height,44);
+  const next=phoneChatLayout({...phone,width:844,height:390,footerTop:260,previous:landscape});
+  assert.deepEqual(next.composer,landscape.composer);
+  const blocked = phoneChatLayout({...phone,obstacles:[box(0,68,390,622)]});
+  assert.equal(blocked.compact,true);
+  assert.ok(blocked.composer.bottom<=phone.toolbarBottom);
+});
+test('keyboard layout respects visible top, bottom, side insets and popup space', () => {
+  const portrait=phoneChatLayout({...phone,visibleTop:22,visibleBottom:470,insetLeft:12,insetRight:16});
+  assert.equal(portrait.compact,false);
+  assert.ok(portrait.composer.x>=18&&portrait.composer.right<=368);
+  assert.ok(portrait.composer.bottom<=470);
+  assert.ok(portrait.composer.y-4-portrait.popupHeight>=Math.max(22,phone.toolbarBottom));
+  const landscape=phoneChatLayout({...phone,width:844,height:390,footerTop:270,visibleTop:100,visibleBottom:220});
+  assert.equal(landscape.keyboard,true);
+  assert.equal(landscape.compact,true);
+  assert.ok(landscape.composer.y>=100&&landscape.composer.bottom<=220);
+});
