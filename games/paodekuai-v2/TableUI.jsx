@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Clock3, Crown, Spade, Trophy, RotateCcw, ArrowLeft } from 'lucide-react';
 import { Avatar } from './RoomUI.jsx';
 import { cardFace, rankLabel } from './cards.js';
-import { playedCards } from './presentation.js';
+import { playedCards, winningPlay } from './presentation.js';
 import { playCardSelectSound, playCountdownBeep } from '../../src/gameAudio.js';
 
 export function Card({ card, asRank, selected, onSelect, onDragStart, disabled, mini = false }) {
@@ -163,27 +163,68 @@ export function OpponentSeat({ seat, state, action, completed, totalScore, isTur
 
 const forfeitLabels = { left: '离开房间', timedOut: '断线超时', resigned: '认输' };
 export function Settlement({ result, state, room, seats, nameBySeat, base, multiplier, host, allReady, connected, pending, onRematch, onRoom, immersive }) {
+  const finalPlay = winningPlay(state, result);
+  const scoreScroll = useRef(null);
+  const winnerRow = useRef(null);
+  const columnHeading = useRef(null);
+  // On a dense table reveal the winner without moving any seat or scrolling
+  // the entire room. The player can freely scroll back to the earlier rows.
+  useLayoutEffect(() => {
+    const scroll = scoreScroll.current;
+    const row = winnerRow.current;
+    if (!scroll || !row) return;
+    const visible = scroll.getBoundingClientRect();
+    const headingHeight = columnHeading.current?.getBoundingClientRect().height ?? 0;
+    const bounds = row.getBoundingClientRect();
+    if (bounds.bottom > visible.bottom) {
+      scroll.scrollTop += Math.min(bounds.bottom - visible.bottom + 3, bounds.top - visible.top - headingHeight);
+    }
+  }, [state?.id, result.winner]);
+  const selfWon = Boolean(result.winnerId && result.winnerId === room.selfId);
+
   return <section className="pdk-settlement" aria-label="本局结算">
     <div className="pdk-result-header">
-      <Trophy size={30} aria-hidden="true" />
-      <h2>{result.winnerId === room.selfId ? '你赢了！' : result.winner ? nameBySeat(result.winner, result.winnerName) + ' 获胜' : '本局结束'}</h2>
-      <p>{result.forfeit ? result.forfeit.playerName + ' ' + (forfeitLabels[result.forfeit.cause] ?? '提前结束') : '底分 ' + base + ' · ' + multiplier + ' 倍'}</p>
+      <div className="pdk-result-medal"><Trophy size={25} aria-hidden="true" /></div>
+      <div className="pdk-result-summary">
+        <h2>{selfWon ? '你赢了！' : result.winner ? nameBySeat(result.winner, result.winnerName) + ' 获胜' : '本局结束'}</h2>
+        <p>{result.forfeit ? result.forfeit.playerName + ' ' + (forfeitLabels[result.forfeit.cause] ?? '提前结束') : '底分 ' + base + ' · ' + multiplier + ' 倍'}</p>
+      </div>
     </div>
-    <div className="pdk-score-scroll">
-      <div className="pdk-score-heading"><span>玩家 / 剩余手牌</span><span>本局</span><span>累计</span></div>
+    <div className="pdk-score-scroll" ref={scoreScroll}>
+      <div className="pdk-score-heading" ref={columnHeading}><span>玩家 / 手牌</span><span>本局</span><span>累计</span></div>
       <ul className="pdk-scores" aria-label="本局得分">
         {seats.map(seat => {
           const score = result.scores?.[seat.id] ?? 0;
           const total = room.scores?.[seat.playerId ?? seat.member?.id] ?? 0;
           const cards = state?.remainingHands?.[seat.id] ?? [];
-          return <li key={seat.id}>
+          const winner = result.winner === seat.id;
+          const self = (seat.playerId ?? seat.member?.id) === room.selfId;
+          const decisive = winner ? finalPlay : null;
+          const name = nameBySeat(seat.id);
+          return <li key={seat.id} ref={winner ? winnerRow : undefined} data-score-seat={seat.id}
+            className={'pdk-score-row' + (winner ? ' pdk-score-winner' : '')}>
             <div className="pdk-score-player">
-              <div className="pdk-score-name"><Avatar member={seat.member} name={nameBySeat(seat.id)}/>{state?.banker === seat.id && <Crown size={13} className="pdk-crown" />}{nameBySeat(seat.id)}
-                {(seat.playerId ?? seat.member?.id) === room.selfId && <small>你</small>} <small>{state?.phase === 'draw' ? '未发牌' : cards.length ? '剩 ' + cards.length + ' 张' : '已出完'}</small></div>
-              {cards.length > 0 && <CardRow cards={cards} mini className="pdk-score-cards" label={nameBySeat(seat.id) + '剩余手牌'} />}
+              <Avatar member={seat.member} name={name}/>
+              <div className="pdk-score-identity">
+                <div className="pdk-score-name">
+                  {state?.banker === seat.id && <Crown size={13} className="pdk-crown" aria-label="庄家" />}
+                  <span className="pdk-score-nickname" title={name}>{name}</span>
+                </div>
+                <div className="pdk-score-meta">
+                  {self && <small className="pdk-score-self">你</small>}
+                  {winner && <small className="pdk-winner-badge"><Trophy size={12} aria-hidden="true"/>获胜</small>}
+                  {!decisive && <small>{state?.phase === 'draw' ? '未发牌' : cards.length ? '剩 ' + cards.length + ' 张' : '已出完'}</small>}
+                </div>
+              </div>
             </div>
-            <strong className={score > 0 ? 'pdk-positive' : score < 0 ? 'pdk-negative' : ''}>{score > 0 ? '+' : ''}{score}</strong>
-            <strong className={total > 0 ? 'pdk-positive' : total < 0 ? 'pdk-negative' : ''}>{total > 0 ? '+' : ''}{total}</strong>
+            <strong className={score > 0 ? 'pdk-positive' : score < 0 ? 'pdk-negative' : ''} data-score="round">{score > 0 ? '+' : ''}{score}</strong>
+            <strong className={total > 0 ? 'pdk-positive' : total < 0 ? 'pdk-negative' : ''} data-score="total">{total > 0 ? '+' : ''}{total}</strong>
+            {decisive ? <div className="pdk-score-hand pdk-winning-hand">
+              <div className="pdk-winning-label"><strong>制胜牌</strong><small>{decisive.combo.label}</small></div>
+              <CardRow cards={decisive.cards} combo={decisive.combo} mini className="pdk-score-cards pdk-winning-cards" label={name + '制胜牌'} />
+            </div> : cards.length > 0 && <div className="pdk-score-hand">
+              <CardRow cards={cards} mini className="pdk-score-cards" label={name + '剩余手牌'} />
+            </div>}
           </li>;
         })}
       </ul>

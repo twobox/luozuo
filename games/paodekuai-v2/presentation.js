@@ -27,6 +27,18 @@ export function playedCards(cards, combo) {
   return unused.length || wilds.length || result.includes(null) ? cards.map(card => ({ card })) : result;
 }
 
+// A win by emptying the hand retains the exact confirmed last trick on
+// the finished public state. Forfeits may leave an unrelated trick behind.
+export function winningPlay(state, result) {
+  const trick = state?.trick;
+  const action = state?.lastAction;
+  if (result?.reason !== 'win' || result.forfeit || state?.phase !== 'play' ||
+      !result.winner || trick?.seat !== result.winner || action?.type !== 'play' ||
+      action.seat !== result.winner || action.remaining !== 0 ||
+      !Array.isArray(trick.cards) || !trick.cards.length || !trick.combo) return null;
+  return trick;
+}
+
 export function presentationSeats(room, rememberedMembers = {}) {
   const match = room.match;
   if (!match) {
