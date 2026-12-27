@@ -1,7 +1,7 @@
 import './room.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Bot, ChevronDown, Crown, Ellipsis, Eye, Flag, Gamepad2, History, Link2, LogOut, MessageCircle, Settings2, X,
+  ArrowDown, ArrowLeft, Bot, Check, ChevronDown, Crown, Eye, Flag, Gamepad2, History, Link2, LogOut, MessageCircle, Settings2, X,
   Mic, MicOff, Send, Smile, UserRoundPlus, Users, Volume2, WifiOff,
 } from 'lucide-react';
 import { BOT_NAME, botDifficultyOptions, botSupported } from '../../shared/bots.js';
@@ -109,15 +109,16 @@ function Players({ room, connected, send, onAddBot, onRemoveBot }) {
   );
 }
 
-function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, mobileChat, previewEnabled, onTogglePreview, onDraftChange, voiceVolume }) {
+function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave, mobileChat, previewEnabled, onTogglePreview, onDraftChange, onHistoryVisibilityChange, unreadChat, turnLabel, voiceVolume }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showVoices, setShowVoices] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [voiceCooldown, setVoiceCooldown] = useState(0);
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const [sendFeedback, setSendFeedback] = useState('');
   const messages = useRef(null);
   const historyWasVisible = useRef(false);
   const followsLatest = useRef(true);
@@ -128,6 +129,12 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   const lastId = room.messages.at(-1)?.id;
 
   const historyVisible = !immersive || (chatOpen && (!mobileChat || showHistory));
+  useEffect(() => { onHistoryVisibilityChange(historyVisible); }, [historyVisible, onHistoryVisibilityChange]);
+  useEffect(() => {
+    if (!sendFeedback) return;
+    const timer = setTimeout(() => setSendFeedback(''), 1600);
+    return () => clearTimeout(timer);
+  }, [sendFeedback]);
 
   function jumpLatest() {
     if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
@@ -149,20 +156,20 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
   }, [lastId, historyVisible]);
   useEffect(() => { onDraftChange(Boolean(text.trim())); }, [text, onDraftChange]);
   useEffect(() => {
-    if (!chatOpen) { setShowEmoji(false); setShowVoices(false); setShowHistory(false); setShowMore(false); }
+    if (!chatOpen) { setShowEmoji(false); setShowVoices(false); setShowHistory(false); setSendFeedback(''); }
   }, [chatOpen]);
   useEffect(() => {
-    if (!mobileChat) { setShowHistory(false); setShowMore(false); }
+    if (!mobileChat) setShowHistory(false);
   }, [mobileChat]);
 
   function closePanels() {
-    setShowEmoji(false); setShowVoices(false); setShowHistory(false); setShowMore(false);
+    setShowEmoji(false); setShowVoices(false); setShowHistory(false);
   }
   function togglePanel(panel) {
     if (mobileChat) chatInput.current?.blur();
-    const open = { history: showHistory, emoji: showEmoji, voice: showVoices, more: showMore }[panel];
+    const open = { history: showHistory, emoji: showEmoji, voice: showVoices }[panel];
     closePanels();
-    if (!open) ({ history: setShowHistory, emoji: setShowEmoji, voice: setShowVoices, more: setShowMore }[panel])(true);
+    if (!open) ({ history: setShowHistory, emoji: setShowEmoji, voice: setShowVoices }[panel])(true);
   }
 
   useEffect(() => {
@@ -209,39 +216,38 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
     return () => clearInterval(timer);
   }, [voiceCooldown > 0]);
 
-  async function submit(event) {
+  // A pending ref gates fast taps/Enter before React renders disabled state.
+  // Only the confirmed text is cleared; a newer draft always survives.
+  async function deliver(payload, onSuccess, isText = false) {
+    if (!connected || pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    setSendFeedback('');
+    try {
+      if (await send('chat:send', payload)) {
+        onSuccess();
+        if (mobileChat) setSendFeedback('sent');
+      } else if (mobileChat) setSendFeedback(isText ? 'failed' : 'tool-failed');
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  }
+
+  function submit(event) {
     event.preventDefault();
     const value = text.trim();
-    if (!value || [...value].length > 200 || pending || composing.current) return;
-    setPending(true);
-    try {
-      if (await send('chat:send', { text: value })) {
-        setText(current => current.trim() === value ? '' : current);
-        if (mobileChat) { chatInput.current?.blur(); onClose(); }
-      }
-    } finally { setPending(false); }
+    if (!value || [...value].length > 200 || composing.current) return;
+    void deliver({ text: value }, () => setText(current => current.trim() === value ? '' : current), true);
   }
 
-  async function sendVoice(item) {
-    if (!connected || voiceCooldown > 0 || pending) return;
-    setPending(true);
-    try {
-      if (await send('chat:send', { voice: item.id })) {
-        setShowVoices(false); setVoiceCooldown(3);
-        if (mobileChat) onClose();
-      }
-    } finally { setPending(false); }
+  function sendVoice(item) {
+    if (voiceCooldown > 0) return;
+    void deliver({ voice: item.id }, () => { setShowVoices(false); setVoiceCooldown(3); });
   }
 
-  async function sendReaction(emoji) {
-    if (!connected || pending) return;
-    setPending(true);
-    try {
-      if (await send('chat:send', reactionPayload(emoji))) {
-        setShowEmoji(false);
-        if (mobileChat) onClose();
-      }
-    } finally { setPending(false); }
+  function sendReaction(emoji) {
+    void deliver(reactionPayload(emoji), () => setShowEmoji(false));
   }
 
   return (
@@ -250,10 +256,18 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
         {immersive && <button type="button" className="icon-button pdk-chat-exit" aria-label="退出房间" title="退出房间" onClick={onLeave}><ArrowLeft size={21}/></button>}
         <h2><MessageCircle size={17} /> 房间聊天</h2>
         {!mobileChat && !atBottom && historyVisible && <button type="button" className="pdk-history-jump" onClick={jumpLatest}>回到最新</button>}
-        {immersive && <button type="button" className="icon-button pdk-close-chat" aria-label="关闭聊天面板" title="关闭聊天" onClick={onClose}><X size={20}/></button>}
+        {immersive && !mobileChat && <button type="button" className="icon-button pdk-close-chat" aria-label="关闭聊天面板" title="关闭聊天" onClick={onClose}><X size={20}/></button>}
       </div>
       <div className="messages" ref={messages} role="log" aria-label="聊天记录" onScroll={trackScroll}>
-        {mobileChat && <div className="pdk-history-header"><strong>聊天记录</strong>{!atBottom && <button type="button" className="pdk-history-jump" onClick={jumpLatest}>回到最新</button>}</div>}
+        {mobileChat && <div className="pdk-history-header">
+          <div className="pdk-history-title"><strong>聊天记录</strong>
+            <button type="button" className="pdk-preview-switch" role="switch" aria-label="显示悬浮消息" aria-checked={previewEnabled} onClick={onTogglePreview}>
+              <span>悬浮消息</span><i aria-hidden="true"/>
+            </button>
+            <button type="button" className="pdk-close-picker" aria-label="关闭聊天记录" onClick={() => setShowHistory(false)}><X size={18}/></button>
+          </div>
+          {!atBottom && <button type="button" className="pdk-history-jump" onClick={jumpLatest}>回到最新</button>}
+        </div>}
         {immersive && (mobileChat ? !room.messages.some(message => message.kind !== 'system') : !room.messages.length) && <p className="pdk-chat-empty">暂无聊天消息</p>}
         {(mobileChat ? room.messages.filter(message => message.kind !== 'system') : room.messages).map(message => message.kind === 'system'
           ? <p key={message.id} className="system-message">{message.text}</p>
@@ -269,7 +283,7 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
             </div>
           </div>)}
       </div>
-      <form className={'chat-form' + (text.trim() ? ' pdk-has-chat-text' : '')} onSubmit={submit}>
+      <form className="chat-form" onSubmit={submit}>
         {showEmoji && <div className="emoji-picker pdk-emoji-picker" aria-label="选择表情">
           <div className="pdk-picker-heading"><strong>表情</strong><button type="button" className="pdk-close-picker" aria-label="关闭表情" onClick={() => setShowEmoji(false)}><X size={18}/></button></div>
           <div className="pdk-emoji-grid">
@@ -285,21 +299,33 @@ function RoomChat({ room, connected, send, immersive, chatOpen, onClose, onLeave
           </button>)}
           {voiceCooldown > 0 && <p className="voice-cooldown-tip">发送冷却中（{voiceCooldown}s）</p>}
         </div>}
-        {mobileChat && showMore && <div className="pdk-chat-menu" aria-label="更多聊天功能">
-          <button type="button" onClick={() => togglePanel('history')}><History size={18}/> 聊天记录</button>
-          <button type="button" disabled={!connected} onClick={() => togglePanel('voice')}><Volume2 size={18}/> 快捷语音</button>
-          <label><input type="checkbox" checked={previewEnabled} onChange={onTogglePreview}/> 显示悬浮消息</label>
-        </div>}
-        <button type="button" className="icon-button pdk-emoji-tool" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
-          onClick={() => togglePanel('emoji')}><Smile size={19} /></button>
-        {!mobileChat && <button type="button" className="icon-button" aria-label="快捷语音" title={voiceCooldown > 0 ? `冷却中（${voiceCooldown}s）` : '快捷语音'}
-          aria-expanded={showVoices} disabled={!connected} onClick={() => togglePanel('voice')}><Volume2 size={19}/></button>}
-        <input ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" value={text}
+        <button type="button" className="icon-button pdk-emoji-tool pdk-chat-tool" aria-label="发送表情" aria-expanded={showEmoji} disabled={!connected}
+          onClick={() => togglePanel('emoji')}><Smile size={19}/>{mobileChat && <span>表情</span>}</button>
+        <button type="button" className="icon-button pdk-voice-tool pdk-chat-tool" aria-label="快捷语音" title={voiceCooldown > 0 ? '冷却中（' + voiceCooldown + 's）' : '快捷语音'}
+          aria-expanded={showVoices} disabled={!connected} onClick={() => togglePanel('voice')}><Volume2 size={19}/>{mobileChat && <span>{voiceCooldown > 0 ? '语音 ' + voiceCooldown + 's' : '快捷语音'}</span>}</button>
+        {mobileChat && <button type="button" className="icon-button pdk-history-tool pdk-chat-tool" aria-label="聊天记录" aria-expanded={showHistory} onClick={() => togglePanel('history')}>
+          <History size={18}/><span>聊天记录</span>{unreadChat && <i className="pdk-chat-dot" aria-label="有新消息"/>}
+        </button>}
+        {mobileChat && <button type="button" className={'icon-button pdk-close-chat pdk-chat-tool' + (turnLabel ? ' pdk-chat-return' : '')}
+          aria-label="关闭聊天面板" title={turnLabel || '关闭聊天'} onClick={onClose}>
+          {turnLabel ? <ArrowDown size={18}/> : <X size={18}/>}<span>{turnLabel || '关闭'}</span>
+        </button>}
+        <input className="pdk-chat-input" ref={chatInput} aria-label="聊天消息" placeholder="说点什么…" value={text}
+          enterKeyHint="send" autoComplete="off"
           onCompositionStart={() => { composing.current = true; }} onCompositionEnd={event => { composing.current = false; setText([...event.currentTarget.value].slice(0,200).join("")); }}
-          onFocus={() => { if (mobileChat) closePanels(); }} onChange={event => setText(composing.current ? event.target.value : [...event.target.value].slice(0,200).join(""))} />
-        <button className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}><Send size={17} /></button>
-        {mobileChat && <button type="button" className="icon-button pdk-chat-more-tool" aria-label="更多聊天功能" title="更多聊天功能"
-          aria-expanded={showMore || showHistory || showVoices} onClick={() => togglePanel('more')}><Ellipsis size={20}/></button>}
+          onFocus={() => { if (mobileChat) closePanels(); }} onChange={event => {
+            setSendFeedback('');
+            setText(composing.current ? event.target.value : [...event.target.value].slice(0,200).join(""));
+          }} />
+        <button type="submit" className="icon-button chat-send" aria-label="发送消息" disabled={!connected || !text.trim() || pending}
+          data-status={mobileChat && ((!text.trim() && sendFeedback === 'sent') || sendFeedback === 'failed') ? sendFeedback : undefined}
+          onPointerDown={event => {
+            if (mobileChat && document.activeElement === chatInput.current) event.preventDefault();
+          }}>
+          {mobileChat && !text.trim() && sendFeedback === 'sent' ? <Check size={17}/> : <Send size={17}/>}
+          {mobileChat && <span>{pending ? '发送中' : !text.trim() && sendFeedback === 'sent' ? '已发送' : sendFeedback === 'failed' ? '重试' : '发送'}</span>}
+        </button>
+        {mobileChat && <span className="pdk-chat-status" role="status">{pending ? '正在发送' : sendFeedback === 'sent' ? '已发送' : sendFeedback === 'failed' ? '发送失败，草稿已保留' : sendFeedback === 'tool-failed' ? '发送失败，请重试' : ''}</span>}
       </form>
     </section>
   );
@@ -324,6 +350,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   const [settingsDialog, setSettingsDialog] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [hasChatDraft, setHasChatDraft] = useState(false);
+  const [chatHistoryVisible, setChatHistoryVisible] = useState(false);
   const [roomInfoOpen, setRoomInfoOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [avatarPending, setAvatarPending] = useState(false);
@@ -372,17 +399,11 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
     // invokes the system keyboard. Reactions/history need no keyboard.
     setChatOpen(true);
   }
-  useEffect(() => {
-    if (mobileChat && myTurn) {
-      root.current?.querySelector('.chat-form input[aria-label="聊天消息"]')?.blur();
-      setChatOpen(false);
-    }
-  }, [mobileChat, myTurn]);
   const [seenChatId, setSeenChatId] = useState(lastChatId);
   const unreadChat = Boolean(lastChatId && lastChatId !== seenChatId);
   useEffect(() => {
-    if (chatOpen || !immersive) setSeenChatId(lastChatId);
-  }, [lastChatId, chatOpen, immersive]);
+    if (!immersive || (chatOpen && (!mobileChat || chatHistoryVisible))) setSeenChatId(lastChatId);
+  }, [lastChatId, chatOpen, immersive, mobileChat, chatHistoryVisible]);
 
   useEffect(() => {
     if (!immersive) return;
@@ -392,7 +413,7 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
   }, [immersive]);
   useEffect(() => {
     if (!chatOpen) return;
-    const onKey = event => { if (event.key === 'Escape') closeChat(); };
+    const onKey = event => { if (event.key === 'Escape' && !event.isComposing) closeChat(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [chatOpen, mobileChat]);
@@ -444,10 +465,12 @@ export function Room({ room, connected, send, notify, leave, confirm, voice: sha
         </div>
         <aside className="room-side" aria-label="房间与聊天"
           style={mobileChat && layout ? { ...chatPosition(layout.composer), '--pdk-popup-height': layout.popupHeight + 'px' } : undefined}
-          data-expand={mobileChat ? layout?.expand : undefined}>
+          data-expand={mobileChat ? layout?.expand : undefined}
+          data-compact={mobileChat ? Boolean(layout?.compact) : undefined}>
           {!immersive && !IS_VOICE_ROOM && <Players {...{ room, connected, send }} onAddBot={seatId => setBotDialog({ seatId })}
             onRemoveBot={botId => send('room:bot', { action: 'remove', botId })} />}
-          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, mobileChat }} voiceVolume={shortcutVolume}
+          <RoomChat key="room-chat" {...{ room, connected, send, immersive, chatOpen, mobileChat, unreadChat }} voiceVolume={shortcutVolume}
+            turnLabel={mobileChat && myTurn ? (room.match.state.phase === 'draw' ? '去抽牌' : '去出牌') : ''} onHistoryVisibilityChange={setChatHistoryVisible}
             previewEnabled={chatPreview.enabled} onTogglePreview={chatPreview.toggle} onDraftChange={setHasChatDraft} onClose={closeChat} onLeave={leave} />
           {!immersive && <button className="text-button leave-button" onClick={leave}><LogOut size={16} /> 退出房间</button>}
         </aside>

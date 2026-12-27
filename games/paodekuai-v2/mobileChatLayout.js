@@ -2,6 +2,8 @@
 // immersive room, not the document; nothing here changes the table's grid.
 export const PHONE_CHAT_QUERY = '(max-width: 900px) and (orientation: portrait), (orientation: landscape) and (max-height: 550px)';
 const GAP = 4;
+const COMPOSER_TALL = 88;
+const COMPOSER_COMPACT = 44;
 const rect = (x, y, width, height) => ({ x, y, width, height, right: x + width, bottom: y + height });
 const overlaps = (a, b, gap = GAP) => a.x < b.right + gap && a.right > b.x - gap &&
   a.y < b.bottom + gap && a.bottom > b.y - gap;
@@ -70,14 +72,28 @@ export function phoneChatLayout({ width, height, top, footerTop, toolbarTop = 0,
   }
   const composeWidth = Math.min(Math.max(0, right - left), 440);
   const keyboard = height - visibleBottom > 90 || visibleTop > 40;
-  // Keep the composer wider than the old icon-heavy row. Prefer a free
-  // strip near the bottom, using the toolbar only when no strip fits.
-  let composer = keyboard ? rect(right - composeWidth, Math.max(visibleTop, visibleBottom - 48), composeWidth, 44)
-    : findSpace(bounds, obstacles, [composeWidth, Math.min(composeWidth, 300)], [44], 'right');
-  if (!composer) composer = rect(right - composeWidth, Math.max(0, Math.round(toolbarTop)),
-    composeWidth, Math.max(36, Math.min(44, Math.round(toolbarBottom - toolbarTop))));
-  const above = composer.y - Math.max(0, visibleTop) - 4;
-  const below = Math.min(footerTop, visibleBottom) - composer.bottom - 4;
+  // Prefer a two-row composer with a full-width text field and directly
+  // accessible tools. Dense/short tables use the same controls in one row.
+  // A keyboard uses the visual viewport, not the layout viewport.
+  let composer;
+  if (keyboard) {
+    const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+    const composerHeight = !landscape && visibleHeight >= COMPOSER_TALL + 28
+      ? COMPOSER_TALL : Math.min(COMPOSER_COMPACT, Math.max(0, visibleHeight - GAP));
+    composer = rect(right - composeWidth, Math.max(visibleTop, visibleBottom - composerHeight - GAP),
+      composeWidth, composerHeight);
+  } else {
+    const old = previous?.composer;
+    if (old && fits(old, bounds, obstacles)) composer = old;
+    else composer = findSpace(bounds, obstacles, [composeWidth, Math.min(composeWidth, 300)],
+      landscape ? [COMPOSER_COMPACT] : [COMPOSER_TALL, COMPOSER_COMPACT], 'right');
+    if (!composer) composer = rect(right - composeWidth, Math.max(0, Math.round(toolbarTop)),
+      composeWidth, Math.max(32, Math.min(COMPOSER_COMPACT, Math.round(toolbarBottom - toolbarTop))));
+  }
+  const compact = composer.height < COMPOSER_TALL;
+  const above = composer.y - Math.max(0, visibleTop, toolbarBottom) - GAP;
+  const below = Math.min(footerTop, visibleBottom) - composer.bottom - GAP;
   const expand = above >= below ? 'up' : 'down';
-  return { entry, messages, composer, expand, popupHeight: Math.max(0, Math.min(216, Math.floor(Math.max(above, below)))), keyboard };
+  return { entry, messages, composer, compact, expand,
+    popupHeight: Math.max(0, Math.min(240, Math.floor(Math.max(above, below)))), keyboard };
 }

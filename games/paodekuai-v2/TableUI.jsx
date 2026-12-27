@@ -132,6 +132,8 @@ export function LastAction({ action, drawing, drawCard, completed, label }) {
 export function OpponentSeat({ seat, state, action, completed, totalScore, isTurn, clock, clockRunning, position, drawing, active, managed, disconnected }) {
   const { id, label, member } = seat;
   const count = state?.counts?.[id];
+  const score = typeof totalScore === 'number' ? totalScore : 0;
+  const scoreText = '累计 ' + (score > 0 ? '+' : '') + score;
   const banker = state?.banker === id;
   const ownsTarget = active && !drawing && (state?.trick?.seat === id || (!state?.trick && completed && state?.tableDisplay?.completed?.trick?.seat === id));
   return <article className={'pdk-seat' + (ownsTarget ? ' pdk-owns-target' : '') + (isTurn ? ' pdk-acting' : '') + (count === 1 && !drawing ? ' pdk-one-card' : '') + (action?.type === 'pass' && !ownsTarget ? ' pdk-passed' : '')}
@@ -140,7 +142,10 @@ export function OpponentSeat({ seat, state, action, completed, totalScore, isTur
       {member ? <Avatar member={member} managed={managed} disconnected={disconnected}/> : <span className="pdk-empty-avatar"><Spade size={15} /></span>}
       <div className="pdk-seat-meta">
         <strong title={member?.name}><span className="pdk-seat-number">{label.replace('号位','号')}</span><span className="pdk-seat-name">{member?.name ?? '空座位'}</span> {banker && <Crown size={12} className="pdk-crown" aria-label="庄家" />}</strong>
-        <small>{typeof totalScore === 'number' ? '累计 ' + (totalScore > 0 ? '+' : '') + totalScore : '累计 0'}{member && !member.online ? ' · 离线' : ''}</small>
+        <small className="pdk-seat-score" title={scoreText + (member && !member.online ? ' · 离线' : '')}>
+          <span className="pdk-score-value" data-sign={score > 0 ? 'positive' : score < 0 ? 'negative' : 'zero'}>{scoreText}</span>
+          {member && !member.online && <span className="pdk-seat-offline"> · 离线</span>}
+        </small>
       </div>
       {count !== undefined && !drawing && <div className="pdk-seat-count">
         <strong className="pdk-count">{count}<small>张</small></strong>
