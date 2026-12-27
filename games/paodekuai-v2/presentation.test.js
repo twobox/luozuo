@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { interpretations } from './cards.js';
-import { playedCards, presentationSeats, freshTableAction, opponentPosition } from './presentation.js';
+import { createState, play, view, forfeit } from './rules.js';
+import { playedCards, winningPlay, presentationSeats, freshTableAction, opponentPosition } from './presentation.js';
 const card = (rank, suit = 0) => (rank - 3) * 4 + suit;
 
 test('已确认的癞子顺子按对应点数排序，不修改原牌或牌型', () => {
@@ -53,4 +54,46 @@ test('2–6 人以及六人观战都沿右、上、左的逆时针顺序排座',
   for (let count=1;count<=6;count++) {
     assert.deepEqual(Array.from({length:count},(_,i)=>opponentPosition(count,i)),expected[count-1]);
   }
+});
+
+test('正常出完时只展示规则确认的最后一手，保留癞子实际代用点数和牌型', () => {
+  const variants = [
+    {cards:[card(8)], kind:'single'},
+    {cards:[card(8),52], kind:'pair'},
+    {cards:[card(10),card(11),53], kind:'straight'},
+    {cards:[card(7),card(7,1),card(8),53,card(9),52], kind:'consecutivePairs'},
+    {cards:[card(8),card(8,1),card(8,2),card(8,3),52,53], kind:'bomb'},
+  ];
+  for(const {cards,kind} of variants) {
+    const initial=createState({seatIds:['seat1','seat2'],previousWinner:'seat2'});
+    const state={...initial,hands:{seat1:[card(3)],seat2:cards},stock:[]};
+    const combo=interpretations(cards).find(c=>c.kind===kind);
+    assert.ok(combo);
+    const finished=play(state,'seat2',{id:state.id,version:state.version,type:'play',cards,combo});
+    assert.equal(finished.result.reason,'win');
+    const snapshot=view(finished.state,'seat1',finished.result);
+    const decisive=winningPlay(snapshot,finished.result);
+    assert.equal(decisive,snapshot.trick);
+    assert.deepEqual(new Set(decisive.cards),new Set(cards));
+    assert.equal(decisive.combo.key,combo.key);
+    assert.deepEqual(playedCards(decisive.cards,decisive.combo).filter(c=>c.asRank!==undefined).length,cards.filter(c=>c>=52).length);
+    assert.deepEqual(snapshot.remainingHands.seat2,[]);
+    assert.equal(winningPlay(snapshot,{...finished.result,reason:'forfeit'}),null);
+    assert.equal(winningPlay(snapshot,{...finished.result,forfeit:{cause:'resigned'}}),null);
+    assert.equal(winningPlay(snapshot,{...finished.result,winner:'seat1'}),null);
+    assert.equal(winningPlay({...snapshot,lastAction:{type:'pass',seat:'seat1'}},finished.result),null);
+    assert.equal(winningPlay({...snapshot,trick:null},finished.result),null);
+    assert.equal(winningPlay(snapshot,null),null);
+  }
+});
+test('抽牌或对局中认输不会把残留的桌面牌误标为制胜牌', () => {
+  const drawing=createState({seatIds:['seat1','seat2']});
+  assert.equal(winningPlay(view(drawing,'seat1',forfeit(drawing,'seat1')),forfeit(drawing,'seat1')),null);
+  const initial=createState({seatIds:['seat1','seat2'],previousWinner:'seat1'});
+  const state={...initial,hands:{seat1:[card(4),card(5)],seat2:[card(6)]},stock:[]};
+  const move=play(state,'seat1',{id:state.id,version:state.version,type:'play',cards:[card(4)]});
+  assert.ok(move.state.trick);
+  const result=forfeit(move.state,'seat2');
+  assert.equal(result.winner,'seat1');
+  assert.equal(winningPlay(view(move.state,'seat1',result),result),null);
 });
