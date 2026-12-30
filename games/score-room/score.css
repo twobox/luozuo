@@ -11,8 +11,10 @@ main:where(.room-scope-score-room).score-room{padding-block:24px 40px;min-width:
 :where(.room-scope-score-room) .score-header-actions button,:where(.room-scope-score-room) .score-fullbar button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 10px;color:var(--muted);background:transparent;border:0;border-radius:9px;white-space:nowrap;font:inherit;font-size:13px;cursor:pointer}
 :where(.room-scope-score-room) .score-header-actions button:hover,:where(.room-scope-score-room) .score-fullbar button:hover{background:var(--subtle);color:var(--ink)}
 :where(.room-scope-score-room) .score-header-actions button i{width:7px;height:7px;border-radius:50%;background:var(--score-negative);position:absolute;right:8px;top:8px}
-:where(.room-scope-score-room) .score-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,340px);align-items:start;gap:22px}
-:where(.room-scope-score-room) .score-main,:where(.room-scope-score-room) .score-side{min-width:0}
+:where(.room-scope-score-room) .score-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,340px);grid-template-rows:auto 1fr;grid-template-areas:"board side" "tools side";align-items:start;column-gap:22px}
+:where(.room-scope-score-room) .score-main{grid-area:board;min-width:0}
+:where(.room-scope-score-room) .score-tools{grid-area:tools;min-width:0}
+:where(.room-scope-score-room) :is(.score-side,.score-display-info){grid-area:side;min-width:0}
 :where(.room-scope-score-room) .score-board{border:1px solid var(--line);border-radius:20px;padding:24px;background:var(--white);min-width:0}
 :where(.room-scope-score-room) .score-board-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
 :where(.room-scope-score-room) .score-board-top h1{font-size:clamp(25px,3vw,36px);line-height:1.15;letter-spacing:-.04em;margin:8px 0;color:var(--ink)}
@@ -28,6 +30,8 @@ main:where(.room-scope-score-room).score-room{padding-block:24px 40px;min-width:
 :where(.room-scope-score-room) .score-player-top{display:flex;align-items:center;gap:9px;min-width:0}
 :where(.room-scope-score-room) .score-player-top .avatar{width:40px;height:40px;font-size:22px;flex:0 0 auto}
 :where(.room-scope-score-room) .score-player-name{display:grid;gap:2px;min-width:0;flex:1}
+:where(.room-scope-score-room) .score-player-label{display:flex;align-items:baseline;gap:4px;min-width:0}
+:where(.room-scope-score-room) .score-player-label>span{font-size:.8125rem;font-weight:650;white-space:nowrap}
 :where(.room-scope-score-room) .score-player-name strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 :where(.room-scope-score-room) .score-player-name small{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--muted)}
 :where(.room-scope-score-room) .score-rank{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
@@ -120,13 +124,14 @@ main:where(.room-scope-score-room).score-room{padding-block:24px 40px;min-width:
 :where(.room-scope-score-room) .score-quick-action{display:flex;align-items:center;gap:12px;margin:-6px 0 14px;min-width:0}
 :where(.room-scope-score-room) .score-quick-action .button{min-height:44px;flex-shrink:0;font-size:13px}
 :where(.room-scope-score-room) .score-quick-action>span{font-size:12px;color:var(--muted);line-height:1.45}
+:where(.room-scope-score-room) .score-list-status{display:none}
 :where(.room-scope-score-room) .score-player-top .score-initial{background:var(--white);color:var(--score-accent);font-weight:700;border:1px solid var(--line);display:grid;place-items:center}
 :where(.room-scope-score-room) .score-delta{display:inline-block;font-size:12px;letter-spacing:0;margin-left:5px;vertical-align:middle;animation:score-delta-pop .2s ease-out}
 @keyframes score-delta-pop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){:where(.room-scope-score-room) .score-delta{animation:none}}
 :where(.room-scope-score-room) .score-pending-alert{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin-top:10px;padding:9px 12px;border:1px solid var(--score-positive);background:var(--score-soft);color:var(--score-accent);border-radius:10px;cursor:pointer;font:inherit;font-size:13px}
 :where(.room-scope-score-room).score-fullscreen .score-board-display .score-player{min-height:clamp(75px,calc((100dvh - 205px)/var(--score-rows)),240px)}
-:where(.room-scope-score-room).score-fullscreen .score-cards[data-count]:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) .score-number{font-size:clamp(29px,4vw,65px)}
+:where(.room-scope-score-room).score-fullscreen .score-cards[data-count]:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) .score-number{font-size:var(--score-number-size,clamp(29px,4vw,65px))}
 @media(max-width:800px){:where(.room-scope-score-room) .score-quick-action>span{font-size:11px}:where(.room-scope-score-room) .score-toolbar>div{flex-basis:100%}:where(.room-scope-score-room) .score-toolbar>div>.button{flex:1}}
 
 @media(min-width:1000px){:where(.room-scope-score-room) .score-cards{grid-template-columns:repeat(var(--score-cols),minmax(0,1fr))}:where(.room-scope-score-room) .score-cards[data-dense=true] .score-player{padding:12px;gap:10px}:where(.room-scope-score-room) .score-cards[data-dense=true] .score-number{font-size:clamp(28px,3vw,42px)}}
@@ -146,4 +151,162 @@ main:where(.room-scope-score-room).score-room{padding-block:24px 40px;min-width:
   :where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true]{gap:8px}
   :where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-player{padding:8px;gap:3px;min-height:clamp(76px,calc((100dvh - 320px)/var(--score-rows)),190px)}
   :where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-number{font-size:clamp(29px,3vw,43px)}
+}
+
+@media(max-width:800px){
+  :where(.room-scope-score-room) .score-layout{
+    grid-template-rows:auto;
+    grid-template-areas:"board" "tools" "side";
+    gap:0;
+  }
+  :where(.room-scope-score-room) .score-layout:has(>.score-side){
+    grid-template-areas:"board" "side" "tools";
+    row-gap:12px;
+  }
+  :where(.room-scope-score-room) .score-display-info{margin-top:16px}
+  main:where(.room-scope-score-room).score-room:not(.score-fullscreen,.score-big){padding-top:12px}
+  :where(.room-scope-score-room) .score-layout:has(>.score-side) .score-toolbar{margin-top:0}
+  :where(.room-scope-score-room) .score-board-play{
+    padding:12px;
+    border-radius:16px;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-board-top{
+    align-items:center;
+    margin-bottom:6px;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-board-top h1{
+    margin:0;
+    font-size:23px;
+  }
+  :where(.room-scope-score-room) .score-board-play :is(.score-board-top p,.score-eyebrow,.score-quick-action>span){
+    display:none;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-sort button{
+    min-width:44px;
+    min-height:44px;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-quick-action{
+    justify-content:space-between;
+    gap:8px;
+    margin:0 0 8px;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-quick-action .button{padding-inline:11px}
+  :where(.room-scope-score-room) .score-board-play .score-list-status{
+    display:block;
+    margin:0;
+    color:var(--muted);
+    font-size:12px;
+    font-variant-numeric:tabular-nums;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-cards{
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-player{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(108px,35%) 60px;
+    align-items:center;
+    gap:8px;
+    min-height:55px;
+    border:0;
+    border-bottom:1px solid var(--line);
+    border-radius:0;
+    padding:5px 7px;
+    background:transparent;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-player:last-child{border-bottom-color:transparent}
+  :where(.room-scope-score-room) .score-board-play .score-player.score-mine{
+    border-radius:10px;
+    border-bottom-color:transparent;
+    background:var(--score-soft);
+  }
+  :where(.room-scope-score-room) .score-board-play .score-player-top{gap:7px}
+  :where(.room-scope-score-room) .score-board-play .score-player-top .avatar{
+    width:30px;
+    height:30px;
+    font-size:16px;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-player-label strong{
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow-wrap:anywhere;
+    white-space:normal;
+    font-size:14px;
+    line-height:1.15;
+  }
+  :where(.room-scope-score-room) .score-board-play :is(.score-player-online,.score-card-footer>span,.score-pay svg){
+    display:none;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-player-top:has(.score-rank) .avatar{display:none}
+  :where(.room-scope-score-room) .score-board-play .score-rank{
+    order:-1;
+    flex:0 0 30px;
+    text-align:center;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-number{
+    --score-number-size:27px;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:2px;
+    font-size:var(--score-number-size);
+    white-space:nowrap;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-number[data-long=true]{--score-number-size:17px}
+  :where(.room-scope-score-room) .score-board-play .score-number>span{
+    position:absolute;
+    width:1px;
+    height:1px;
+    margin:0;
+    clip-path:inset(50%);
+    overflow:hidden;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-delta{
+    margin:0;
+    font-size:11px;
+  }
+  :where(.room-scope-score-room) .score-board-play .score-card-footer{margin-top:0}
+  :where(.room-scope-score-room) .score-board-play .score-pay{
+    padding-inline:0;
+    border-color:var(--score-accent);
+    font-size:13px;
+  }
+}
+
+@media(max-width:360px){
+  :where(.room-scope-score-room) .score-board-play .score-player-top .avatar{
+    width:26px;
+    height:26px;
+  }
+}
+
+@media(max-width:740px){
+  .room-header:has(.room-header-slot .score-header-player) .header-inner{
+    display:grid;
+    grid-template-columns:36px minmax(0,1fr) 44px;
+    grid-template-areas:"back room guide";
+    gap:0;
+    min-height:56px;
+    padding-block:0;
+  }
+  .room-header:has(.score-header-player) .header-inner>nav{
+    grid-area:back;
+    margin-left:-8px;
+  }
+  .room-header:has(.score-header-player) :is(.nav-item,.mobile-guide){
+    width:44px;
+    justify-content:center;
+    gap:0;
+    font-size:0;
+  }
+  .room-header:has(.score-header-player) .mobile-guide{grid-area:guide}
+  .room-header:has(.room-header-slot .score-header-player) .room-header-slot{
+    grid-area:room;
+    padding-top:0;
+  }
+  .room-header-slot :where(.room-scope-score-room).score-header-player{gap:4px}
+  .room-header-slot :where(.room-scope-score-room).score-header-player :is(.score-header-name>svg,.score-header-exit){display:none}
+  .room-header-slot :where(.room-scope-score-room).score-header-player .score-header-actions button{padding-inline:6px}
 }

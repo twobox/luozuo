@@ -13,16 +13,29 @@ export function Scoreboard({room,connected,display,canPay,onPay,onBatch,rank,set
   useEffect(()=>()=>clearTimeout(deltaTimer.current),[]);
   useEffect(()=>{const last=previous.current;previous.current={scores,round:room.score.round,connected};if(!last||!connected||!last.connected||last.round!==room.score.round){clearTimeout(deltaTimer.current);setChanges({});return}const delta=Object.fromEntries(Object.entries(scores).map(([id,n])=>[id,n-(last.scores[id]??n)]).filter(([,n])=>n!==0));if(!Object.keys(delta).length)return;clearTimeout(deltaTimer.current);setChanges(delta);deltaTimer.current=setTimeout(()=>setChanges({}),2200)},[scores,room.score.round,connected]);
   const cols=players.length===3?3:players.length<=4?2:players.length<=9?3:4;
-  return <section className={'score-board'+(display?' score-board-display':'')} aria-label="实时积分板">
-    <div className="score-board-top"><div><div className="score-eyebrow"><span className={'score-dot'+(!connected?' offline':'')}/>{connected?'实时同步':'连接中断 · 显示上次积分'}<span>· 第 {room.score.number} 场</span></div><h1>{room.score.endedAt?'本场积分汇总':'实时计分'}</h1><p><Users size={15}/> {players.filter(m=>m.online).length}/{players.length} 位玩家在线 <span>·</span> {room.score.entries.length} 笔付分</p></div>
+  const online = players.filter(player => player.online).length;
+  const presence = `${online}/${players.length} 位玩家在线`;
+  return <section className={'score-board'+(display?' score-board-display':' score-board-play')} aria-label="实时积分板">
+    <div className="score-board-top"><div><div className="score-eyebrow"><span className={'score-dot'+(!connected?' offline':'')}/>{connected?'实时同步':'连接中断 · 显示上次积分'}<span>· 第 {room.score.number} 场</span></div><h1>{room.score.endedAt?'本场积分汇总':'实时计分'}</h1><p><Users size={15}/> {presence} <span>·</span> {room.score.entries.length} 笔付分</p></div>
       {!display&&<div className="score-sort" aria-label="排列方式"><button type="button" aria-pressed={!rank} onClick={()=>setRank(false)}><Users size={17}/> 固定</button><button type="button" aria-pressed={rank} onClick={()=>setRank(true)}><Trophy size={17}/> 排名</button></div>}
     </div>
-    {!display&&<div className="score-quick-action"><button type="button" className="button button-primary" disabled={!canPay||players.length<2} onClick={onBatch}><Plus size={17}/> 批量付分</button><span>点击任意好友卡片下方的付分按钮即可计分</span></div>}
+    {!display && <div className="score-quick-action">
+      <p className="score-list-status">第 {room.score.number} 场 · {presence}</p>
+      <button type="button" className="button button-primary" disabled={!canPay || players.length < 2} onClick={onBatch}><Plus size={17}/> 批量付分</button>
+      <span>点击任意好友卡片下方的付分按钮即可计分</span>
+    </div>}
     <div className="score-cards" data-count={players.length} data-dense={players.length>9} style={{'--score-cols':cols,'--score-rows':Math.ceil(players.length/cols)}}>
-      {ordered.map((m,i)=>{const mine=room.selfId===m.id, points=scores[m.id]??0;
+      {ordered.map(m=>{const mine=room.selfId===m.id, points=scores[m.id]??0, label=formatScore(points);
         return <article key={m.id} className={'score-player'+(mine&&!display?' score-mine':'')+(!m.online?' score-offline':'')} data-player={m.id}>
-          <div className="score-player-top">{m.avatarId?<Avatar member={m}/>:<span className="avatar score-initial" aria-hidden="true">{[...m.name][0]}</span>}<div className="score-player-name"><strong dir="auto" title={m.name}>{m.name}{mine&&!display?' · 你':''}</strong><small>{!m.online?<><WifiOff size={12}/> 离线</>:m.id===room.hostId?<><Crown size={12}/> 房主</>:'在线'}</small></div>{rank&&!display&&<span className="score-rank">#{ordered.findIndex(p=>(scores[p.id]??0)===points)+1}</span>}</div>
-          <div className={'score-number '+(points>0?'score-positive':points<0?'score-negative':'')} data-score={points}>{formatScore(points)}<span>分</span>{changes[m.id]!==undefined&&<small className={'score-delta '+(changes[m.id]>0?'score-positive':'score-negative')} aria-live="polite">{formatScore(changes[m.id])}</small>}</div>
+          <div className="score-player-top">
+            {m.avatarId ? <Avatar member={m}/> : <span className="avatar score-initial" aria-hidden="true">{[...m.name][0]}</span>}
+            <div className="score-player-name">
+              <div className="score-player-label"><strong dir="auto" title={m.name}>{m.name}</strong>{mine && !display && <span>· 你</span>}</div>
+              {!m.online ? <small><WifiOff size={12}/> 离线</small> : m.id === room.hostId ? <small><Crown size={12}/> 房主</small> : <small className="score-player-online">在线</small>}
+            </div>
+            {rank && !display && <span className="score-rank">#{ordered.findIndex(p => (scores[p.id] ?? 0) === points) + 1}</span>}
+          </div>
+          <div className={'score-number '+(points>0?'score-positive':points<0?'score-negative':'')} data-score={points} data-long={label.length > 6}>{label}<span>分</span>{changes[m.id]!==undefined&&<small className={'score-delta '+(changes[m.id]>0?'score-positive':'score-negative')} aria-live="polite">{formatScore(changes[m.id])}</small>}</div>
           {!display&&<div className="score-card-footer">{mine?<span>我的积分</span>:<button type="button" className="score-pay" disabled={!canPay} onClick={()=>onPay(m.id)} aria-label={'付分给'+m.name}><ArrowUpRight size={17}/> 付分</button>}</div>}
         </article>})}
     </div>

@@ -12,6 +12,29 @@ const dir=await mkdtemp(join(tmpdir(),'luozuo-score-ui-')), file=join(dir,'auth.
 const visible=async locator=>locator.waitFor({state:'visible',timeout:8000});
 const press=(page,name)=>page.getByRole('button',{name,exact:true}).click();
 async function checkOverflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'horizontal overflow '+JSON.stringify(await page.viewportSize()));}
+async function checkPlayerList(page, count, fitsFirstScreen = false) {
+  await page.waitForFunction(n => document.querySelectorAll('.score-player').length === n, count);
+  await checkOverflow(page);
+  const layout = await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const rows = [...document.querySelectorAll('.score-player')];
+    const taps = [...document.querySelectorAll('.score-pay')];
+    const side = document.querySelector('.score-side');
+    return {
+      columns: getComputedStyle(document.querySelector('.score-cards')).gridTemplateColumns.split(' ').length,
+      firstIsSelf: rows[0].classList.contains('score-mine'),
+      tapSizes: taps.map(tap => [tap.offsetWidth, tap.offsetHeight]),
+      ledgerBeforeTools: side.getBoundingClientRect().bottom <= document.querySelector('.score-tools').getBoundingClientRect().top,
+      ledgerTabsInView: side.querySelector('.score-side-tabs').getBoundingClientRect().bottom <= innerHeight,
+    };
+  });
+  assert.equal(layout.columns, 1);
+  assert.ok(layout.firstIsSelf, 'fixed order starts with the local player');
+  assert.equal(layout.tapSizes.length, count - 1);
+  assert.ok(layout.tapSizes.every(([width, height]) => width >= 44 && height >= 44), 'mobile pay targets must be at least 44px square');
+  assert.ok(layout.ledgerBeforeTools, 'ledger follows the player list before display and session tools');
+  if (fitsFirstScreen) assert.ok(layout.ledgerTabsInView, 'players and ledger tabs should fit in the first viewport');
+}
 async function login(){const res=await fetch(origin+'/api/auth/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:'sample-access'})});return res.headers.get('set-cookie').split(';')[0]}
 async function pageFor(size,name,authenticated){const ctx=await browser.newContext({viewport:size,hasTouch:size.width<850,acceptDownloads:true});contexts.push(ctx);if(authenticated){const [k,...v]=(await login()).split('=');await ctx.addCookies([{name:k,value:v.join('='),url:origin}]);}const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(name=>localStorage.setItem('luozuo.name',name),name);page.setDefaultTimeout(8000);return page;}
 async function joinPlayer(url,name,size,viewer=false){const page=await pageFor(size,name,false);await page.goto(url);await visible(page.getByRole('dialog',{name:'加入房间'}));if(await page.getByPlaceholder('输入你的昵称').isVisible())await page.getByPlaceholder('输入你的昵称').fill(name);if(viewer)await page.getByRole('checkbox',{name:/仅展示|仅观战/}).check();await press(page,'加入房间');await visible(page.locator('main.room-scope-score-room'));return page;}
@@ -33,6 +56,24 @@ try{
  await press(v,'全屏展示');await visible(v.getByRole('button',{name:'退出全屏'}));await expectScore(v,'乙',12);await screenshot(v,'score-display');await press(v,'退出全屏');
  await a.setViewportSize({width:390,height:844});await a.emulateMedia({colorScheme:'dark'});await checkOverflow(a);await screenshot(a,'score-dark');await a.emulateMedia({colorScheme:'light'});
  await press(a,'结束计分');await press(a,'确认');await visible(a.getByRole('heading',{name:'本场积分汇总'}));const [download]=await Promise.all([a.waitForEvent('download'),press(a,'保存结果')]);assert.match(download.suggestedFilename(),/^luozuo-score-/);await press(a,'新场次');await press(a,'确认');await expectScore(v,'甲',0);await expectScore(b,'乙',0);const code=new URL(a.url()).pathname.split('/').at(-1);const cookie=(await v.context().cookies()).map(c=>c.name+'='+c.value).join('; ');
- for(let i=0;i<13;i++){const sock=connect(origin,{transports:['websocket'],reconnection:false,query:{room:code},extraHeaders:{Cookie:cookie}});extraSockets.push(sock);await once(sock,'connect');const result=await sock.timeout(2500).emitWithAck('room:join',{code,name:'玩家'+(i+4)});assert.ok(result.ok,result.error)}
+ for (let n=4;n<=16;n++) {
+   const sock=connect(origin,{transports:['websocket'],reconnection:false,query:{room:code},extraHeaders:{Cookie:cookie}});
+   extraSockets.push(sock);
+   await once(sock,'connect');
+   const result=await sock.timeout(2500).emitWithAck('room:join',{code,name:'玩家'+n});
+   assert.ok(result.ok,result.error);
+   if (n===4 || n===8) {
+     await checkPlayerList(a,n,true);
+     await screenshot(a,'score-list-'+n);
+   }
+ }
+ await a.setViewportSize({width:320,height:700});
+ await checkPlayerList(a,16);
+ await screenshot(a,'score-list-16-small');
+ await a.getByRole('button',{name:'付分给玩家16',exact:true}).tap();
+ await visible(a.getByRole('dialog',{name:'付分给 玩家16'}));
+ await press(a,'1');
+ await press(a,'确认付分 · 1 分');
+ await expectScore(v,'玩家16',1);
  await v.waitForFunction(()=>document.querySelectorAll('.score-player').length===16);await press(v,'全屏展示');await visible(v.getByRole('button',{name:'退出全屏'}));await checkOverflow(v);await screenshot(v,'score-display-16');const visibleAll=await v.locator('.score-player').last().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1);assert.ok(visibleAll,'16-player landscape display should fit all cards');await v.locator('main.room-scope-score-room').getByRole('button',{name:'邀请好友',exact:true}).click();await visible(v.locator('dialog[open] img[alt*="扫码"]'));await press(v,'关闭');await press(v,'退出全屏');assert.equal(errors.length,0,errors.join('; '));console.log('PASS score room: real UI creation, QR invitation, four independent devices, single/batch/different points, consensus undo, reload, native/CSS fullscreen, display-only, dark/mobile/landscape, all 16 cards visible at 720p, fullscreen QR, export and reset');
 }finally{extraSockets.forEach(s=>s.disconnect());await Promise.all(contexts.map(c=>c.close()));await browser?.close();if(runtime)await runtime.io.close();await rm(dir,{recursive:true,force:true});}
