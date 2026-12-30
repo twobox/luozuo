@@ -414,7 +414,7 @@ export default function App({ accessRoom }) {
       {guide && <Guide onClose={() => setGuide(false)} />}
       {preview && <ComingSoon game={preview} onClose={() => setPreview(null)} />}
       {confirmation && <Dialog title={confirmation.title} icon={confirmation.label === '退出房间' ? LogOut : CircleAlert}
-        onClose={() => setConfirmation(null)}>
+        className={room?.game === 'score-room' ? 'room-scope-score-room score-leave-dialog' : ''} onClose={() => setConfirmation(null)}>
         <p className="dialog-description">{confirmation.text}</p>
         <div className="confirm-actions">
           <button className="button button-outline" onClick={() => setConfirmation(null)}>取消</button>

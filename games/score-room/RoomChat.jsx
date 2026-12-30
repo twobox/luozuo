@@ -133,11 +133,11 @@ export function RoomChat({ room, connected, send, visible = true, shortcutVolume
   }
   return (
     <section className="side-panel chat-panel" aria-label="房间聊天">
-      <div className="side-heading">
+      {(onClose || !atBottom) && <div className="side-heading">
         <h2><MessageCircle size={17} /> 房间聊天</h2>
         {onClose && <button type="button" className="icon-button" aria-label="关闭聊天" onClick={onClose}><X size={18}/></button>}
         {!atBottom && <button className="text-button template-jump" type="button" onClick={jumpLatest}><ArrowDown size={14} /> 回到最新</button>}
-      </div>
+      </div>}
       <div className="messages" ref={messages} role="log" aria-label="聊天记录" onScroll={trackScroll}>
         {!room.messages.length && <p className="template-chat-empty">暂无聊天消息</p>}
         {room.messages.map(message => message.kind === 'system'

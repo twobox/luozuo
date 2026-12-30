@@ -162,7 +162,7 @@ export function RoomList({ game, connected, policy, recent, canRestore, onRecent
   const EmptyIcon = music ? Headphones : game.id === 'score-room' ? Users : social ? Mic : Users;
 
   return (
-    <main className="container room-directory">
+    <main className={'container room-directory' + (game.id==='score-room'?' room-scope-score-room score-directory':'')}>
       <button className="text-button room-directory-back" onClick={onBack}><ArrowLeft size={17} /> 游戏大厅</button>
       <div className="room-directory-heading">
         <div><h1>{game.name}{social ? '' : '房间'}</h1><p>{game.players} · {game.categoryName}</p></div>

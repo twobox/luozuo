@@ -3,6 +3,7 @@ import { ArrowRight, Eye, Gamepad2, KeyRound, Plus } from 'lucide-react';
 import { isSocialRoom, normalizeCode, validCode } from '../../shared/games.js';
 import { Dialog } from './Common.jsx';
 import { GameArt } from './Lobby.jsx';
+import '../../games/score-room/appearance.css';
 
 export function Entry({ mode, game, code: fixedCode, initialObserve, initialName, policy, submit, pending, connected, error, onClose }) {
   const [name, setName] = useState(initialName ?? '');
@@ -41,7 +42,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   }
 
   return (
-    <Dialog title={create ? '创建' + game.name + (voiceRoom ? '' : '房间') : '加入房间'} icon={create ? Plus : KeyRound} onClose={onClose}>
+    <Dialog title={create ? '创建' + game.name + (voiceRoom ? '' : '房间') : '加入房间'} icon={create ? Plus : KeyRound} className={scoring ? "room-scope-score-room score-entry-dialog" : ""} onClose={onClose}>
       {description && <p className="dialog-description">{description}</p>}
       <form className="entry-form" onSubmit={onSubmit}>
         {!create && <label className="field">房间号

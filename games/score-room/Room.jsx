@@ -1,10 +1,10 @@
 import './room.css';
 import './score.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChartNoAxesColumnIncreasing, Check, ChevronRight, Download, History, Link2, LogOut, Maximize, Minimize, Monitor, Sun, WifiOff, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Download, History, Link2, LogOut, Maximize, Minimize, Monitor, Sun, WifiOff, MessageCircle, SquareCheck, RotateCcw } from 'lucide-react';
 import { request } from '../../src/socket.js';
 import { Dialog, RoomHeaderContent } from '../../src/components/Common.jsx';
-import { InviteDialog } from './RoomUI.jsx';
+import { Avatar, InviteDialog } from './RoomUI.jsx';
 import { RoomChat, useUnreadChat } from './RoomChat.jsx';
 import { Scoreboard, Ledger, formatScore, playersOf, playerName } from './View.jsx';
 
@@ -30,7 +30,7 @@ function useWake(enabled){
 }
 function readLast(){try{return localStorage.getItem('luozuo:score-room:last-points')||'10'}catch{return '10'}}
 function Transfer({room,initial,connected,onClose,onSubmit}){
-  const others=playersOf(room).filter(p=>p.id!==room.selfId), [selected,setSelected]=useState(initial?[initial]:[]),[same,setSame]=useState(true),[amount,setAmount]=useState(readLast),[amounts,setAmounts]=useState({}),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState('');
+  const others=playersOf(room).filter(p=>p.id!==room.selfId), [selected,setSelected]=useState(initial?[initial]:[]),[same,setSame]=useState(true),[amount,setAmount]=useState(readLast),[amounts,setAmounts]=useState({}),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState(''),[chooseRecipients,setChooseRecipients]=useState(!initial);
   const attempt=useRef(null), busyRef=useRef(false);
   const items=selected.map(to=>({to,points:Number(same||selected.length<2?amount:amounts[to]??amount)}));
   const valid=selected.length>0&&selected.every(id=>others.some(p=>p.id===id)&&pointsOk(same||selected.length<2?amount:amounts[id]??amount));
@@ -41,15 +41,19 @@ function Transfer({room,initial,connected,onClose,onSubmit}){
     const key=JSON.stringify(items);if(!attempt.current||attempt.current.key!==key)attempt.current={key,id:requestId()};
     try{await onSubmit(items,attempt.current.id);try{localStorage.setItem('luozuo:score-room:last-points',String(items[0].points))}catch{}onClose()}
     catch(err){setError(err.message);setUncertain(err.message.includes('超时'));}finally{busyRef.current=false;setBusy(false)}}
-  return <Dialog title={initial?'付分给 '+playerName(room,initial):'批量付分'} className="score-dialog score-transfer-dialog" onClose={()=>{if(!busy)onClose()}}>
+  const single=initial&&selected.length===1?others.find(p=>p.id===selected[0]):null;
+  return <Dialog title={single?'付分给 '+single.name:'批量付分'} className="score-dialog score-transfer-dialog" onClose={()=>{if(!busy)onClose()}}>
     <form className="score-transfer-form" onSubmit={submit}>
-      <p className="score-field-label">收分玩家 <span>{selected.length} 人已选</span></p>
-      <div className="score-recipients">{others.map(m=><button type="button" key={m.id} aria-pressed={selected.includes(m.id)} disabled={locked} onClick={()=>toggle(m.id)}><span>{m.name}</span>{selected.includes(m.id)&&<Check size={16}/>}</button>)}</div>
-      {selected.length>1&&<div className="score-sort"><button type="button" disabled={locked} aria-pressed={same} onClick={()=>setSame(true)}>相同分数</button><button type="button" disabled={locked} aria-pressed={!same} onClick={()=>setSame(false)}>不同分数</button></div>}
-      {(same||selected.length<2)?<><label className="score-amount"><span>每人付分</span><input aria-label="付分分数" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={amount} disabled={locked} onChange={e=>setAmount(e.target.value.replace(/\D/g,''))}/><span>分</span></label><div className="score-presets">{presets.map(n=><button type="button" key={n} disabled={locked} aria-pressed={Number(amount)===n} onClick={()=>setAmount(String(n))}>{n}</button>)}</div></>:<div className="score-individual">{selected.map(id=><label key={id}><span>{playerName(room,id)}</span><input aria-label={'给'+playerName(room,id)+'的分数'} inputMode="numeric" maxLength={6} disabled={locked} value={amounts[id]??amount} onChange={e=>setAmounts(a=>({...a,[id]:e.target.value.replace(/\D/g,'')}))}/> 分</label>)}</div>}
-      <div className="score-projection"><span>我的积分</span><b>{formatScore(mine)} → {formatScore(mine-total)}</b>{valid&&items.map(item=><div key={item.to}><span>{playerName(room,item.to)}</span><b>{formatScore(room.score.totals[item.to]??0)} → {formatScore((room.score.totals[item.to]??0)+item.points)}</b></div>)}</div>
+      <div className="score-recipient-header"><p className="score-field-label">收分玩家 <span>{selected.length} 人已选</span></p>
+        {initial&&<button className="score-action score-recipient-toggle" type="button" aria-expanded={chooseRecipients} aria-controls="score-recipient-list" disabled={locked||(chooseRecipients&&selected.length===0)} onClick={()=>setChooseRecipients(v=>!v)}>{chooseRecipients?'收起':'更换／添加'} <ChevronDown size={15}/></button>}
+      </div>
+      {!chooseRecipients&&selected.length>0&&<div className="score-recipient-summary">{selected.map(id=>{const m=others.find(p=>p.id===id);return m&&<span key={id}>{m.avatarId?<Avatar member={m}/>:<span className="avatar score-initial" aria-hidden="true">{[...m.name][0]}</span>}<strong>{m.name}</strong></span>})}</div>}
+      <div id="score-recipient-list" className="score-recipients" hidden={!chooseRecipients}>{others.map(m=><button type="button" key={m.id} aria-label={m.name} aria-pressed={selected.includes(m.id)} disabled={locked} onClick={()=>toggle(m.id)}><span className="score-recipient-person">{m.avatarId?<Avatar member={m}/>:<span className="avatar score-initial" aria-hidden="true">{[...m.name][0]}</span>}<span>{m.name}</span></span><span className="score-recipient-mark" aria-hidden="true">{selected.includes(m.id)&&<Check size={15}/>}</span></button>)}</div>
+      {selected.length>1&&<div className="score-sort score-amount-mode" aria-label="分数方式"><button type="button" disabled={locked} aria-pressed={same} onClick={()=>setSame(true)}>相同分数</button><button type="button" disabled={locked} aria-pressed={!same} onClick={()=>setSame(false)}>不同分数</button></div>}
+      {(same||selected.length<2)?<><label className="score-amount"><span className="score-amount-caption">{selected.length>1?'每人付分':'付分分数'}</span><input aria-label="付分分数" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={amount} disabled={locked} onChange={e=>setAmount(e.target.value.replace(/\D/g,''))}/><span>分</span></label><div className="score-presets">{presets.map(n=><button type="button" key={n} disabled={locked} aria-pressed={Number(amount)===n} onClick={()=>setAmount(String(n))}>{n}</button>)}</div></>:<div className="score-individual">{selected.map(id=><label key={id}><span>{playerName(room,id)}</span><input aria-label={'给'+playerName(room,id)+'的分数'} inputMode="numeric" maxLength={6} disabled={locked} value={amounts[id]??amount} onChange={e=>setAmounts(a=>({...a,[id]:e.target.value.replace(/\D/g,'')}))}/> 分</label>)}</div>}
+      <div className="score-projection" aria-label="付分后积分预览"><span>我的积分</span><b>{formatScore(mine)} → {formatScore(mine-total)}</b>{valid&&items.map(item=><div key={item.to}><span>{playerName(room,item.to)}</span><b>{formatScore(room.score.totals[item.to]??0)} → {formatScore((room.score.totals[item.to]??0)+item.points)}</b></div>)}</div>
       {error&&<p className="form-error" role="alert">{error}{uncertain?'。请重试同一笔操作或关闭后检查流水。':''}</p>}
-      <button className="button button-primary score-submit" disabled={!valid||busy||!connected||Boolean(room.score.endedAt)}>{busy?'正在付分…':(uncertain?'重试付分':'确认付分')+(total?' · '+total+' 分':'')} <ArrowUpRight size={19}/></button>
+      <div className="score-submit-row"><button className="button button-primary score-submit" disabled={!valid||busy||!connected||Boolean(room.score.endedAt)}>{busy?'正在付分…':(uncertain?'重试付分':'确认付分')+(total?' · '+total+' 分':'')} <ArrowUpRight size={19}/></button></div>
     </form>
   </Dialog>
 }
@@ -75,30 +79,30 @@ export function Room({room,connected,send,notify,leave,roomHeaderTarget,userPref
       <div className={'room-scope-score-room template-header score-header' + (!big ? ' score-header-player' : '')}>
         <div className="score-header-name"><ChartNoAxesColumnIncreasing size={22}/><div><strong>计分房</strong><small>房间 {room.code}</small></div></div>
         <div className="score-header-actions">
-          <button type="button" aria-label="邀请好友" onClick={invite} disabled={!connected||inviting}><Link2 size={19}/><span>邀请</span></button>
-          <button type="button" aria-label="全屏计分" onClick={fullscreen.toggle}><Maximize size={19}/><span>全屏</span></button>
-          {!viewer && <button type="button" aria-label="房间聊天" onClick={()=>openTab('chat')}><MessageCircle size={19}/>{unread>0&&<i/>}</button>}
-          <button type="button" className="score-header-exit" aria-label="退出房间" onClick={leave}><LogOut size={19}/></button>
+          <button type="button" aria-label="邀请好友" title="邀请好友" onClick={invite} disabled={!connected||inviting}><Link2 size={19}/><span>邀请</span></button>
+          <button type="button" aria-label={big?'全屏模式':'全屏计分'} title={big?'全屏展示':'全屏计分'} onClick={fullscreen.toggle}><Maximize size={19}/><span>全屏</span></button>
+          {!viewer && <button type="button" aria-label="房间聊天" title="房间聊天" onClick={()=>openTab('chat')}><MessageCircle size={19}/>{unread>0&&<i/>}</button>}
+          <button type="button" className="score-header-exit" aria-label="退出房间" title="退出房间" onClick={leave}><LogOut size={19}/></button>
         </div>
       </div>
     </RoomHeaderContent>
-    {fullscreen.active&&<div className="score-fullbar"><strong>落座 · 计分房 <small>{room.code}</small></strong><div>{big&&<button type="button" aria-label={wakeLabel} aria-pressed={wake} title={wakeLabel} onClick={()=>setWake(v=>!v)}><Sun size={18}/></button>}<button type="button" aria-label="邀请好友" onClick={invite} disabled={!connected||inviting}><Link2 size={19}/></button><button type="button" aria-label="退出全屏" onClick={fullscreen.toggle}><Minimize size={21}/> <span>退出全屏</span></button></div></div>}
+    {fullscreen.active&&<div className="score-fullbar"><strong>落座 · 计分房 <small>{room.code}</small></strong><div>{big&&<button type="button" aria-label={wakeLabel} aria-pressed={wake} title={wakeLabel} onClick={()=>setWake(v=>!v)}><Sun size={18}/></button>}<button type="button" aria-label="邀请好友" title="邀请好友" onClick={invite} disabled={!connected||inviting}><Link2 size={19}/></button><button type="button" aria-label="退出全屏" onClick={fullscreen.toggle}><Minimize size={21}/> <span>退出全屏</span></button></div></div>}
     {!connected&&<div className="score-reconnect" role="status"><WifiOff size={17}/> 正在恢复连接，计分操作暂不可用</div>}
     <div className="score-layout"><div className="score-main">
-      <Scoreboard {...{room,connected,display:big,canPay,rank,setRank}} onPay={id=>setPay({id})} onBatch={()=>setPay({})}/>
+      <Scoreboard {...{room,connected,display:big,canPay,rank,setRank}} onPay={id=>setPay({id})} onBatch={()=>setPay({})} onInvite={invite}/>
       {!big&&room.score.entries.some(e=>e.undo?.status==='pending'&&e.items.some(x=>x.to===room.selfId)&&!e.undo.approvals.includes(room.selfId))&&<button className="score-pending-alert" type="button" onClick={()=>{setMineOnly(true);openTab('records')}}><History size={17}/> 有待你确认的撤销申请 <ChevronRight size={17}/></button>}
     </div>
-    {!big&&!fullscreen.active&&<aside ref={sideRef} className="score-side"><div className="score-side-tabs"><button type="button" aria-pressed={tab==='records'} onClick={()=>setTab('records')}><History size={18}/> 积分流水</button><button type="button" aria-pressed={tab==='chat'} onClick={()=>setTab('chat')}><MessageCircle size={18}/> 聊天 {unread>0&&<b>{unread}</b>}</button></div><div hidden={tab!=='records'}><div className="score-history-filter"><span>{displayedRoom.score.entries.length} 笔记录</span><label><input type="checkbox" checked={mineOnly} onChange={e=>setMineOnly(e.target.checked)}/> 仅与我有关</label></div><Ledger room={displayedRoom} {...{canAct,onAction}}/></div><div hidden={tab!=='chat'}><RoomChat {...{room,connected,send}} visible={tab==='chat'} shortcutVolume={userPreferences?.shortcutVoiceLevel??4}/></div></aside>}
+    {!viewer&&<aside ref={sideRef} className="score-side" hidden={big||fullscreen.active}><div className="score-side-tabs"><button type="button" aria-pressed={tab==='records'} onClick={()=>setTab('records')}><History size={18}/> 积分流水</button><button type="button" aria-pressed={tab==='chat'} onClick={()=>setTab('chat')}><MessageCircle size={18}/> 聊天 {unread>0&&<b>{unread}</b>}</button></div><div hidden={tab!=='records'}><div className="score-history-filter"><span>{displayedRoom.score.entries.length} 笔记录</span><label><input type="checkbox" checked={mineOnly} onChange={e=>setMineOnly(e.target.checked)}/> 仅与我有关</label></div><Ledger room={displayedRoom} {...{canAct,onAction}}/></div><div hidden={tab!=='chat'}><RoomChat {...{room,connected,send}} visible={tab==='chat'&&!big&&!fullscreen.active} shortcutVolume={big||fullscreen.active?0:(userPreferences?.shortcutVoiceLevel??4)}/></div></aside>}
     <div className="score-tools" hidden={big&&fullscreen.active}>
-      <div className="score-toolbar"><div>{!viewer&&<button type="button" className="button button-outline" aria-pressed={display} onClick={()=>{setDisplay(v=>!v);if(!display)setWake(true)}}><Monitor size={18}/> {display?'返回计分':'大屏展示'}</button>}<button className="button button-outline" type="button" aria-pressed={wake} onClick={()=>setWake(v=>!v)} title={wakeLabel}><Sun size={18}/> {wakeLabel}</button></div></div>
-      {!big&&<div className="score-session"><div><strong>{room.score.endedAt?'本场已结束':'自由计分'}</strong><small>{room.score.endedAt?'保存结果，或保留成员开始下一场':'每人从 0 分开始；仅能主动向其他玩家付分。'}</small></div><div><button type="button" className="button button-outline" onClick={()=>exportSummary(room)}><Download size={16}/> 保存结果</button>{host&&<button type="button" className="button button-outline" disabled={!canAct} onClick={()=>setConfirm(room.score.endedAt?{action:'restart',title:'开始新的计分场次？',text:'保留玩家，所有积分归零。请先保存当前结果。'}:{action:'finish',title:'结束本场计分？',text:'结束后本场积分将锁定，可保存结果并开始新场次。'})}>{room.score.endedAt?'新场次':'结束计分'}</button>}</div></div>}
+      <div className="score-toolbar"><div>{!viewer&&<button type="button" className="score-action" aria-pressed={display} onClick={()=>{setDisplay(v=>!v);if(!display)setWake(true)}}><Monitor size={18}/> {display?'返回计分':'大屏展示'}</button>}<button className="score-action" type="button" aria-pressed={wake} onClick={()=>setWake(v=>!v)} title={wakeLabel}><Sun size={18}/> {wakeLabel}</button></div></div>
+      {!big&&<div className="score-session"><div className="score-session-copy"><strong>{room.score.endedAt?'本场已结束':'场次管理'}</strong><small>{room.score.endedAt?'可保存结果或开始下一场':'第 '+room.score.number+' 场 · 进行中'}</small></div><div><button type="button" className="score-action" onClick={()=>exportSummary(room)}><Download size={16}/> 保存结果</button>{host&&<button type="button" className={'score-action '+(room.score.endedAt?'score-new-round':'score-end-round')} disabled={!canAct} onClick={()=>setConfirm(room.score.endedAt?{action:'restart',title:'开始新的计分场次？',text:'保留玩家，所有积分归零。请先保存当前结果。'}:{action:'finish',title:'结束本场计分？',text:'结束后本场积分将锁定，可保存结果并开始新场次。'})}>{room.score.endedAt?<RotateCcw size={16}/>:<SquareCheck size={16}/>} {room.score.endedAt?'新场次':'结束计分'}</button>}</div></div>}
       {!big&&room.score.previous.length>0&&<details className="score-previous"><summary>最近 {room.score.previous.length} 场结果</summary>{room.score.previous.map(s=><div key={s.number}><strong>第 {s.number} 场 · {s.count} 笔</strong><p>{[...s.players].sort((a,b)=>b.score-a.score).map(p=>p.name+' '+formatScore(p.score)).join(' · ')}</p></div>)}</details>}
     </div>
     {big&&!fullscreen.active&&<aside className="score-display-info"><Monitor size={25}/><h2>公共展示</h2><p>此模式只显示大家的积分。扫码加入房间，即可用自己的设备参与。</p><button className="button button-primary" onClick={()=>{setWake(true);void fullscreen.toggle()}}><Maximize size={18}/> 全屏展示</button></aside>}
     </div>
-    {fullscreen.active&&!big&&<div className="score-fs-recent"><button type="button" className="button button-outline" onClick={()=>openTab('records')}><History size={17}/> 积分流水 <ChevronRight size={16}/></button></div>}
+    {fullscreen.active&&!big&&<div className="score-fs-recent"><button type="button" className="score-action" onClick={()=>openTab('records')}><History size={17}/> 积分流水 <ChevronRight size={16}/></button></div>}
     {pay&&!big&&<Transfer room={room} initial={pay.id} connected={connected} onClose={()=>setPay(null)} onSubmit={(items,id)=>request('score:action',{action:'transfer',round:room.score.round,items,requestId:id})}/>}
     {invitation&&<InviteDialog code={room.code} roomName="计分房" {...invitation} onClose={()=>setInvitation(null)} onRefresh={invite} refreshing={inviting} connected={connected}/>}
-    {confirm&&<Dialog title={confirm.title} className="score-dialog" onClose={()=>{if(!acting)setConfirm(null)}}><p className="dialog-description">{confirm.text}</p><div className="score-confirm-actions"><button type="button" className="button button-outline" disabled={acting} onClick={()=>setConfirm(null)}>取消</button><button type="button" className="button button-primary" disabled={!canAct} onClick={()=>doAction(confirm.action,confirm.id)}>确认</button></div></Dialog>}
+    {confirm&&<Dialog title={confirm.title} className="score-dialog score-confirm-dialog" onClose={()=>{if(!acting)setConfirm(null)}}><p className="dialog-description">{confirm.text}</p><div className="score-confirm-actions"><button type="button" className="score-action score-cancel" disabled={acting} onClick={()=>setConfirm(null)}>取消</button><button type="button" className="button button-primary" disabled={!canAct} onClick={()=>doAction(confirm.action,confirm.id)}>确认</button></div></Dialog>}
   </main>;
 }
