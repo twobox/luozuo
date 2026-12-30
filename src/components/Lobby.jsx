@@ -47,6 +47,7 @@ export function GameArt({ game }) {
       {game.art === 'mahjong' && <div className="mahjong-art"><span>發</span><span>五<i>萬</i></span><span>中</span></div>}
       {game.art === 'draw' && <div className="draw-art"><div /><Brush size={74} /></div>}
       {game.art === 'party' && <div className="party-art"><Users size={78} strokeWidth={1.35} /><Circle size={14} /></div>}
+      {game.art === 'score' && <div className="score-catalog-art"><span>+10</span><span>−5</span><span>−5</span></div>}
       {game.art === 'music' && <div className="music-card-art"><div className="music-card-disc" /><Headphones size={78} strokeWidth={1.35} /><Music2 size={23} className="music-card-note" /></div>}
       {game.art === 'ludo' && <div className="dice-art"><Dice5 size={72} strokeWidth={1.35} /><span /><span /></div>}
     </div>

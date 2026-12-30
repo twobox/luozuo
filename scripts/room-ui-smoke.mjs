@@ -366,7 +366,7 @@ try {
       host=await client(hCookie);guest=await client(gCookie);
       const made=await ack(host,'room:create',{game:id,name:'测试房主',avatarId:'fox',inviteOnly:false,...(id==='ludo'?{players:Number(process.env.SMOKE_LUDO_PLAYERS||2)}:{})});assert.ok(made.ok,made.error);
       const {code}=made.room;
-      const joined=await ack(guest,'room:join',{code,name:'测试好友',avatarId:'owl',observe:true});assert.ok(joined.ok,joined.error);
+      const joined=await ack(guest,'room:join',{code,name:'测试好友',avatarId:'owl',observe:id!=='score-room'});assert.ok(joined.ok,joined.error);
       context=await browser.newContext({viewport:{width:1280,height:800},hasTouch:true,isMobile:true});
       const [name,...value]=hCookie.split('=');
       await context.addCookies([{name,value:value.join('='),url:origin}]);

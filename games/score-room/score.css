@@ -1,0 +1,149 @@
+:where(.room-scope-score-room){--score-positive:#27865d;--score-negative:#b34c43;--score-soft:#e4f1e9;--score-accent:#317454;color:var(--ink)}
+@media(prefers-color-scheme:dark){:where(.room-scope-score-room){--score-positive:#80d5a5;--score-negative:#f1a098;--score-soft:#263c32;--score-accent:#8ed3aa}}
+main:where(.room-scope-score-room).score-room{padding-block:24px 40px;min-width:0}
+:where(.room-scope-score-room) [hidden]{display:none!important}
+:where(.room-scope-score-room).score-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin:0;padding:0}
+:where(.room-scope-score-room) .score-header-name{display:flex;gap:9px;align-items:center;min-width:0;color:var(--pine)}
+:where(.room-scope-score-room) .score-header-name>div{display:grid;gap:2px;min-width:0}
+:where(.room-scope-score-room) .score-header-name strong{font-size:18px;color:var(--ink);white-space:nowrap}
+:where(.room-scope-score-room) .score-header-name small{font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+:where(.room-scope-score-room) .score-header-actions,:where(.room-scope-score-room) .score-fullbar>div{display:flex;gap:2px;align-items:center;flex-shrink:0}
+:where(.room-scope-score-room) .score-header-actions button,:where(.room-scope-score-room) .score-fullbar button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 10px;color:var(--muted);background:transparent;border:0;border-radius:9px;white-space:nowrap;font:inherit;font-size:13px;cursor:pointer}
+:where(.room-scope-score-room) .score-header-actions button:hover,:where(.room-scope-score-room) .score-fullbar button:hover{background:var(--subtle);color:var(--ink)}
+:where(.room-scope-score-room) .score-header-actions button i{width:7px;height:7px;border-radius:50%;background:var(--score-negative);position:absolute;right:8px;top:8px}
+:where(.room-scope-score-room) .score-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,340px);align-items:start;gap:22px}
+:where(.room-scope-score-room) .score-main,:where(.room-scope-score-room) .score-side{min-width:0}
+:where(.room-scope-score-room) .score-board{border:1px solid var(--line);border-radius:20px;padding:24px;background:var(--white);min-width:0}
+:where(.room-scope-score-room) .score-board-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+:where(.room-scope-score-room) .score-board-top h1{font-size:clamp(25px,3vw,36px);line-height:1.15;letter-spacing:-.04em;margin:8px 0;color:var(--ink)}
+:where(.room-scope-score-room) .score-board-top p,:where(.room-scope-score-room) .score-eyebrow{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+:where(.room-scope-score-room) .score-dot{display:inline-block;width:8px;height:8px;background:#3fa06c;border-radius:50%;box-shadow:0 0 0 3px var(--score-soft)}
+:where(.room-scope-score-room) .score-dot.offline{background:var(--score-negative)}
+:where(.room-scope-score-room) .score-sort{display:flex;gap:3px;border:1px solid var(--line);border-radius:11px;padding:3px;background:var(--subtle);flex-shrink:0}
+:where(.room-scope-score-room) .score-sort button{display:flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;min-height:40px;padding:0 11px;background:transparent;color:var(--muted);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+:where(.room-scope-score-room) .score-sort button[aria-pressed=true]{background:var(--white);color:var(--ink);box-shadow:0 1px 4px #00000015}
+:where(.room-scope-score-room) .score-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:where(.room-scope-score-room) .score-player{display:flex;flex-direction:column;gap:16px;padding:16px;background:var(--subtle);border:1px solid var(--line);border-radius:15px;min-width:0;overflow:hidden}
+:where(.room-scope-score-room) .score-player.score-mine{background:var(--score-soft);border-color:var(--score-positive)}
+:where(.room-scope-score-room) .score-player-top{display:flex;align-items:center;gap:9px;min-width:0}
+:where(.room-scope-score-room) .score-player-top .avatar{width:40px;height:40px;font-size:22px;flex:0 0 auto}
+:where(.room-scope-score-room) .score-player-name{display:grid;gap:2px;min-width:0;flex:1}
+:where(.room-scope-score-room) .score-player-name strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+:where(.room-scope-score-room) .score-player-name small{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--muted)}
+:where(.room-scope-score-room) .score-rank{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+:where(.room-scope-score-room) .score-number{font-size:clamp(32px,4vw,55px);font-weight:750;letter-spacing:-.05em;line-height:1.02;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0;color:var(--ink)}
+:where(.room-scope-score-room) .score-number span{font-size:12px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:5px}
+:where(.room-scope-score-room) .score-positive{color:var(--score-positive)}
+:where(.room-scope-score-room) .score-negative{color:var(--score-negative)}
+:where(.room-scope-score-room) .score-card-footer{display:flex;align-items:center;min-height:44px;margin-top:auto}
+:where(.room-scope-score-room) .score-card-footer>span{font-size:13px;color:var(--score-accent);font-weight:650}
+:where(.room-scope-score-room) .score-pay{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:var(--white);color:var(--score-accent);border-radius:9px;min-height:44px;width:100%;padding:0 10px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+:where(.room-scope-score-room) .score-pay:hover:not(:disabled){border-color:var(--score-positive);background:var(--score-soft)}
+:where(.room-scope-score-room) button:disabled{opacity:.5;cursor:not-allowed}
+:where(.room-scope-score-room) .score-empty-hint{padding-top:15px;color:var(--muted);font-size:13px}
+:where(.room-scope-score-room) .score-toolbar,:where(.room-scope-score-room) .score-session{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
+:where(.room-scope-score-room) .score-toolbar>div,:where(.room-scope-score-room) .score-session>div:last-child{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+:where(.room-scope-score-room) .score-toolbar button,:where(.room-scope-score-room) .score-session button{min-height:44px;font-size:13px}
+:where(.room-scope-score-room) .score-toolbar button[aria-pressed=true]{border-color:var(--score-positive);color:var(--score-positive);background:var(--score-soft)}
+:where(.room-scope-score-room) .score-session{padding:15px;border:1px solid var(--line);border-radius:13px;background:var(--white)}
+:where(.room-scope-score-room) .score-session>div:first-child{display:grid;gap:5px;flex:1;min-width:185px}
+:where(.room-scope-score-room) .score-session small,:where(.room-scope-score-room) .score-previous p{color:var(--muted);font-size:12px;line-height:1.6;margin:0}
+:where(.room-scope-score-room) .score-previous{padding:15px;margin-top:14px;border:1px solid var(--line);border-radius:13px;background:var(--white)}
+:where(.room-scope-score-room) .score-previous summary{cursor:pointer;font-size:14px}
+:where(.room-scope-score-room) .score-previous>div{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:13px}
+:where(.room-scope-score-room) .score-side{position:sticky;top:90px;border:1px solid var(--line);border-radius:16px;background:var(--white);overflow:hidden}
+:where(.room-scope-score-room) .score-side-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding:9px;gap:5px}
+:where(.room-scope-score-room) .score-side-tabs button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:14px;color:var(--muted);cursor:pointer}
+:where(.room-scope-score-room) .score-side-tabs button[aria-pressed=true]{background:var(--score-soft);color:var(--score-accent);font-weight:650}
+:where(.room-scope-score-room) .score-side-tabs b{font-size:11px}
+:where(.room-scope-score-room) .score-history-filter{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+:where(.room-scope-score-room) .score-history-filter label{display:flex;align-items:center;gap:5px;min-height:32px;cursor:pointer}
+:where(.room-scope-score-room) .score-ledger{max-height:65vh;overflow:auto;padding:0 14px;overscroll-behavior:contain}
+:where(.room-scope-score-room) .score-ledger-empty{display:grid;place-items:center;gap:8px;padding:48px 8px;color:var(--muted);font-size:12px;text-align:center}
+:where(.room-scope-score-room) .score-ledger-empty strong{color:var(--ink);font-size:14px}
+:where(.room-scope-score-room) .score-ledger-item{padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:10px}
+:where(.room-scope-score-room) .score-ledger-head{display:flex;align-items:center;gap:8px;min-width:0}
+:where(.room-scope-score-room) .score-ledger-head>div{display:grid;gap:2px;min-width:0;flex:1}
+:where(.room-scope-score-room) .score-ledger-head>div strong{font-size:13px;overflow-wrap:anywhere}
+:where(.room-scope-score-room) .score-ledger-head small{font-size:11px;color:var(--muted)}
+:where(.room-scope-score-room) .score-ledger-total{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+:where(.room-scope-score-room) .score-ledger-icon{display:grid;place-items:center;background:var(--subtle);border-radius:10px;width:34px;height:34px;flex-shrink:0;color:var(--score-positive)}
+:where(.room-scope-score-room) .score-ledger-icon.out{color:var(--score-negative)}
+:where(.room-scope-score-room) .score-ledger-items{display:grid;gap:5px;padding-left:42px;color:var(--muted);font-size:13px}
+:where(.room-scope-score-room) .score-ledger-items>div{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+:where(.room-scope-score-room) .score-ledger-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+:where(.room-scope-score-room) .score-ledger-actions button{font:inherit;font-size:12px;min-height:40px;background:var(--subtle);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:0 10px;cursor:pointer}
+:where(.room-scope-score-room) .score-ledger-actions button.score-approve{color:var(--score-positive);background:var(--score-soft)}
+:where(.room-scope-score-room) .score-undo-status{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}
+:where(.room-scope-score-room) .score-reversed .score-ledger-total{text-decoration:line-through;color:var(--muted)}
+:where(.room-scope-score-room) .score-display-info{padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--white);display:grid;gap:12px}
+:where(.room-scope-score-room) .score-display-info h2{margin:0;font-size:20px}
+:where(.room-scope-score-room) .score-display-info p{font-size:14px;line-height:1.6;color:var(--muted);margin:0}
+:where(.room-scope-score-room) .score-display-foot{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin:20px 0 0}
+:where(.room-scope-score-room) .score-reconnect{padding:11px;background:var(--subtle);color:var(--score-negative);margin-bottom:12px;border-radius:10px;display:flex;align-items:center;gap:8px;font-size:13px}
+:where(.room-scope-score-room).score-fullscreen{background:var(--white);width:100%;height:100%;max-width:none;margin:0;padding:12px clamp(12px,3vw,40px) max(20px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+:where(.room-scope-score-room).score-pseudo{position:fixed;inset:0;z-index:1000;height:100dvh}
+:where(.room-scope-score-room).score-fullscreen .score-layout{display:block;max-width:1500px;margin:auto}
+:where(.room-scope-score-room).score-fullscreen .score-board{padding:clamp(14px,2vw,25px);border:0}
+:where(.room-scope-score-room).score-fullscreen .score-cards{grid-template-columns:repeat(var(--score-cols),minmax(0,1fr))}
+:where(.room-scope-score-room).score-fullscreen .score-number{font-size:clamp(36px,6vw,90px)}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-player{min-height:clamp(105px,25vh,240px);justify-content:space-between}
+:where(.room-scope-score-room) .score-fullbar{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:10px}
+:where(.room-scope-score-room) .score-fullbar small{font-weight:400;color:var(--muted);margin-left:5px}
+:where(.room-scope-score-room) .score-fs-recent{max-width:1500px;margin:12px auto}
+:where(.room-scope-score-room).score-fullscreen .score-header{display:none}
+:where(.room-scope-score-room) .score-dialog{width:min(480px,calc(100% - 24px));max-height:90dvh;overflow:auto}
+:where(.room-scope-score-room) .score-transfer-form{display:grid;gap:13px}
+:where(.room-scope-score-room) .score-field-label{display:flex;justify-content:space-between;color:var(--ink);font-size:13px;font-weight:650;margin:0}
+:where(.room-scope-score-room) .score-field-label span{color:var(--muted);font-weight:400}
+:where(.room-scope-score-room) .score-recipients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:160px;overflow:auto;overscroll-behavior:contain}
+:where(.room-scope-score-room) .score-recipients button,:where(.room-scope-score-room) .score-presets button{min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--subtle);color:var(--ink);font:inherit;cursor:pointer}
+:where(.room-scope-score-room) .score-recipients button{display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:4px;min-width:0;font-size:13px}
+:where(.room-scope-score-room) .score-recipients button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.room-scope-score-room) .score-recipients button[aria-pressed=true],:where(.room-scope-score-room) .score-presets button[aria-pressed=true]{border-color:var(--score-positive);background:var(--score-soft);color:var(--score-accent);font-weight:650}
+:where(.room-scope-score-room) .score-amount{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--subtle);font-size:13px;color:var(--muted)}
+:where(.room-scope-score-room) .score-amount input{flex:1;min-width:0;width:100%;font-size:34px;font-weight:700;line-height:1.2;text-align:right;font-variant-numeric:tabular-nums;border:0;outline:0;color:var(--ink);background:transparent}
+:where(.room-scope-score-room) .score-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+:where(.room-scope-score-room) .score-individual{display:grid;gap:6px;max-height:200px;overflow:auto}
+:where(.room-scope-score-room) .score-individual label{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px}
+:where(.room-scope-score-room) .score-individual label>span{flex:1;overflow-wrap:anywhere}
+:where(.room-scope-score-room) .score-individual input{width:92px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--subtle);color:var(--ink);font-size:16px}
+:where(.room-scope-score-room) .score-projection{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:11px;border-radius:10px;background:var(--subtle);color:var(--muted);font-size:13px;max-height:128px;overflow:auto}
+:where(.room-scope-score-room) .score-projection>div{display:contents}
+:where(.room-scope-score-room) .score-projection b{color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+:where(.room-scope-score-room) .score-submit{min-height:48px;justify-content:center;font-size:16px}
+:where(.room-scope-score-room) .score-confirm-actions{display:flex;gap:9px;justify-content:flex-end}
+@media(max-width:800px){:where(.room-scope-score-room) .score-layout{grid-template-columns:1fr;gap:16px}:where(.room-scope-score-room) .score-side{position:static}:where(.room-scope-score-room) .score-ledger{max-height:430px}:where(.room-scope-score-room) .score-board{padding:15px}:where(.room-scope-score-room) .score-board-top{align-items:flex-start;gap:6px;margin-bottom:15px}:where(.room-scope-score-room) .score-sort button{padding:0 7px;min-height:40px;font-size:12px}:where(.room-scope-score-room) .score-sort button svg{display:none}:where(.room-scope-score-room) .score-cards{gap:9px}:where(.room-scope-score-room) .score-player{padding:12px;gap:13px}:where(.room-scope-score-room) .score-player-top .avatar{width:32px;height:32px;font-size:18px}:where(.room-scope-score-room) .score-number{font-size:clamp(30px,8vw,44px)}:where(.room-scope-score-room) .score-player-name strong{font-size:13px}:where(.room-scope-score-room) .score-toolbar{align-items:stretch}:where(.room-scope-score-room) .score-toolbar>div{flex:1}:where(.room-scope-score-room).score-fullscreen .score-cards{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.room-scope-score-room).score-fullscreen .score-number{font-size:clamp(30px,9vw,56px)}:where(.room-scope-score-room) .score-transfer-dialog{margin:auto auto max(0px,env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:90dvh;border-radius:20px 20px 0 0}:where(.room-scope-score-room) .score-transfer-dialog .dialog-shell{padding:18px}}
+@media(max-width:360px){:where(.room-scope-score-room) .score-header-actions button span{display:none}:where(.room-scope-score-room) .score-header-name>svg{display:none}:where(.room-scope-score-room) .score-board{padding:11px}:where(.room-scope-score-room) .score-player{padding:10px}:where(.room-scope-score-room) .score-sort button{padding:0 5px}:where(.room-scope-score-room) .score-toolbar>div{flex-basis:100%}:where(.room-scope-score-room) .score-toolbar>.button-primary{width:100%}}
+@media(max-height:500px) and (orientation:landscape){:where(.room-scope-score-room).score-fullscreen .score-cards{grid-template-columns:repeat(var(--score-cols),minmax(0,1fr))}:where(.room-scope-score-room).score-fullscreen .score-player{gap:8px;padding:10px}:where(.room-scope-score-room).score-fullscreen .score-board-display .score-player{min-height:100px}:where(.room-scope-score-room).score-fullscreen .score-number{font-size:clamp(27px,6vw,44px)}}
+
+:where(.room-scope-score-room) .score-quick-action{display:flex;align-items:center;gap:12px;margin:-6px 0 14px;min-width:0}
+:where(.room-scope-score-room) .score-quick-action .button{min-height:44px;flex-shrink:0;font-size:13px}
+:where(.room-scope-score-room) .score-quick-action>span{font-size:12px;color:var(--muted);line-height:1.45}
+:where(.room-scope-score-room) .score-player-top .score-initial{background:var(--white);color:var(--score-accent);font-weight:700;border:1px solid var(--line);display:grid;place-items:center}
+:where(.room-scope-score-room) .score-delta{display:inline-block;font-size:12px;letter-spacing:0;margin-left:5px;vertical-align:middle;animation:score-delta-pop .2s ease-out}
+@keyframes score-delta-pop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){:where(.room-scope-score-room) .score-delta{animation:none}}
+:where(.room-scope-score-room) .score-pending-alert{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin-top:10px;padding:9px 12px;border:1px solid var(--score-positive);background:var(--score-soft);color:var(--score-accent);border-radius:10px;cursor:pointer;font:inherit;font-size:13px}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-player{min-height:clamp(75px,calc((100dvh - 205px)/var(--score-rows)),240px)}
+:where(.room-scope-score-room).score-fullscreen .score-cards[data-count]:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]):not([data-count="4"]) .score-number{font-size:clamp(29px,4vw,65px)}
+@media(max-width:800px){:where(.room-scope-score-room) .score-quick-action>span{font-size:11px}:where(.room-scope-score-room) .score-toolbar>div{flex-basis:100%}:where(.room-scope-score-room) .score-toolbar>div>.button{flex:1}}
+
+@media(min-width:1000px){:where(.room-scope-score-room) .score-cards{grid-template-columns:repeat(var(--score-cols),minmax(0,1fr))}:where(.room-scope-score-room) .score-cards[data-dense=true] .score-player{padding:12px;gap:10px}:where(.room-scope-score-room) .score-cards[data-dense=true] .score-number{font-size:clamp(28px,3vw,42px)}}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-player{min-height:clamp(84px,calc((100dvh - 275px)/var(--score-rows)),290px)}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-player-name strong{font-size:clamp(16px,2.2vw,28px)}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-player-name small{font-size:12px}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-player{padding:9px;gap:4px;min-height:clamp(80px,calc((100dvh - 270px)/var(--score-rows)),200px)}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-player-top .avatar{width:28px;height:28px;font-size:16px}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-player-name strong{font-size:16px}
+:where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-number{font-size:clamp(24px,3.1vw,48px)}
+:where(.room-scope-score-room).score-fullscreen .score-display-foot{display:none}
+/* Keep dense projection fully legible at 720p without scrolling the last row. */
+@media(min-width:850px){
+  :where(.room-scope-score-room).score-fullscreen.score-big .score-board{padding:10px 14px}
+  :where(.room-scope-score-room).score-fullscreen.score-big .score-board-top{margin-bottom:12px}
+  :where(.room-scope-score-room).score-fullscreen.score-big .score-board-top h1{font-size:30px;margin:4px 0}
+  :where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true]{gap:8px}
+  :where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-player{padding:8px;gap:3px;min-height:clamp(76px,calc((100dvh - 320px)/var(--score-rows)),190px)}
+  :where(.room-scope-score-room).score-fullscreen .score-board-display .score-cards[data-dense=true] .score-number{font-size:clamp(29px,3vw,43px)}
+}

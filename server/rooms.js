@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { MUSIC_ROOM_ID, VOICE_ROOM_ID, isSocialRoom, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
+import { MUSIC_ROOM_ID, VOICE_ROOM_ID, SCORE_ROOM_ID, isSocialRoom, chatVoiceById, defaultGame, gameById, normalizeCode, reactions, validCode } from '../shared/games.js';
 import { createMusicRoom, musicView, syncMusic, stopMusic, musicAction, musicBrowse, musicLyrics, allowedCover, allowedStream } from './music-room.js';
+import { SCORE_IDLE, SCORE_VIEWERS, isScorePlayer, makeScore, scoreView, nextScore, scoreStore } from './score-room.js';
 import { musicReconnectGrace, musicListeningGrace } from '../shared/music.js';
 import { botByGame, rulesByGame } from './games.js';
 import { validAvatarId } from '../shared/avatars.js';
@@ -40,13 +41,30 @@ function roomSettings(game, settings = {}) {
   return { ...defaultSettings(game), ...settings };
 }
 
-export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config) {
+export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config, scoreDirectory) {
   const reconnectWindow = timings.reconnectWindow ?? defaultReconnectWindow;
   const emptyRoomLifetime = timings.emptyRoomLifetime ?? defaultEmptyRoomLifetime;
   const inviteLifetime = timings.inviteLifetime ?? defaultInviteLifetime;
   const sweepInterval = timings.sweepInterval ?? defaultSweepInterval;
   const fixedBotDelay = timings.botDelay;
-  const rooms = new Map();
+  const scoreIdle = timings.scoreIdle ?? SCORE_IDLE;
+  const store = scoreStore(scoreDirectory, scoreIdle);
+  const rooms = new Map(store.load().map(room => [room.code, room]));
+  function saveScore(room, score = room.score) {
+    if (!room.score) return;
+    try { store.save(room, score); room.scoreSavedAt = Date.now(); }
+    catch { throw new Error('计分房保存失败，请稍后重试'); }
+  }
+  function backgroundSave(room) {
+    try { saveScore(room); } catch { console.warn('计分房状态保存失败'); }
+  }
+  const scorePlayers = room => [...room.members.values()].filter(isScorePlayer);
+  function migrateScoreHost(room, force = false) {
+    const host = room.members.get(room.hostId);
+    if (host?.socketId || (!force && host && Date.now() - (host.disconnectedAt ?? Date.now()) < reconnectWindow)) return;
+    const next = scorePlayers(room).find(m => m.socketId);
+    if (next) room.hostId = next.id;
+  }
   const humanMembers = room => [...room.members.values()].filter(player => !player.bot);
   const occupiedSeats = room => room.seats.filter(seat => seat.playerId);
   const isSeatlessRoom = room => isSocialRoom(room.game);
@@ -90,12 +108,14 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     return {
       code: room.code, title: room.title, game: room.game, settings: room.settings, hostId: room.hostId, seats: room.seats,
       scores: Object.fromEntries(room.scores),
-      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName, avatarId }) => ({
+      members: [...room.members.values()].map(({ id, name, socketId, voice, bot, botDifficultyName, avatarId, scoreRole }) => ({
         id, name, online: Boolean(socketId) || Boolean(bot), voice, bot: Boolean(bot), botDifficultyName,
+        ...(room.score && { scoreRole }),
         ...(validAvatarId(avatarId) && !bot && { avatarId }),
         ...(isV2Room(room) && validAvatarId(avatarId) && !bot && { pdkAvatar: avatarId }),
       })),
       selfId: member.id, messages: room.messages,
+      ...(room.score && { score: scoreView(room) }),
       ...(room.music && { music: musicView(room.music), musicAccess: member.musicAccess }),
       match: match && {
         players: match.players,
@@ -200,6 +220,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     for (const member of room.members.values()) { clearMusicGrace(member); closeMedia(member); }
     room.scores.clear();
     for (const member of room.members.values()) clearDisconnectTimer(member);
+    if (room.score) { try { store.remove(room.code); } catch { console.warn('计分房清理失败'); } }
     rooms.delete(room.code);
   }
 
@@ -367,6 +388,17 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     clearMusicGrace(member);
     closeMedia(member);
     clearDisconnectTimer(member);
+    if (room.score) {
+      member.socketId = null;
+      member.voice = false;
+      member.disconnectedAt = Date.now();
+      if (!isScorePlayer(member)) room.members.delete(member.id);
+      if (room.hostId === member.id) migrateScoreHost(room, true);
+      if (!humanMembers(room).some(m => m.socketId)) room.emptySince ??= Date.now();
+      backgroundSave(room);
+      publish(room);
+      return;
+    }
     const seat = room.seats.find(item => item.playerId === member.id);
     if (seat) {
       if (active(room)) forfeitMatch(room, seat, member, cause);
@@ -397,6 +429,21 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
   }
 
   function associate(socket, room, member) {
+    if (room.score) {
+      const original = { socketId:member.socketId, disconnectedAt:member.disconnectedAt, voice:member.voice };
+      const oldHost=room.hostId, oldEmpty=room.emptySince;
+      member.socketId=socket.id; member.disconnectedAt=null; member.voice=false; room.emptySince=null;
+      migrateScoreHost(room, oldEmpty!==null);
+      try { saveScore(room); }
+      catch (error) { Object.assign(member,original); room.hostId=oldHost; room.emptySince=oldEmpty; throw error; }
+      if (original.socketId && original.socketId!==socket.id) {
+        const previous=io.sockets.sockets.get(original.socketId);
+        if (previous) { previous.data.membership=null; previous.emit('room:replaced'); }
+      }
+      socket.data.membership={code:room.code,id:member.id};
+      publish(room);
+      return {room:view(room,member),token:member.token};
+    }
     if (member.socketId && member.socketId !== socket.id) {
       const previous = io.sockets.sockets.get(member.socketId);
       if (previous) {
@@ -426,11 +473,15 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
   }
 
   function addMember(socket, room, name, observe, avatarId) {
-    if (room.members.size >= capacityFor(room)) throw new Error('房间已满');
+    if (room.score) {
+      if (!observe && room.score.endedAt) throw new Error('本场已结束，请等待房主开始新场次，或选择仅展示');
+      if (observe ? room.members.size - scorePlayers(room).length >= SCORE_VIEWERS : scorePlayers(room).length >= capacityFor(room)) throw new Error(observe ? '展示设备已达上限' : '计分玩家已达上限');
+    } else if (room.members.size >= capacityFor(room)) throw new Error('房间已满');
     const wasEmpty = humanMembers(room).length === 0;
     const member = {
       id: randomUUID(), token: randomUUID(), name: nickname(name),
       socketId: null, disconnectedAt: null, voice: false,
+      ...(room.score && { scoreRole: observe ? 'viewer' : 'player' }),
       ...(validAvatarId(avatarId) && { avatarId }),
     };
     room.members.set(member.id, member);
@@ -446,7 +497,11 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       seat.ready = false;
     }
     addMessage(room, { kind: 'system', text: member.name + ' 加入了房间' });
-    return associate(socket, room, member);
+    try { return associate(socket, room, member); }
+    catch (error) {
+      if (room.score) { room.members.delete(member.id); socket.data.membership = null; }
+      throw error;
+    }
   }
 
   function addBot(room, member, difficulty, seatId) {
@@ -494,9 +549,24 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
   }
 
   function keepRoom(room, now) {
-    if (room.emptySince !== null && now - room.emptySince >= emptyRoomLifetime) {
+    if (room.emptySince !== null && now - room.emptySince >= (room.score ? scoreIdle : emptyRoomLifetime)) {
       destroyRoom(room);
       return false;
+    }
+    if (room.score) {
+      const previous = room.hostId;
+      migrateScoreHost(room);
+      let changed = previous !== room.hostId;
+      for (const member of room.members.values()) {
+        if (!isScorePlayer(member) && member.disconnectedAt !== null && now - member.disconnectedAt >= reconnectWindow) {
+          room.members.delete(member.id); changed = true;
+        }
+      }
+      if (changed) { backgroundSave(room); publish(room); }
+      else if (room.emptySince === null && now - (room.scoreSavedAt ?? 0) >= 5*60_000 && now - (room.scoreSaveAttempt ?? 0) >= 60_000) {
+        room.scoreSaveAttempt=now; backgroundSave(room);
+      }
+      return true;
     }
     for (const member of [...room.members.values()]) {
       if (member.disconnectedAt !== null && now - member.disconnectedAt >= reconnectWindow) {
@@ -512,6 +582,13 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     for (const room of rooms.values()) {
       if (room.game !== game || room.inviteOnly || !keepRoom(room, now)) continue;
       const humans = humanMembers(room);
+      if (room.score) {
+        const players = scorePlayers(room), online = players.filter(m => m.socketId).length;
+        const spectators = humans.filter(m => !isScorePlayer(m) && m.socketId).length;
+        if (!online && !spectators) continue;
+        list.push({ code:room.code,title:room.title,seats:capacityFor(room),occupied:players.length,online,reconnecting:players.length-online,spectators,empty:false,playing:false,full:players.length>=capacityFor(room),voice:true,scoreRoom:true });
+        continue;
+      }
       const voiceRoom = isSeatlessRoom(room);
       if (humans.length === 0) continue;
       const seated = room.seats.filter(seat => seat.playerId);
@@ -624,7 +701,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
           code: room.code,
           title: room.title,
           game: room.game,
-          empty: humans.length === 0,
+          empty: room.score ? !humans.some(m => m.socketId) : humans.length === 0,
           online: humans.filter(member => member.socketId).length,
         },
       };
@@ -657,12 +734,13 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       if (game === 'guess-number' && settings.max <= settings.min) throw new Error('最大值必须大于最小值');
       const room = {
         code, game, title: validName + '的房间', id: randomBytes(24).toString('base64url'),
-        inviteOnly: game === MUSIC_ROOM_ID ? inviteOnly !== false : inviteOnly === true, capacity: config?.publicPolicy(game).capacity ?? roomCapacity, creator: access.subject, hostId: null, members: new Map(),
+        inviteOnly: (game === MUSIC_ROOM_ID || game === SCORE_ROOM_ID) ? inviteOnly !== false : inviteOnly === true, capacity: config?.publicPolicy(game).capacity ?? roomCapacity, creator: access.subject, hostId: null, members: new Map(),
         seats: voiceRoom ? [] : makeSeats(game, settings),
-        settings, ...(game === MUSIC_ROOM_ID && { music: createMusicRoom() }), match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
+        settings, ...(game === MUSIC_ROOM_ID && { music: createMusicRoom() }), ...(game === SCORE_ROOM_ID && { score: makeScore() }), match: null, messages: [], emptySince: null, savedSeats: new Map(), scores: new Map(),
       };
       rooms.set(code, room);
-      return addMember(socket, room, validName, false, avatarId);
+      try { return addMember(socket, room, validName, false, avatarId); }
+      catch (error) { if (room.score) rooms.delete(code); throw error; }
     });
 
     listen('room:join', ({ code, name, observe, token, avatarId }) => {
@@ -692,6 +770,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       if (member.avatarId !== avatarId) {
         if (avatarId === null) delete member.avatarId;
         else member.avatarId = avatarId;
+        if (room.score) saveScore(room);
         publish(room);
       }
     });
@@ -705,6 +784,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       const now = Date.now();
       if (!room.invite || room.invite.expiresAt <= now) {
         room.invite = { token: randomBytes(24).toString('base64url'), expiresAt: now + inviteLifetime };
+        if (room.score) saveScore(room);
       }
       return { invite: room.invite };
     });
@@ -718,6 +798,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       requireHost(room, member);
       if (!gameById.has(game)) throw new Error('未找到这个游戏');
       if (game === VOICE_ROOM_ID || room.game === VOICE_ROOM_ID) throw new Error('语音房不能切换游戏');
+      if (game === SCORE_ROOM_ID || room.game === SCORE_ROOM_ID) throw new Error('计分房是独立功能房，请从大厅创建');
       if (isSocialRoom(game) || isSeatlessRoom(room)) throw new Error('音乐房不能切换游戏');
       if (config && game !== room.game && (!config.publicPolicy(game).enabled || config.publicPolicy(game).passwordRequired)) throw new Error('此类房间已关闭或需要创建口令，请在大厅创建');
       if (active(room)) throw new Error('这局结束后才能切换游戏');
@@ -743,6 +824,16 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       }
       addMessage(room, { kind: 'system', text: '房主选择了' + gameById.get(game).name });
       publish(room);
+    });
+
+    inRoom('score:action', (room, member, payload) => {
+      const next = nextScore(room, member, payload);
+      if (next !== room.score) {
+        saveScore(room, next);
+        room.score = next;
+        publish(room);
+      }
+      return { score: scoreView(room) };
     });
 
     inRoom('music:browse', (room, member, payload) => musicBrowse(room, member, payload, config.music, () => member.socketId === socket.id && room.members.get(member.id) === member));
@@ -885,6 +976,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     });
 
     inRoom('chat:send', (room, member, { text, reaction, voice }) => {
+      if (room.score && !isScorePlayer(member)) throw new Error('展示设备仅可查看积分');
       const now = Date.now();
       if (voice !== undefined) {
         if (now - (member.lastVoiceChat ?? 0) < 3_000) throw new Error('语音发送太快，请 3 秒后再试');
@@ -914,6 +1006,7 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
     });
 
     inRoom('voice:join', (room, member) => {
+      if (room.score && !isScorePlayer(member)) throw new Error('展示设备仅可查看积分');
       if (!member.voice && [...room.members.values()].filter(player => player.voice).length >= voiceLimit(room)) {
         throw new Error('语音频道已满');
       }
@@ -980,8 +1073,9 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       member.socketId = null;
       member.voice = false;
       member.disconnectedAt = Date.now();
-      scheduleDisconnectHosting(room, member, publish, timings.disconnectHostingGrace);
+      if (!room.score) scheduleDisconnectHosting(room, member, publish, timings.disconnectHostingGrace);
       if (!humanMembers(room).some(player => player.socketId)) room.emptySince ??= Date.now();
+      if (room.score) backgroundSave(room);
       publish(room);
     });
   });
@@ -1052,11 +1146,12 @@ export function installRooms(io, roomGrant, timings = {}, voiceEnv = {}, config)
       }
     },
     clearInvites() {
-      for (const room of rooms.values()) room.invite = null;
+      for (const room of rooms.values()) { room.invite = null; if (room.score) backgroundSave(room); }
     },
     close() {
       clearInterval(timer);
       for (const room of rooms.values()) {
+        if (room.score) backgroundSave(room);
         stopClock(room.match);
         stopBot(room);
         stopMusic(room.music);

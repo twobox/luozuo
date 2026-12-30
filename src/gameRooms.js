@@ -21,6 +21,7 @@ export const gameRooms = new Map([
   ['ludo', lazy(() => import('../games/ludo/Room.jsx').then(module => ({ default: module.Room })))],
   ['twenty-four', lazy(() => import('../games/twenty-four/Room.jsx').then(module => ({ default: module.Room })))],
   ['draw-guess', lazy(() => import('../games/draw-guess/Room.jsx').then(module => ({ default: module.Room })))],
+  ['score-room', lazy(() => import('../games/score-room/Room.jsx').then(module => ({ default: module.Room })))],
   ['music-room', lazy(() => import('../games/music-room/Room.jsx').then(module => ({ default: module.Room })))],
   ['voice-room', lazy(() => import('../games/voice-room/Room.jsx').then(module => ({ default: module.Room })))],
 ]);

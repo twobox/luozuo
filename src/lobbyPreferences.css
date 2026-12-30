@@ -186,3 +186,10 @@
 .music-card-art > svg { position:relative; filter:drop-shadow(0 3px 3px #244d3920); }
 .music-card-disc { position:absolute; width:120px; height:120px; border-radius:50%; border:1px solid #669c8150; background:repeating-radial-gradient(circle,#8cb89c30 0 1px,transparent 1px 7px); transform:translate(26px,9px); }
 .music-card-note { position:absolute!important; transform:translate(68px,-28px); }
+
+/* Catalogue illustration for the shared points tool, not room UI. */
+.art-score { background:radial-gradient(ellipse at 70% 20%,#9bc4a6,#4f8069 90%); }
+.score-catalog-art { position:absolute;inset:0;display:flex;justify-content:center;align-items:center;gap:7px; }
+.score-catalog-art span { display:grid;place-items:center;width:clamp(42px,5vw,64px);height:clamp(40px,5vw,60px);border-radius:9px;background:#f5fbf3;color:#285b42;font:750 clamp(16px,2.2vw,26px) Inter,sans-serif;box-shadow:0 4px 0 #b8d5ba,0 5px 12px #263e3450;transform:translateY(5px) rotate(-8deg); }
+.score-catalog-art span:nth-child(2) { transform:translateY(-6px);color:#a04e45; }
+.score-catalog-art span:nth-child(3) { transform:translateY(6px) rotate(8deg);color:#a04e45; }

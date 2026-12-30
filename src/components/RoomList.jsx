@@ -50,8 +50,9 @@ function SocialDetails({ room, music }) {
       </div>
     </div>
     <div className="rd-detail-line">
-      {!music && <span className="rd-spectators"><Mic size={14} /> {voice ? voice + ' 人语音中' : '暂无人开启语音'}</span>}
-      {room.reconnecting > 0 && <span>{room.reconnecting} 人重连</span>}
+      {!music && !room.scoreRoom && <span className="rd-spectators"><Mic size={14} /> {voice ? voice + ' 人语音中' : '暂无人开启语音'}</span>}
+      {room.scoreRoom && <span>{room.occupied} 位计分玩家 · {room.spectators} 台展示设备</span>}
+      {room.reconnecting > 0 && <span>{room.reconnecting} 人{room.scoreRoom?'离线':'重连'}</span>}
     </div>
     {music && <div className="rd-track">
       <span className="rd-track-icon"><Music2 size={16} /></span>
@@ -158,7 +159,7 @@ export function RoomList({ game, connected, policy, recent, canRestore, onRecent
   const entries = directoryEntries(rooms, { social, recentCode: recent?.code, canRestore });
   const visible = entries.filter(entry => matchesDirectoryFilter(entry, filter));
   const filters = [['all', '全部'], ['join', '可加入'], ...(!social ? [['watch', '可观战']] : [])];
-  const EmptyIcon = music ? Headphones : social ? Mic : Users;
+  const EmptyIcon = music ? Headphones : game.id === 'score-room' ? Users : social ? Mic : Users;
 
   return (
     <main className="container room-directory">

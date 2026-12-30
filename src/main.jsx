@@ -19,17 +19,30 @@ function gameFromPath() {
 }
 
 const session = new Map();
+const scoreTokenKey = 'luozuo:score-room:tokens';
+function scoreTokens() {
+  try { return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(scoreTokenKey) || '{}')).filter(([,v])=>v && typeof v.token==='string' && Date.now()-v.at<7*24*60*60_000)); }
+  catch { return {}; }
+}
+function rememberScoreToken(code, token) {
+  try {
+    const tokens=scoreTokens();
+    if (token) tokens[code]={token,at:Date.now()}; else delete tokens[code];
+    const bounded=Object.fromEntries(Object.entries(tokens).sort((a,b)=>b[1].at-a[1].at).slice(0,12));
+    localStorage.setItem(scoreTokenKey,JSON.stringify(bounded));
+  } catch { /* room history and sessionStorage still work */ }
+}
 function tokenFor(code) {
   const recent = recentRoom();
   if (recent?.code === code && recent.token) return recent.token;
-  try { return sessionStorage.getItem('luozuo.room.' + code) || session.get(code); }
-  catch { return session.get(code); }
+  try { return sessionStorage.getItem('luozuo.room.' + code) || session.get(code) || scoreTokens()[code]?.token; }
+  catch { return session.get(code) || scoreTokens()[code]?.token; }
 }
 
 function saveToken(code, token) {
   const key = 'luozuo.room.' + code;
   if (token) session.set(code, token);
-  else session.delete(code);
+  else { session.delete(code); rememberScoreToken(code, null); }
   try {
     if (token) sessionStorage.setItem(key, token);
     else sessionStorage.removeItem(key);
@@ -133,6 +146,7 @@ export default function App({ accessRoom }) {
   const accept = useCallback(response => {
     joinedSocket.current = { code: response.room.code, id: socket.id };
     saveToken(response.room.code, response.token);
+    if (response.room.game === 'score-room' && response.room.members.some(m=>m.id===response.room.selfId&&m.scoreRole==='player')) rememberScoreToken(response.room.code,response.token);
     updateRecent({ code: response.room.code, title: response.room.title, game: response.room.game, token: response.token });
     replacedCode.current = null;
     setRoom(response.room);
@@ -296,8 +310,11 @@ export default function App({ accessRoom }) {
   async function exit() {
     if (room) {
       const otherHumans = room.members.filter(member => !member.bot && member.id !== room.selfId);
-      saveToken(room.code, null);
-      updateRecent({ code: room.code, title: room.title, game: room.game, token: null });
+      const preserveScore = room.game === 'score-room' && room.members.find(m => m.id === room.selfId)?.scoreRole === 'player';
+      const retained = preserveScore ? tokenFor(room.code) : null;
+      saveToken(room.code, retained);
+      if (retained) rememberScoreToken(room.code,retained);
+      updateRecent({ code: room.code, title: room.title, game: room.game, token: retained });
       try {
         await request('room:leave');
         setVerifiedRecent({
@@ -324,7 +341,9 @@ export default function App({ accessRoom }) {
     const lastHuman = room.members.filter(member => !member.bot && member.id !== room.selfId).length === 0;
     const host = room.hostId === room.selfId;
     let text;
-    if (playing) {
+    if (room.game === 'score-room') {
+      text = '积分不会因退出而改变。计分玩家可用原浏览器身份返回，房间无人时保留 24 小时。';
+    } else if (playing) {
       if (room.game === 'doudizhu' && !room.match.state.landlord) text = '退出后，本局结束且不计分。';
       else if (lastHuman) text = '退出后本局判负，房间和邀请链接会保留 15 分钟（不会显示在大厅）。';
       else text = '退出后，你所在的一方判负。';
@@ -378,7 +397,7 @@ export default function App({ accessRoom }) {
           setError('');
           setEntry({ mode: 'join', fixedCode, observe, game });
         }} />}
-      {code && room && <Room key={room.code} {...{ room, send, notify, leave, roomHeaderTarget }} userPreferences={roomPreferences()} connected={connected && (room.game !== 'music-room' || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
+      {code && room && <Room key={room.code} {...{ room, send, notify, leave, roomHeaderTarget }} userPreferences={roomPreferences()} connected={connected && (!['music-room','score-room'].includes(room.game) || joinedSocket.current?.id === socket.id)} confirm={setConfirmation} />}
       {code && !room && <main className="container entry-page">
         {restoring ? <p role="status"><LoaderCircle className="spinning" size={22} /> 正在恢复房间…</p>
           : <button className="text-button" onClick={leave}><ArrowLeft size={17} /> 返回大厅</button>}

@@ -3,3 +3,6 @@ dist/
 data/
 .env*
 !.env.example
+
+# Private persistent score room snapshots
+score-rooms/

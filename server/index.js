@@ -1,5 +1,6 @@
 import express from 'express';
 import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { installAuth, sameOrigin } from './auth.js';
@@ -80,7 +81,7 @@ export async function createApp({
     socket.on('disconnect', () => clearTimeout(timer));
   });
 
-  rooms = installRooms(io, roomGrant, roomTimings, {}, config);
+  rooms = installRooms(io, roomGrant, roomTimings, {}, config, join(dirname(file), 'score-rooms'));
   app.get('/api/music/:code/:kind', (req, res) => {
     res.set('Cache-Control', 'no-store');
     const { code, kind } = req.params;

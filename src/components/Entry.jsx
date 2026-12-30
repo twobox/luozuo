@@ -9,7 +9,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [changingName, setChangingName] = useState(false);
   const [code, setCode] = useState(fixedCode ?? '');
   const [observe, setObserve] = useState(initialObserve ?? false);
-  const [inviteOnly, setInviteOnly] = useState(game?.id === 'music-room');
+  const [inviteOnly, setInviteOnly] = useState(game?.id === 'music-room' || game?.id === 'score-room');
   const [creationPassword, setCreationPassword] = useState('');
   const [players, setPlayers] = useState(() => (game?.id === 'ludo' ? 4 : ['paodekuai', 'paodekuai-v2', 'draw-guess'].includes(game?.id) ? 3 : 2));
   const [min, setMin] = useState(1);
@@ -20,6 +20,7 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
   const [localError, setLocalError] = useState('');
   const create = mode === 'create';
   const voiceRoom = isSocialRoom(game?.id);
+  const scoring = game?.id === 'score-room';
   const showNameInput = !initialName || changingName;
   const description = create ? '创建后就能复制邀请链接给朋友。' : !initialName && '首次填写昵称，此浏览器会记住它。';
 
@@ -61,8 +62,8 @@ export function Entry({ mode, game, code: fixedCode, initialObserve, initialName
           </div>
         )}
         {create ? <label className="observe-option"><input type="checkbox" checked={inviteOnly} onChange={event => setInviteOnly(event.target.checked)} /><KeyRound size={17} /> 仅邀请</label>
-          : voiceRoom ? null
-            : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> 仅观战</label>}
+          : voiceRoom && !scoring ? null
+            : <label className="observe-option"><input type="checkbox" checked={observe} onChange={event => setObserve(event.target.checked)} /><Eye size={17} /> {scoring ? '仅展示（不参与计分）' : '仅观战'}</label>}
         {create && (policy?.passwordRequired || error?.includes('创建口令')) && <label className="field">创建口令
           <input type="password" autoComplete="off" value={creationPassword} onChange={event => setCreationPassword(event.target.value)} required maxLength={256} placeholder="输入管理员设置的开房口令" />
         </label>}
